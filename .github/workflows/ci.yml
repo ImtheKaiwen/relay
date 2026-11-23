@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Python runtime (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        working-directory: services/relay-runtime
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.7"
+      - run: uv python install 3.11
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pyright
+      - run: uv run pytest -q
+
+  frontend:
+    name: Frontend (lint, typecheck, test, build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - working-directory: apps/desktop
+        run: pnpm lint
+      - working-directory: apps/desktop
+        run: pnpm typecheck
+      - working-directory: apps/desktop
+        run: pnpm test
+      - working-directory: apps/desktop
+        run: pnpm exec vite build
+
+  rust:
+    name: Rust host (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.7"
+      - name: Prepare Python sidecar for the supervisor integration test
+        working-directory: services/relay-runtime
+        run: |
+          uv python install 3.11
+          uv sync --locked
+      - name: Build placeholder frontend dist (required by tauri::generate_context)
+        shell: bash
+        run: mkdir -p apps/desktop/dist && echo '<!doctype html><title>Relay</title>' > apps/desktop/dist/index.html
+      - working-directory: apps/desktop/src-tauri
+        run: cargo fmt --check
+      - working-directory: apps/desktop/src-tauri
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - working-directory: apps/desktop/src-tauri
+        shell: bash
+        env:
+          RELAY_RUNTIME_PYTHON: ${{ github.workspace }}/services/relay-runtime/.venv/Scripts/python.exe
+        run: cargo test --locked -- --include-ignored

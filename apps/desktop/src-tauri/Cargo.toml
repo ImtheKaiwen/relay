@@ -1,0 +1,39 @@
+[package]
+name = "relay-desktop"
+version = "0.1.0-dev.0"
+description = "Relay desktop host: sidecar supervisor, credential vault, IPC security"
+edition = "2021"
+rust-version = "1.85"
+publish = false
+license = "LicenseRef-Proprietary"
+
+[lib]
+name = "relay_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "=2.7.6", features = [] }
+
+[dependencies]
+tauri = { version = "=2.12.7", features = [] }
+tauri-plugin-single-instance = "=2.5.5"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+thiserror = "2.0.21"
+getrandom = "0.3"
+keyring = { version = "=3.6.3", features = ["windows-native"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = [
+  "Win32_Foundation",
+  "Win32_Security",
+  "Win32_System_JobObjects",
+  "Win32_System_Threading",
+] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true
