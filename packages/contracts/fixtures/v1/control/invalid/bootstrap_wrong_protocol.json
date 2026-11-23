@@ -1,0 +1,9 @@
+{
+  "type": "bootstrap",
+  "protocol": "relay-control/2",
+  "ws_token": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "data_dir": "x",
+  "allowed_origins": [
+    "o"
+  ]
+}

@@ -1,0 +1,124 @@
+//! Relay desktop host (Tauri 2). Owns: sidecar lifecycle, credential vault,
+//! IPC security. Does not own: LLM tool loop, audio inference, provider wire
+//! formats (02 §3).
+
+mod commands;
+mod credentials;
+mod security;
+mod sidecar;
+
+use commands::AppState;
+use credentials::{CredentialStore, OsCredentialStore};
+use sidecar::{SidecarLaunch, Supervisor};
+use std::path::PathBuf;
+use std::sync::Arc;
+use tauri::{Manager, RunEvent};
+
+const RELEASE_ORIGINS: [&str; 3] = [
+    "http://tauri.localhost",
+    "https://tauri.localhost",
+    "tauri://localhost",
+];
+
+fn launch_config(data_dir: PathBuf) -> SidecarLaunch {
+    let mut allowed_origins: Vec<String> =
+        RELEASE_ORIGINS.iter().map(|s| (*s).to_owned()).collect();
+    let allow_unverified_live = cfg!(debug_assertions)
+        && std::env::var("RELAY_ENABLE_UNVERIFIED_LIVE").is_ok_and(|v| v == "1");
+    let emotion_dev_preview = cfg!(debug_assertions)
+        && std::env::var("RELAY_EMOTION_DEV_PREVIEW").is_ok_and(|v| v == "1");
+
+    if cfg!(debug_assertions) {
+        // Development: repo-local virtualenv interpreter (never the user's global Python
+        // in packaged builds). The Vite dev origin is allowed only in debug builds.
+        allowed_origins.push("http://localhost:1420".to_owned());
+        let runtime_dir =
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../services/relay-runtime");
+        let default_python = if cfg!(windows) {
+            runtime_dir.join(".venv/Scripts/python.exe")
+        } else {
+            runtime_dir.join(".venv/bin/python")
+        };
+        let program =
+            std::env::var_os("RELAY_RUNTIME_PYTHON").map_or(default_python, PathBuf::from);
+        return SidecarLaunch {
+            program,
+            args: vec!["-m".into(), "relay_runtime".into()],
+            cwd: Some(runtime_dir),
+            data_dir,
+            allowed_origins,
+            allow_unverified_live,
+            emotion_dev_preview,
+        };
+    }
+
+    // Packaged: bundled relay-runtime executable next to Relay.exe (externalBin).
+    // Not produced yet in WP-01 -> the supervisor reports SIDECAR_START_FAILED honestly.
+    let exe_dir = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(PathBuf::from))
+        .unwrap_or_default();
+    let name = if cfg!(windows) {
+        "relay-runtime.exe"
+    } else {
+        "relay-runtime"
+    };
+    SidecarLaunch {
+        program: exe_dir.join(name),
+        args: vec![],
+        cwd: Some(exe_dir),
+        data_dir,
+        allowed_origins,
+        allow_unverified_live: false,
+        emotion_dev_preview: false,
+    }
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let app = tauri::Builder::default()
+        // Must be first: a second launch focuses the existing window instead of
+        // starting a second sidecar (T-002).
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.set_focus();
+            }
+        }))
+        .setup(|app| {
+            let data_dir = app.path().app_data_dir()?;
+            std::fs::create_dir_all(&data_dir)?;
+            let vault: Arc<dyn CredentialStore> = Arc::new(OsCredentialStore);
+            let source = Arc::clone(&vault);
+            let supervisor = Supervisor::new(
+                launch_config(data_dir),
+                Box::new(move || source.load().ok().flatten()),
+            );
+            app.manage(AppState {
+                supervisor: Arc::clone(&supervisor),
+                vault,
+            });
+            // Never block the window on sidecar readiness (06 §3).
+            std::thread::spawn(move || {
+                let _ = supervisor.start();
+            });
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::app_info,
+            commands::runtime_status,
+            commands::runtime_connection,
+            commands::runtime_restart,
+            commands::credential_status,
+            commands::credential_save,
+            commands::credential_delete,
+        ])
+        .build(tauri::generate_context!())
+        .expect("failed to build Relay");
+
+    app.run(|handle, event| {
+        if let RunEvent::Exit = event {
+            handle.state::<AppState>().supervisor.stop();
+        }
+    });
+}

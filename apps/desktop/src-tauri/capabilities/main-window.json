@@ -1,0 +1,15 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main-window",
+  "description": "Minimal command set for the Relay main window. No shell, fs or opener plugins are exposed to the WebView; every command re-validates its input in Rust.",
+  "windows": ["main"],
+  "permissions": [
+    "allow-app-info",
+    "allow-runtime-status",
+    "allow-runtime-connection",
+    "allow-runtime-restart",
+    "allow-credential-status",
+    "allow-credential-save",
+    "allow-credential-delete"
+  ]
+}

@@ -1,0 +1,393 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://relay.local/contracts/v1/event.schema.json",
+  "title": "Relay runtime -> UI event (v1.0)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "event_id",
+    "session_id",
+    "turn_id",
+    "sequence",
+    "timestamp_utc",
+    "type",
+    "payload"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "event_id": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "session_id": { "type": ["string", "null"], "maxLength": 64 },
+    "turn_id": { "type": ["integer", "null"], "minimum": 0 },
+    "sequence": { "type": "integer", "minimum": 0 },
+    "timestamp_utc": { "type": "string", "maxLength": 40 },
+    "type": {
+      "enum": [
+        "auth.ok",
+        "command.result",
+        "session.state",
+        "transcript.delta",
+        "transcript.final",
+        "tool.proposed",
+        "approval.requested",
+        "approval.resolved",
+        "tool.completed",
+        "runtime.health",
+        "error.public",
+        "emotion.status",
+        "emotion.observation",
+        "tasks.snapshot",
+        "catalog.snapshot"
+      ]
+    },
+    "payload": { "type": "object" }
+  },
+  "allOf": [
+    { "$ref": "#/$defs/route/auth.ok" },
+    { "$ref": "#/$defs/route/command.result" },
+    { "$ref": "#/$defs/route/session.state" },
+    { "$ref": "#/$defs/route/transcript.delta" },
+    { "$ref": "#/$defs/route/transcript.final" },
+    { "$ref": "#/$defs/route/tool.proposed" },
+    { "$ref": "#/$defs/route/approval.requested" },
+    { "$ref": "#/$defs/route/approval.resolved" },
+    { "$ref": "#/$defs/route/tool.completed" },
+    { "$ref": "#/$defs/route/runtime.health" },
+    { "$ref": "#/$defs/route/error.public" },
+    { "$ref": "#/$defs/route/emotion.status" },
+    { "$ref": "#/$defs/route/emotion.observation" },
+    { "$ref": "#/$defs/route/tasks.snapshot" },
+    { "$ref": "#/$defs/route/catalog.snapshot" }
+  ],
+  "$defs": {
+    "route": {
+      "auth.ok": {
+        "if": { "properties": { "type": { "const": "auth.ok" } } },
+        "then": { "properties": { "payload": { "$ref": "#/$defs/auth_ok" } } }
+      },
+      "command.result": {
+        "if": { "properties": { "type": { "const": "command.result" } } },
+        "then": { "properties": { "payload": { "$ref": "#/$defs/command_result" } } }
+      },
+      "session.state": {
+        "if": { "properties": { "type": { "const": "session.state" } } },
+        "then": { "properties": { "payload": { "$ref": "#/$defs/session_state" } } }
+      },
+      "transcript.delta": {
+        "if": { "properties": { "type": { "const": "transcript.delta" } } },
+        "then": { "properties": { "payload": { "$ref": "#/$defs/transcript_delta" } } }
+      },
+      "transcript.final": {
+        "if": { "properties": { "type": { "const": "transcript.final" } } },
+        "then": { "properties": { "payload": { "$ref": "#/$defs/transcript_final" } } }
+      },
+      "tool.proposed": {
+        "if": { "properties": { "type": { "const": "tool.proposed" } } },
+        "then": { "properties": { "payload": { "$ref": "#/$defs/tool_proposed" } } }
+      },
+      "approval.requested": {
+        "if": { "properties": { "type": { "const": "approval.requested" } } },
+        "then": { "properties": { "payload": { "$ref": "#/$defs/approval_requested" } } }
+      },
+      "approval.resolved": {
+        "if": { "properties": { "type": { "const": "approval.resolved" } } },
+        "then": { "properties": { "payload": { "$ref": "#/$defs/approval_resolved" } } }
+      },
+      "tool.completed": {
+        "if": { "properties": { "type": { "const": "tool.completed" } } },
+        "then": { "properties": { "payload": { "$ref": "#/$defs/tool_completed" } } }
+      },
+      "runtime.health": {
+        "if": { "properties": { "type": { "const": "runtime.health" } } },
+        "then": { "properties": { "payload": { "$ref": "#/$defs/runtime_health" } } }
+      },
+      "error.public": {
+        "if": { "properties": { "type": { "const": "error.public" } } },
+        "then": { "properties": { "payload": { "$ref": "#/$defs/error_public" } } }
+      },
+      "emotion.status": {
+        "if": { "properties": { "type": { "const": "emotion.status" } } },
+        "then": { "properties": { "payload": { "$ref": "#/$defs/emotion_status" } } }
+      },
+      "emotion.observation": {
+        "if": { "properties": { "type": { "const": "emotion.observation" } } },
+        "then": { "properties": { "payload": { "$ref": "#/$defs/emotion_observation" } } }
+      },
+      "tasks.snapshot": {
+        "if": { "properties": { "type": { "const": "tasks.snapshot" } } },
+        "then": { "properties": { "payload": { "$ref": "#/$defs/tasks_snapshot" } } }
+      },
+      "catalog.snapshot": {
+        "if": { "properties": { "type": { "const": "catalog.snapshot" } } },
+        "then": { "properties": { "payload": { "$ref": "#/$defs/catalog_snapshot" } } }
+      }
+    },
+    "error_code": { "type": "string", "pattern": "^[A-Z][A-Z_]{2,48}$" },
+    "nullable_error_code": {
+      "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/error_code" }]
+    },
+    "speaker": { "enum": ["user", "assistant"] },
+    "auth_ok": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["connection_id", "protocol_version"],
+      "properties": {
+        "connection_id": { "type": "string" },
+        "protocol_version": { "const": "1.0" }
+      }
+    },
+    "command_result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["request_id", "ok", "error_code"],
+      "properties": {
+        "request_id": { "type": ["string", "null"], "maxLength": 128 },
+        "ok": { "type": "boolean" },
+        "error_code": { "$ref": "#/$defs/nullable_error_code" },
+        "data": { "type": "object" }
+      }
+    },
+    "session_state": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "reason"],
+      "properties": {
+        "state": {
+          "enum": [
+            "connecting",
+            "ready",
+            "listening",
+            "speaking",
+            "thinking",
+            "reconnecting",
+            "stopping",
+            "stopped",
+            "failed"
+          ]
+        },
+        "reason": { "type": ["string", "null"], "maxLength": 64 },
+        "capabilities": { "type": "object" }
+      }
+    },
+    "transcript_delta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["speaker", "text_delta", "revision"],
+      "properties": {
+        "speaker": { "$ref": "#/$defs/speaker" },
+        "text_delta": { "type": "string", "maxLength": 2000 },
+        "revision": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "transcript_final": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["speaker", "text"],
+      "properties": {
+        "speaker": { "$ref": "#/$defs/speaker" },
+        "text": { "type": "string", "maxLength": 2000 }
+      }
+    },
+    "tool_proposed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["call_id", "tool_name", "summary_key", "target"],
+      "properties": {
+        "call_id": { "type": "string", "maxLength": 128 },
+        "tool_name": { "type": "string", "maxLength": 64 },
+        "summary_key": { "type": "string", "maxLength": 64 },
+        "target": { "type": "object" }
+      }
+    },
+    "approval_requested": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "approval_id",
+        "call_id",
+        "action",
+        "target",
+        "params_hash",
+        "expires_at",
+        "prompt_key",
+        "scope"
+      ],
+      "properties": {
+        "approval_id": { "type": "string", "maxLength": 128 },
+        "call_id": { "type": "string", "maxLength": 128 },
+        "action": { "type": "string", "maxLength": 64 },
+        "target": { "type": "object" },
+        "params_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "expires_at": { "type": "string", "maxLength": 40 },
+        "prompt_key": { "type": "string", "maxLength": 64 },
+        "scope": { "const": "once" }
+      }
+    },
+    "approval_resolved": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["approval_id", "call_id", "decision", "status"],
+      "properties": {
+        "approval_id": { "type": "string" },
+        "call_id": { "type": "string" },
+        "decision": { "enum": ["approve", "deny"] },
+        "status": { "enum": ["approved", "denied", "expired", "cancelled"] }
+      }
+    },
+    "tool_completed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["call_id", "tool_name", "outcome", "error_code", "public_result"],
+      "properties": {
+        "call_id": { "type": "string" },
+        "tool_name": { "type": "string", "maxLength": 64 },
+        "outcome": { "enum": ["succeeded", "denied", "failed"] },
+        "error_code": { "$ref": "#/$defs/nullable_error_code" },
+        "public_result": { "type": "object" }
+      }
+    },
+    "runtime_health": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["component", "status", "code"],
+      "properties": {
+        "component": { "type": "string" },
+        "status": { "enum": ["healthy", "degraded", "unavailable"] },
+        "code": { "type": ["string", "null"] }
+      }
+    },
+    "error_public": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "recoverable", "message_key"],
+      "properties": {
+        "code": { "$ref": "#/$defs/error_code" },
+        "recoverable": { "type": "boolean" },
+        "message_key": { "type": "string", "maxLength": 80 }
+      }
+    },
+    "emotion_status": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "model_state",
+        "reason",
+        "source",
+        "model_id",
+        "model_version",
+        "adaptive_available",
+        "adaptive_blocked_reason",
+        "queue_capacity"
+      ],
+      "properties": {
+        "mode": { "enum": ["off", "visual_only", "adaptive"] },
+        "model_state": {
+          "enum": ["off", "unavailable", "loading", "ready", "degraded", "error"]
+        },
+        "reason": { "type": ["string", "null"] },
+        "source": { "enum": ["local_emotion_model", "test_fake_adapter", null] },
+        "model_id": { "type": ["string", "null"] },
+        "model_version": { "type": ["string", "null"] },
+        "adaptive_available": { "type": "boolean" },
+        "adaptive_blocked_reason": { "type": ["string", "null"] },
+        "queue_capacity": { "type": ["integer", "null"], "minimum": 1, "maximum": 8 }
+      }
+    },
+    "emotion_observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "model_id",
+        "model_version",
+        "label",
+        "uncertain",
+        "confidence",
+        "confidence_kind",
+        "quality",
+        "latency_ms",
+        "capture_window"
+      ],
+      "properties": {
+        "source": { "enum": ["local_emotion_model", "test_fake_adapter"] },
+        "model_id": { "type": "string" },
+        "model_version": { "type": "string" },
+        "label": { "type": ["string", "null"], "pattern": "^[a-z][a-z0-9_]{0,31}$" },
+        "uncertain": { "type": "boolean" },
+        "confidence": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "confidence_kind": { "enum": ["uncalibrated_model_score", "calibrated_probability"] },
+        "quality": { "enum": ["usable", "low_signal", "silence", "out_of_domain", "error"] },
+        "latency_ms": { "type": "number", "minimum": 0 },
+        "capture_window": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["start_monotonic_ms", "end_monotonic_ms"],
+          "properties": {
+            "start_monotonic_ms": { "type": "integer", "minimum": 0 },
+            "end_monotonic_ms": { "type": "integer", "minimum": 1 }
+          }
+        }
+      }
+    },
+    "task": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["task_id", "title", "notes", "due_at", "status", "created_at"],
+      "properties": {
+        "task_id": { "type": "string" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "notes": { "type": ["string", "null"], "maxLength": 1000 },
+        "due_at": { "type": ["string", "null"] },
+        "status": { "enum": ["open", "done"] },
+        "created_at": { "type": "string" }
+      }
+    },
+    "tasks_snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tasks"],
+      "properties": {
+        "tasks": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/task" } }
+      }
+    },
+    "catalog_provider": {
+      "type": "object",
+      "required": [
+        "provider_id",
+        "display_name",
+        "models",
+        "capabilities",
+        "verification",
+        "requires_api_key",
+        "blocked_reason",
+        "pricing",
+        "selectable",
+        "unavailable_reason"
+      ],
+      "properties": {
+        "provider_id": { "type": "string" },
+        "display_name": { "type": "string" },
+        "transport": { "type": "string" },
+        "models": { "type": "array", "items": { "type": "string" } },
+        "capabilities": { "type": "object" },
+        "verification": { "enum": ["test_only", "verified_live", "not_verified", "blocked"] },
+        "requires_api_key": { "type": "boolean" },
+        "blocked_reason": { "type": ["string", "null"] },
+        "pricing": { "type": "null" },
+        "selectable": { "type": "boolean" },
+        "unavailable_reason": { "type": ["string", "null"] }
+      }
+    },
+    "catalog_snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["providers", "pricing_catalog", "api_key_configured"],
+      "properties": {
+        "providers": { "type": "array", "items": { "$ref": "#/$defs/catalog_provider" } },
+        "pricing_catalog": { "type": "null" },
+        "api_key_configured": { "type": "boolean" }
+      }
+    }
+  }
+}

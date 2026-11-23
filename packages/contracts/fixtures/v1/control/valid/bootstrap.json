@@ -1,0 +1,11 @@
+{
+  "type": "bootstrap",
+  "protocol": "relay-control/1",
+  "ws_token": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "data_dir": "C:/Users/demo/AppData/Roaming/relay",
+  "allowed_origins": [
+    "http://tauri.localhost"
+  ],
+  "allow_unverified_live": false,
+  "emotion_dev_preview": false
+}

@@ -1,0 +1,7 @@
+{
+  "type": "health.result",
+  "id": 1,
+  "health": {
+    "status": "healthy"
+  }
+}

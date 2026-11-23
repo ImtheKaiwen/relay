@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0",
+  "event_id": "evt-00000000000000000001",
+  "session_id": "ses-0123456789abcdef0123",
+  "turn_id": 1,
+  "sequence": 0,
+  "timestamp_utc": "2026-11-23T14:00:00Z",
+  "type": "tool.proposed",
+  "payload": {
+    "call_id": "call-fake-1",
+    "tool_name": "tasks.add",
+    "summary_key": "approval.tasks_add",
+    "target": {
+      "title": "Sunum"
+    }
+  }
+}

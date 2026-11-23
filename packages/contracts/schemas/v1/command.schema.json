@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://relay.local/contracts/v1/command.schema.json",
+  "title": "Relay UI -> runtime command (v1.0)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "request_id", "type", "payload"],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "request_id": { "$ref": "#/$defs/identifier" },
+    "type": {
+      "enum": [
+        "auth",
+        "session.start",
+        "session.stop",
+        "session.interrupt",
+        "session.input_text",
+        "approval.respond",
+        "emotion.set_mode",
+        "tasks.list",
+        "catalog.get",
+        "runtime.ping"
+      ]
+    },
+    "payload": { "type": "object" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "type": { "const": "auth" } } },
+      "then": { "properties": { "payload": { "$ref": "#/$defs/auth" } } }
+    },
+    {
+      "if": { "properties": { "type": { "const": "session.start" } } },
+      "then": { "properties": { "payload": { "$ref": "#/$defs/session_start" } } }
+    },
+    {
+      "if": { "properties": { "type": { "const": "session.input_text" } } },
+      "then": { "properties": { "payload": { "$ref": "#/$defs/input_text" } } }
+    },
+    {
+      "if": { "properties": { "type": { "const": "approval.respond" } } },
+      "then": { "properties": { "payload": { "$ref": "#/$defs/approval_respond" } } }
+    },
+    {
+      "if": { "properties": { "type": { "const": "emotion.set_mode" } } },
+      "then": { "properties": { "payload": { "$ref": "#/$defs/emotion_set_mode" } } }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "enum": ["session.stop", "session.interrupt", "tasks.list", "catalog.get", "runtime.ping"]
+          }
+        }
+      },
+      "then": { "properties": { "payload": { "$ref": "#/$defs/empty" } } }
+    }
+  ],
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9_.:\\-]+$"
+    },
+    "empty": { "type": "object", "additionalProperties": false, "maxProperties": 0 },
+    "auth": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["token"],
+      "properties": { "token": { "type": "string", "minLength": 32, "maxLength": 256 } }
+    },
+    "session_start": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["provider_id", "model_id"],
+      "properties": {
+        "provider_id": { "$ref": "#/$defs/identifier" },
+        "model_id": { "$ref": "#/$defs/identifier" }
+      }
+    },
+    "input_text": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text"],
+      "properties": { "text": { "type": "string", "minLength": 1, "maxLength": 500 } }
+    },
+    "approval_respond": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["approval_id", "decision", "params_hash"],
+      "properties": {
+        "approval_id": { "$ref": "#/$defs/identifier" },
+        "decision": { "enum": ["approve", "deny"] },
+        "params_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "emotion_set_mode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "consent_version",
+        "local_analysis_consent",
+        "share_with_provider_consent"
+      ],
+      "properties": {
+        "mode": { "enum": ["off", "visual_only", "adaptive"] },
+        "consent_version": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "local_analysis_consent": { "type": "boolean" },
+        "share_with_provider_consent": { "type": "boolean" }
+      }
+    }
+  }
+}

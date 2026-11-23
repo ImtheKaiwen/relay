@@ -1,0 +1,15 @@
+{
+  "schema_version": "1.0",
+  "event_id": "evt-00000000000000000001",
+  "session_id": "ses-0123456789abcdef0123",
+  "turn_id": 1,
+  "sequence": 0,
+  "timestamp_utc": "2026-11-23T14:00:00Z",
+  "type": "approval.resolved",
+  "payload": {
+    "approval_id": "apr-0123",
+    "call_id": "call-fake-1",
+    "decision": "deny",
+    "status": "expired"
+  }
+}
