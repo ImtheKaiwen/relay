@@ -238,3 +238,18 @@ Bu `manifest` **örnektir; üretimde null/boş/PLACEHOLDER kabul edilmez**. Form
 - Contract testleri: stale session/turn, out-of-order, NaN skor, sahte label, high-frequency flood, consent revocation race, unsupported provider ve worker crash.
 
 **Referans:** [09 — Emotion Engine](09_EMOTION_ENGINE.md), [07 — Test/performans](07_TESTING_AND_PERFORMANCE.md).
+
+## 11. WP-02 — Contract 1.0 ekleri (geriye uyumlu)
+
+`schema_version` `1.0` olarak kaldı; tüm alanlar opsiyonel veya yeni enum değeridir. Fixture'lar `packages/contracts/fixtures/v1` altındadır.
+
+| Kanal | Değişiklik |
+|---|---|
+| `session.start` | `live_consent?: { notice_version: "live-cost-vN", max_duration_s: 15..120 }` alanı eklendi. Canlı provider için zorunludur; ek alanlar reddedilir. |
+| `catalog.snapshot.providers[]` | `pricing: null \| ModelPricing[]` eklendi. Her kayıtta `source_url` yalnız `https://developers.openai.com/` veya `https://platform.openai.com/`, `retrieved_on` ise `YYYY-MM-DD` biçiminde olabilir. Yalnız süreye göre faturalanan modellerde `estimate_usd_per_minute` dolar. |
+| `catalog.snapshot.providers[]` | `live_limits` eklendi: `notice_version`, varsayılan/min/maks süre, `warn_threshold_usd`, açılış başına oturum ve kalan hak. |
+| Hata kodları | `LIVE_CONSENT_REQUIRED`, `LIVE_LIMIT_REACHED` |
+| `session.state.reason` | `live_limit_reached` (süre doldu, bağlantı kapatıldı) |
+| Kontrol kanalı (`relay-control/1`) | `bootstrap.allow_unverified_live` → `allow_live` olarak yeniden adlandırıldı. Host ve runtime aynı commit'te güncellendi. |
+
+Gateway tarafındaki provider-nötr semantik sözleşme (`SEMANTIC_CONTRACT_VERSION = "1.0"`) Relay'in UI contract'ından bağımsızdır. Provider event adları UI'ya ulaşmaz.

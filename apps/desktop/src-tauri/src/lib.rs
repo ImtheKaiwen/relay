@@ -54,26 +54,34 @@ fn launch_config(data_dir: PathBuf) -> SidecarLaunch {
         };
     }
 
-    // Packaged: bundled relay-runtime executable next to Relay.exe (externalBin).
-    // Not produced yet in WP-01 -> the supervisor reports SIDECAR_START_FAILED honestly.
+    // Packaged: PyInstaller onedir sidecar shipped as a bundle resource in
+    // <install dir>/relay-runtime/. The path is derived only from the running
+    // executable (never from env/args/cwd), so the host never launches a sidecar
+    // from an unexpected location; a missing file surfaces as SIDECAR_START_FAILED.
     let exe_dir = std::env::current_exe()
         .ok()
         .and_then(|p| p.parent().map(PathBuf::from))
         .unwrap_or_default();
-    let name = if cfg!(windows) {
-        "relay-runtime.exe"
-    } else {
-        "relay-runtime"
-    };
+    let sidecar_dir = exe_dir.join("relay-runtime");
     SidecarLaunch {
-        program: exe_dir.join(name),
+        program: packaged_sidecar_path(&exe_dir),
         args: vec![],
-        cwd: Some(exe_dir),
+        cwd: Some(sidecar_dir),
         data_dir,
         allowed_origins,
         allow_live,
         emotion_dev_preview: false,
     }
+}
+
+/// Expected location of the packaged sidecar relative to the host executable.
+fn packaged_sidecar_path(exe_dir: &std::path::Path) -> PathBuf {
+    let name = if cfg!(windows) {
+        "relay-runtime.exe"
+    } else {
+        "relay-runtime"
+    };
+    exe_dir.join("relay-runtime").join(name)
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -123,4 +131,24 @@ pub fn run() {
             handle.state::<AppState>().supervisor.stop();
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::packaged_sidecar_path;
+    use std::path::Path;
+
+    #[test]
+    fn packaged_sidecar_is_resolved_inside_the_install_dir() {
+        let base = Path::new("C:/Users/u/AppData/Local/Relay");
+        let path = packaged_sidecar_path(base);
+        assert!(path.starts_with(base));
+        assert!(
+            path.ends_with(Path::new("relay-runtime").join(if cfg!(windows) {
+                "relay-runtime.exe"
+            } else {
+                "relay-runtime"
+            }))
+        );
+    }
 }

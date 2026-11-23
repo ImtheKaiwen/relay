@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
+import time
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -29,6 +30,7 @@ class MockRealtimeServer:
     tool: ToolScript | None = field(default_factory=ToolScript)
     drop_after_tool: bool = False
     received: list[dict[str, Any]] = field(default_factory=list)
+    received_at: list[float] = field(default_factory=list)
     connections: int = 0
     auth_headers: list[str] = field(default_factory=list)
     _server: Any = None
@@ -87,6 +89,7 @@ class MockRealtimeServer:
             async for raw in ws:
                 event = json.loads(raw)
                 self.received.append(event)
+                self.received_at.append(time.perf_counter())
                 etype = event.get("type")
                 if etype == "session.update":
                     await ws.send(

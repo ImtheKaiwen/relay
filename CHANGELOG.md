@@ -13,10 +13,27 @@ Henüz yayınlanmış bir sürüm yoktur; doğrulanmamış bir release oluşturu
 - Yerel duygu analizi için izin ekranı ve "Tahmini ses tonu" göstergesi (varsayılan kapalı; model henüz dahil değil).
 - Test amaçlı, açıkça etiketlenmiş sahte sağlayıcı ile sesli oturum akışının denenmesi.
 
+- Kullanıcının kendi API anahtarıyla başlattığı **ücretli canlı test** akışı:
+  - Model yetenekleri ile resmi, kaynaklı ve tarihli fiyatlar gösterilir.
+  - Yalnız süreye göre faturalanan modellerde tahmini maliyet hesaplanır.
+  - 15–120 sn süre sınırı ve açık onay gerekir; süre dolunca bağlantı otomatik kapanır.
+  - Her açılışta en fazla 3 canlı oturum açılabilir.
+- OpenAI Realtime ile sesli görev ekleme: model `tasks.add` önerir, kullanıcı onaylar, sonuç aynı görüşmede modele geri iletilir. Yalnızca mock sunucuyla doğrulandı.
+- Windows kurulum paketi (NSIS, kullanıcı başına kurulum, yönetici izni gerekmez). Ayrı bir Python kurulumu gerektirmez. **İmzasız.**
+- Canlı test kullanıcı rehberi (`documents/11_LIVE_TEST_GUIDE.md`).
+
+### Changed
+- Canlı sağlayıcılar artık yalnızca geliştirici bayrağıyla açılmıyor. Her oturum için kullanıcı onayı ve süre sınırı zorunlu; `RELAY_DISABLE_LIVE=1` canlı modu tamamen kapatır.
+- Arka plan süreci kapanırken normal Python temizliği yapılır (önceki zorla çıkış yalnız yedek yol olarak kaldı).
+
 ### Security
+- Söz kesildiğinde veya bağlantı koptuğunda bekleyen araç izinleri geçersiz olur; eski tura ait sonuç modele gönderilmez.
+- Aynı araç çağrısının tekrar gelmesi ikinci bir işlem oluşturmaz.
+- Üçüncü taraf WebSocket kütüphanesinin bağlantı başlıklarını (Authorization dahil) loglaması engellendi.
 - Yerel runtime yalnız `127.0.0.1` üzerinde, oturum başına token ve Origin kontrolüyle erişilebilir.
 - Uygulama kapanınca veya çökünce arka plan süreçleri otomatik sonlandırılır.
 
 ### Known limitations
-- Gerçek OpenAI canlı sesli görüşme ve araç çağırma bu sürümde çalışmaz (doğrulanmadı).
-- Windows kurulum paketi henüz yoktur.
+- Gerçek OpenAI ile canlı görüşme ve araç çağırma henüz doğrulanmadı (yalnız mock testleri).
+- GPT-Live modellerinde araç çağırma desteklenmiyor.
+- Kurulum paketi kod imzası taşımıyor; Windows SmartScreen uyarı verebilir.

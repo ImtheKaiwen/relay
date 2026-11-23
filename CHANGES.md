@@ -98,3 +98,54 @@ Sonuç etiketleri: `PASS` / `FAIL` / `BLOCKED` / `NOT_TESTED` / `NOT_MEASURED`.
 - Kalıcı consent ve geçmiş ayarları M-EM3/M2.
 - cargo audit uyarıları (Tauri geçişli): chrono/proc-macro-error/zbus_names/zvariant(_derive) unmaintained, glib 0.18 unsound (RUSTSEC-2024-0429; Linux GTK yığını, Windows build'de kullanılmıyor). Tauri güncellemeleriyle takip edilecek.
 - İlk CI turunda cargo-audit 0.21.2 yeni advisory DB'deki CVSS 4.0 kaydını parse edemedi; 0.23.0'a yükseltildi.
+
+---
+
+## WP-02 — Canlı ses entegrasyonu, Gateway tool köprüsü, Windows paketleme
+
+- **Tarih:** 2026-11-24 · **Branch:** `feat/wp02-live-integration` · **Gateway PR:** ImtheKaiwen/kaiwen-gateway#82 (`3a1d04a8`)
+- PR #7 CI 6/6 yeşil iken `main`'e merge edildi.
+
+### Yapılanlar
+- **Gateway (upstream):**
+  - Provider-nötr semantik/tool kanalı eklendi (ADR-0008, Proposed).
+  - Realtime adaptörü: tool çağrısı, transcript, lifecycle ve tool sonucu → `response.create`.
+  - GPT-Live adaptörü: yalnız transcript ve lifecycle; tool desteği yok.
+- **Relay runtime:**
+  - `GatewaySemanticProvider` eklendi. Tool önerileri Agent `ToolExecutor` ve onay kapısından geçiyor.
+  - Geri çekilen çağrıların onayı iptal ediliyor; bayat sonuç gönderilmiyor.
+  - Canlı oturum açık onay (`live-cost-v1`), 15–120 sn süre sınırı ve açılış başına 3 oturumla sınırlı.
+  - Yalnız kaynaklı ve tarihli resmi fiyatlar gösteriliyor.
+- **Contract 1.0 ekleri:** `live_consent`, `pricing`, `live_limits`, iki yeni hata kodu; `allow_unverified_live` → `allow_live`.
+- **UI:**
+  - Canlı test onay kartı eklendi.
+  - Ses yakalama 16 kHz dışındaki context'i reddediyor.
+  - Ses hattı testleri fake Web Audio ile yazıldı.
+- **Sidecar çıkışı:** stdin okuması `CancelSynchronousIo` ile iptal edilip normal finalization yapılıyor. `os._exit` yalnız loglanan yedek yol.
+- **Paketleme:**
+  - PyInstaller onedir sidecar (30 MB).
+  - NSIS kurulum paketi, kullanıcı başına kurulum (`pnpm build:installer`, `tauri.release.conf.json` ile).
+  - CI'a `package` job'u eklendi.
+- **Güvenlik:** `websockets` logger'ları WARNING'e sabitlendi; DEBUG modunda handshake'teki Authorization başlığını logluyordu.
+
+### Gerçek doğrulama
+| Kontrol | Sonuç |
+|---|---|
+| Gateway ruff + mypy strict + pytest | PASS — 1223 passed / 24 skipped (baseline 1199) |
+| Relay Python (ruff, pyright strict, pytest) | PASS — 161 test (`measure` ve `packaged` opt-in testleri dahil; paketli testler yalnız `RELAY_RUNTIME_EXE` ile çalışır) |
+| Relay ↔ Gateway ↔ Agent, mock OpenAI WS | PASS: onay, ret, söz kesme, duplicate, kopma, bozuk argüman, bilinmeyen tool, oturum izolasyonu, anahtar redaksiyonu |
+| Frontend (lint, typecheck, Vitest) | PASS — 88 test |
+| Rust (fmt, clippy, test) | PASS — 13 test (gerçek sidecar dahil) |
+| Paketli sidecar, PATH'te Python yok | PASS; spawn→ready medyan 590 ms (n=5) |
+| NSIS installer | PASS: 12,85 MiB, sessiz kurulum 3,5 sn, yönetici izni yok, kurulum boyutu 32,6 MB |
+| Kurulu uygulama, Python yokken | PASS. Sidecar 127.0.0.1'de dinliyor; ilk açılışta hazır olma 3,2 sn, sonraki açılışlarda ~1,9 sn (n=3) |
+| Boşta kaynak kullanımı (10 sn) | CPU %0. Working set: host 28 MB, sidecar 51 MB, WebView2 toplam 350 MB |
+| Kapatma / zorla öldürme | PASS: pencere kapatılınca 293 ms'de çıkış; zorla öldürmede sidecar 107 ms'de kapandı |
+| Defender | Son 3 saatte tespit yok. Yerel build Mark-of-the-Web taşımadığı için SmartScreen davranışı test edilmedi. |
+| İmza | NotSigned |
+| Sessiz kaldırma | **NOT_VERIFIED**: `uninstall.exe /S` 120 sn içinde bitmedi, araştırılacak |
+| Loopback gecikme (n=20, mock) | capture→provider soketi p50 0,65 / p95 1,47 ms; onay→sonuç p50 3,55 / p95 4,72 ms; `interrupt()` p50 0,76 ms |
+| Ölçülmeyenler | Tool önerisi→onay isteği, gerçek ağ/model gecikmesi, düşen ses frame sayısı: **NOT_MEASURED** |
+| Gerçek mikrofon/hoparlör | **NOT_TESTED** |
+| Canlı OpenAI | **NOT_VERIFIED**; ücretli çağrı yapılmadı |
+| Temiz Windows VM | **NOT_TESTED** (aynı makinede, PATH'ten Python çıkarılarak denendi) |

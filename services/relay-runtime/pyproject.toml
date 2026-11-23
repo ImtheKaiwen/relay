@@ -24,6 +24,10 @@ dev = [
     "ruff==0.14.3",
     "pyright==1.1.407",
 ]
+# Windows sidecar packaging (onedir). Build-time only; never shipped as a dependency.
+package = [
+    "pyinstaller==6.16.0",
+]
 
 [project.scripts]
 relay-runtime = "relay_runtime.__main__:main"
@@ -46,6 +50,8 @@ addopts = "-ra --strict-markers"
 markers = [
     "integration: spawns the sidecar process or opens loopback sockets",
     "security: negative security test",
+    "packaged: needs the PyInstaller sidecar (RELAY_RUNTIME_EXE)",
+    "measure: loopback latency sampling (prints numbers, not a benchmark)",
 ]
 
 [tool.ruff]

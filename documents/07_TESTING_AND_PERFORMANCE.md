@@ -200,3 +200,16 @@ Referans cihazın OS/build, RAM, CPU, model dosya SHA'sı, model formatı, runti
 **Kabul raporuna eklenecek alanlar:** emotion model SHA; lisans/dağıtım izni; model inference CPU p95; cold start; voice regression p95; macro-F1 ve test seti; calibration; consent E2E; `Emotion Context Bridge` canlı capability PASS/BLOCKED. Bilinmeyen alanlar `BLOCKED/NOT_MEASURED`; tahmin edilip PASS yazılmaz.
 
 **Referans:** [09 — Emotion Engine](09_EMOTION_ENGINE.md).
+
+## 10. WP-02 — Gerçek / mock ayrımı ve yeni test grupları
+
+| Grup | Gerçek | Mock / fake | Dosya |
+|---|---|---|---|
+| Gateway semantik kanal | Gateway adapter + gerçek WebSocket istemcisi | OpenAI sunucusu (loopback) | `kaiwen-gateway/tests/test_openai_realtime_semantic.py`, `test_openai_gpt_live_semantic.py`, `test_voice_semantic.py` |
+| Relay ↔ Gateway ↔ Agent | Gateway adapter, `VoiceBridgeSession`, `LiveSession`, Agent `ToolExecutor`, onay kapısı, SQLite | OpenAI sunucusu | `services/relay-runtime/tests/test_gateway_live_integration.py` |
+| Ses hattı (UI) | `capture.ts`, `playback.ts`, `frame.ts`, AudioWorklet betiği | `getUserMedia`, `AudioContext`, render thread | `apps/desktop/src/shared/audio/audioPipeline.test.ts` |
+| Paketli sidecar | PyInstaller exe; PATH'te Python yok | — | `tests/test_packaged_sidecar.py` (`RELAY_RUNTIME_EXE`) |
+| Gerçek mikrofon/hoparlör | — | — | **NOT_TESTED** |
+| Canlı OpenAI | — | — | **NOT_VERIFIED** (ücretli, kullanıcı başlatır) |
+
+Ölçüm notu: tek makinede az örnekli ölçümler benchmark sayılmaz. p50/p95 yalnız yeterli örnek olduğunda raporlanır.

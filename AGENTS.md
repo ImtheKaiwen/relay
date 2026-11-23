@@ -1,6 +1,6 @@
 # AGENTS.md — Relay kodlama ajanları için çalışma sözleşmesi
 
-**Sürüm:** 0.2-draft · 2026-11-23. Bu dosya mimari ve geliştirici kurallarını kapsar, dokümanlardan bağımsız “uygulandı” kanıtı sayılmaz.
+**Sürüm:** 0.2-draft · 2026-11-24 (WP-02 ekleri). Bu dosya mimari ve geliştirici kurallarını kapsar, dokümanlardan bağımsız “uygulandı” kanıtı sayılmaz.
 
 ## Başlamadan zorunlu okuma
 
@@ -22,6 +22,8 @@
 - **Consent:** Emotion `off` varsayılan. `visual_only` yerel tahmin için açık izin, `adaptive` ise OpenAI'ye seçilmiş sonuçları iletmek için ayrı izin ister. Revoke anında sonraki bağlam gönderimini kes, bekleyen işleri temizle.
 - **Dürüst iddialar:** Modelin formatı, etiketleri, doğruluğu, CPU süresi, kurulum kolaylığı, OpenAI duygu çıkarımı ve ticari kullanım hakkı henüz bilinmiyor; ölçülmediyse `NOT_MEASURED`, engelliyse `BLOCKED`.
 - **Veri minimizasyonu:** API key React, logs, SQLite ve model worker'a girmez; raw audio/feature/emotion score geçmişi default persist edilmez. Normal OpenAI canlı ses aktarımı kullanıcıya açıklanır.
+- **Gateway semantik kanalı (WP-02):** Tool önerileri, transcript ve yanıt yaşam döngüsü yalnız Gateway `SemanticRealtimePort` üzerinden gelir; Relay içinde ikinci bir OpenAI WebSocket istemcisi veya OpenAI SDK'sı yazılmaz. Gateway eksikliği upstream PR ile kapatılır; bağımlılık tam commit SHA (veya yayımlanmış sürüm) ile pinlenir, hareketli dal kullanılmaz.
+- **Ücretli canlı trafik (WP-02):** Canlı provider oturumu yalnız kullanıcının kendi anahtarı, oturum başına `live_consent` (güncel onay metni sürümü + 15–120 sn süre sınırı) ve açılış başına bütçe ile başlar; otomatik ücretli yeniden deneme yok. CI ve geliştirme mock/fake ile çalışır; ajanlar canlı testi kendiliğinden başlatmaz ve anahtar istemez. Fiyatlar yalnız resmi kaynak + tarih ile gösterilir; tahmin edilemeyen maliyet "hesaplanamıyor" olarak gösterilir.
 - **Marka:** Uygulamanın görünen ismi Relay. Kaiwen yalnız bağımlılık adlarında/teknik beyanlarda kullanılır; Renault logosu/verisi yazılı izin olmadan eklenmez.
 
 ## Klasör sahipliği ve değişiklik yapma
@@ -63,4 +65,4 @@
 - Yanlış key, model hash veya bozuk manifest ile yarım çalışan “başarılı” demo raporu verme.
 - Sertifikasız `adaptive` bağlam için sessiz provider API varsayma.
 
-**Bu ZIP yalnız dokümantasyon sağlar.** Kod/test komutları proje bootstrap sonrasında gerçek package manifestleri oluştuğunda tanımlanır; olmayan CI testi çalıştırıldı diye raporlanmaz.
+Kod/test komutları README "Geliştirici kurulumu" bölümündedir; çalıştırılmayan CI veya smoke testi çalıştırıldı diye raporlanmaz.
