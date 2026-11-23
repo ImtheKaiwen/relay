@@ -1,6 +1,6 @@
 # Relay — Realtime Voice, Tools & Local Emotion Demo
 
-**Dokümantasyon sürümü:** **0.2-draft** · **Tarih:** 23 Kasım 2026 · **Durum:** Güncellenmiş tasarım paketi; çalışan ürün veya test raporu değildir.
+**Dokümantasyon sürümü:** **0.2-draft** · **Tarih:** 23 Kasım 2026 · **Durum:** WP-01 foundation kodu mevcut (fake provider ile dikey dilim); canlı OpenAI entegrasyonu doğrulanmadı. İlerleme: [CHANGES.md](CHANGES.md), [roadmap §0](documents/08_IMPLEMENTATION_ROADMAP.md).
 
 Relay, Renault'a sunulması değerlendirilen marka-nötr bir **Windows masaüstü teknoloji demosu**dur. Tek bir uygulama içinde OpenAI canlı ses görüşmesi, `kaiwen-gateway` (stream/oturum), `kaiwen-agent` (tool/policy/onay), Windows'a kontrollü erişim ve **arkadaş tarafından eğitilmiş bir duygu/ses tonu sınıflandırıcının yerel kullanımı** planlanır.
 
@@ -15,7 +15,7 @@ Relay, Renault'a sunulması değerlendirilen marka-nötr bir **Windows masaüst�
 5. **Consent / mahremiyet**: `off` varsayılan; `visual_only` ayrı opt-in; OpenAI'ye filtrelenmiş emotion bağlamı aktaran `adaptive` için ayrıca açık opt-in. Kullanıcının canlı sesinin OpenAI'ye gönderildiği ayrıca açıklanır.
 6. **Ölçülmüş kalite**: Tahmini etiketler duygu gerçeği değildir; modelin framework, sınıf, Türkçe başarım, lisans, CPU gecikmesi ve runtime uyumu **henüz doğrulanmadı**. Hiçbir aşamada kanıt olmadan PASS verilmez.
 
-## Dokümantasyon dizini (9 teknik belge)
+## Dokümantasyon dizini (10 teknik belge)
 
 | Belge | Sorumluluk |
 |---|---|
@@ -28,6 +28,7 @@ Relay, Renault'a sunulması değerlendirilen marka-nötr bir **Windows masaüst�
 | [07 — Testing & Performance](documents/07_TESTING_AND_PERFORMANCE.md) | Ses regresyonu, emotion CPU/kalite, contract/security/Windows E2E |
 | [08 — Implementation Roadmap](documents/08_IMPLEMENTATION_ROADMAP.md) | Ana M0–M4 + yeni M-EM0–M-EM5 bağımlılıkları |
 | [09 — Emotion Engine](documents/09_EMOTION_ENGINE.md) | Giriş/çıkış, preprocessing, model manifest, inference ve OpenAI bridge |
+| [10 — Integration Capability Matrix](documents/10_INTEGRATION_CAPABILITY_MATRIX.md) | Pinli kütüphanelerin doğrulanmış yetenekleri ve engeller (WP-01) |
 
 [AGENTS.md](AGENTS.md) kodlama ajanlarının uyması gereken çalışma kurallarını tanımlar. İlk okuyuş: **01 → 02 → 09 → 03/04 → 05/06 → 07/08**.
 
@@ -60,3 +61,21 @@ Relay, Renault'a sunulması değerlendirilen marka-nötr bir **Windows masaüst�
 ## Sürüm notu ve kapsam dışı
 
 **v0.1 → v0.2:** 9. teknik belge eklendi; sekiz belgenin her birine yeni duygu mimarisini ve kabul kapılarını kapsayan sürüm eki işlendi. Mevcut voice/tool planı korunmuştur. Bu ZIP yalnız Markdown tasarım dokümantasyonudur; `.exe`, Python hizmeti, `.onnx`/`.pt` model dosyası, çalışan demo veya sonuçları doğrulanmış test **içermez**.
+
+## Geliştirici kurulumu (WP-01)
+
+Gereksinimler: Windows 11, Node 22.12+, pnpm 11, Rust stable, [uv](https://docs.astral.sh/uv/) (Python 3.11 uv ile kurulur).
+
+```powershell
+cd services/relay-runtime; uv sync; cd ../..
+pnpm install
+pnpm dev   # Tauri penceresi + dev sidecar (repo içi .venv)
+```
+
+| Bileşen | Komutlar |
+|---|---|
+| Python runtime | `uv run ruff check .` · `uv run pyright` · `uv run pytest` |
+| Frontend | `pnpm --filter @relay/desktop lint` · `typecheck` · `test` |
+| Rust host | `cargo fmt --check` · `cargo clippy --all-targets -- -D warnings` · `cargo test -- --include-ignored` (`RELAY_RUNTIME_PYTHON` gerekir) |
+
+Dikey dilimi denemek için model ekranında **Fake provider (test)** seçin ve canlı ekranda `görev ekle: ...` yazın; onay kartı çıkar, reddedilirse hiçbir değişiklik yapılmaz. Bu sağlayıcı gerçek bir model değildir.

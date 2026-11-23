@@ -1,6 +1,46 @@
 # 08 — Uygulama yol haritası ve teslim kapıları
 
-**Relay / v0.2-draft / 2026-11-23 / statü: plan; tamamlanmış görev iddiası yok**
+**Relay / v0.2-draft / 2026-11-23 / statü: plan + gerçek ilerleme kaydı (§0, WP-01 sonrası)**
+
+
+## 0. Gerçek ilerleme durumu (WP-01, 2026-11-23)
+
+Kanıt: `CHANGES.md` WP-01 bölümü ve `documents/10_INTEGRATION_CAPABILITY_MATRIX.md`. Etiketler: `DONE` (test kanıtlı), `PARTIAL`, `BLOCKED`, `TODO`.
+
+### M0 — Teknik feasibility
+
+| Madde | Durum | Not |
+|---|---|---|
+| Depo sürümleri/lisansları ve public API matrisi | DONE | agent 0.8.0b1, gateway 0.1.0b2, tokens 0.2.0 (MIT); doc 10 |
+| Gateway voice adapter ↔ Agent tool/approval köprüsü (fake provider) | DONE | `test_voice_session.py`, `test_ws_server.py` |
+| Gerçek OpenAI live smoke (tool + spoken continuation) | BLOCKED | Gateway 0.1.0b2 tool event iletmiyor; key/izin/bütçe yok |
+| Protokol kabiliyet tablosu (`gpt-realtime`, `gpt-live-1`) | PARTIAL | kaynak incelemesi; canlı doğrulama yok |
+| Minimal AudioWorklet/WS stream + interruption/transcript contract | PARTIAL | kod + contract testleri; gerçek mikrofon testi NOT_TESTED |
+| Tauri host + Python sidecar start/readiness/stop | DONE | Rust gerçek sidecar testi + `tauri dev` smoke |
+| No-Python-installed smoke | TODO | PyInstaller sidecar paketi yok |
+| Sandbox Windows durum raporu | DONE | Docker opsiyonel; WP-01'de hiç kullanılmıyor, host shell fallback yok |
+| **M0 exit** | **BLOCKED** | canlı K2 kapısı |
+
+### M1 — öne çekilen işler
+
+| Madde | Durum |
+|---|---|
+| Source tree, lockfile, CI iskeleti | DONE |
+| `tasks.add` / `tasks.list` + migration + idempotency | DONE (`tasks.complete` TODO) |
+| Known folders / allowlisted app open | TODO |
+| Voice screen temel versiyon | PARTIAL (UI var; gerçek ses doğrulanmadı) |
+| OS secret vault, key flow | PARTIAL (vault DONE; canlı key doğrulama TODO) |
+| Local WS/IPC auth, single-instance, crash cleanup | DONE |
+
+### M-EM
+
+| Aşama | Durum |
+|---|---|
+| M-EM0 due diligence | BLOCKED — model, lisans, model card, fixture teslim edilmedi |
+| Foundation (port, manifest doğrulama, modlar, bounded engine, event şeması, UI) | DONE (deterministic TEST adapter ile) |
+| M-EM1..M-EM5 | BLOCKED / TODO (M-EM0'a bağlı) |
+| `off`/`visual_only` outbound emotion context = 0 | DONE (test kanıtı; gönderim yolu yok) |
+| `adaptive` | BLOCKED (provider capability + model doğrulaması yok) |
 
 ## 1. Uygulama stratejisi
 
@@ -124,7 +164,7 @@ flowchart LR
 - `[Karar]` Bir Python sidecar, Docker zorunlu değil.
 - `[Karar]` İlk demo canlı OpenAI; gelecekteki Kaiwen Speech için adapter sınırı.
 - `[Açık]` Model/adaptör canlı uyumluluk matrisi ve mevcut Agent approval API tamluğu.
-- `[Açık]` Windows native action + Python IPC seçimi (named pipe vs constrained local protocol).
+- `[Karar — WP-01]` Rust↔Python: child stdio `relay-control/1`; UI↔Python: authenticated loopback WS (ADR-015).
 - `[Açık]` Şirketin IP/lisans ve demo dağıtım yetkisi; Renault'dan gelen kesin gereksinimler.
 - `[Açık]` Maliyet tahmini katalog ve provider backend tool usage hesabı.
 - `[Açık]` Windows 10 desteği ve kurum cihaz politikasının imkânı.
