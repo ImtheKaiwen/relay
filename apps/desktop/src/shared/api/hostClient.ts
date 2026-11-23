@@ -1,0 +1,129 @@
+/**
+ * DesktopHostClient: the only place the UI talks to the Rust host (02 §5).
+ * Components never call `invoke()` directly. The API key travels UI -> Rust once
+ * (credential_save) and is never returned by any command (06 §4).
+ */
+import { invoke } from "@tauri-apps/api/core";
+
+export type RuntimeLifecycle = "starting" | "healthy" | "restarting" | "failed" | "stopped";
+
+export interface RuntimeStatus {
+  state: RuntimeLifecycle;
+  restarts: number;
+  last_error_code: string | null;
+}
+
+export interface RuntimeConnection {
+  port: number;
+  token: string;
+}
+
+export interface CredentialStatus {
+  configured: boolean;
+}
+
+export interface AppInfo {
+  version: string;
+  host: "tauri" | "mock";
+}
+
+export interface DesktopHostClient {
+  readonly kind: "tauri" | "mock";
+  appInfo(): Promise<AppInfo>;
+  runtimeStatus(): Promise<RuntimeStatus>;
+  runtimeConnection(): Promise<RuntimeConnection | null>;
+  restartRuntime(): Promise<RuntimeStatus>;
+  credentialStatus(): Promise<CredentialStatus>;
+  saveCredential(secret: string): Promise<CredentialStatus>;
+  deleteCredential(): Promise<CredentialStatus>;
+}
+
+export class HostError extends Error {
+  constructor(readonly code: string) {
+    super(code);
+    this.name = "HostError";
+  }
+}
+
+function toHostError(error: unknown): HostError {
+  if (typeof error === "string" && /^[A-Z_]{3,48}$/.test(error)) return new HostError(error);
+  return new HostError("HOST_COMMAND_FAILED");
+}
+
+export class TauriHostClient implements DesktopHostClient {
+  readonly kind = "tauri" as const;
+
+  private async call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+    try {
+      return await invoke<T>(command, args);
+    } catch (error) {
+      throw toHostError(error);
+    }
+  }
+
+  appInfo(): Promise<AppInfo> {
+    return this.call<AppInfo>("app_info");
+  }
+  runtimeStatus(): Promise<RuntimeStatus> {
+    return this.call<RuntimeStatus>("runtime_status");
+  }
+  runtimeConnection(): Promise<RuntimeConnection | null> {
+    return this.call<RuntimeConnection | null>("runtime_connection");
+  }
+  restartRuntime(): Promise<RuntimeStatus> {
+    return this.call<RuntimeStatus>("runtime_restart");
+  }
+  credentialStatus(): Promise<CredentialStatus> {
+    return this.call<CredentialStatus>("credential_status");
+  }
+  saveCredential(secret: string): Promise<CredentialStatus> {
+    return this.call<CredentialStatus>("credential_save", { secret });
+  }
+  deleteCredential(): Promise<CredentialStatus> {
+    return this.call<CredentialStatus>("credential_delete");
+  }
+}
+
+/**
+ * Browser-only preview host (`pnpm dev` without Tauri). Clearly labelled in the UI.
+ * It never stores the key anywhere: only a boolean lives in memory.
+ */
+export class MockHostClient implements DesktopHostClient {
+  readonly kind = "mock" as const;
+  private configured = false;
+
+  appInfo(): Promise<AppInfo> {
+    return Promise.resolve({ version: "0.1.0-dev.0", host: "mock" });
+  }
+  runtimeStatus(): Promise<RuntimeStatus> {
+    return Promise.resolve({ state: "stopped", restarts: 0, last_error_code: "MOCK_HOST" });
+  }
+  runtimeConnection(): Promise<RuntimeConnection | null> {
+    return Promise.resolve(null);
+  }
+  restartRuntime(): Promise<RuntimeStatus> {
+    return this.runtimeStatus();
+  }
+  credentialStatus(): Promise<CredentialStatus> {
+    return Promise.resolve({ configured: this.configured });
+  }
+  saveCredential(secret: string): Promise<CredentialStatus> {
+    if (!isPlausibleOpenAiKey(secret)) return Promise.reject(new HostError("KEY_FORMAT_INVALID"));
+    this.configured = true;
+    return Promise.resolve({ configured: true });
+  }
+  deleteCredential(): Promise<CredentialStatus> {
+    this.configured = false;
+    return Promise.resolve({ configured: false });
+  }
+}
+
+/** Format-only check (no network). Live key validation is not implemented in WP-01. */
+export function isPlausibleOpenAiKey(secret: string): boolean {
+  return /^sk-[A-Za-z0-9_-]{20,200}$/.test(secret.trim());
+}
+
+export function createHostClient(): DesktopHostClient {
+  const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+  return isTauri ? new TauriHostClient() : new MockHostClient();
+}
