@@ -73,7 +73,8 @@ Sonuç etiketleri: `PASS` / `FAIL` / `BLOCKED` / `NOT_TESTED` / `NOT_MEASURED`.
 | Rust testleri | `cargo test -- --include-ignored` (gerçek sidecar dahil) | **12 PASS** |
 | Tauri dev smoke (Windows, bu makine) | `pnpm tauri dev` | PASS: pencere açıldı, sidecar `127.0.0.1` hazır, UI WS kimlik doğrulamalı bağlandı |
 | Yetim süreç (host force-kill) | `Stop-Process -Force relay-desktop` | PASS: 2 sidecar süreci ≤2 sn'de sonlandı |
-| CI (GitHub Actions) | PR üzerinde | PR'a bakınız |
+| CI (GitHub Actions, PR #7) | ci.yml: Python Linux+Windows, frontend, Rust Windows (gerçek sidecar) | PASS (4/4) |
+| Güvenlik taraması | gitleaks, pnpm audit, pip-audit, cargo audit 0.23.0 | PASS (cargo audit: 0 zafiyet, 6 uyarı) |
 | Canlı OpenAI ses/tool | — | **BLOCKED** (Gateway tool event yok; key/izin/bütçe verilmedi) |
 | Gerçek mikrofon → ses | — | **NOT_TESTED** (yakalama kodu var, manuel test yapılmadı) |
 | Windows installer / temiz VM | — | **NOT_TESTED** (sidecar exe paketlenmedi) |
@@ -95,3 +96,5 @@ Sonuç etiketleri: `PASS` / `FAIL` / `BLOCKED` / `NOT_TESTED` / `NOT_MEASURED`.
 - Duygu modeli teslim edilmedi → M-EM0 BLOCKED; `visual_only` izni alınsa da analiz `unavailable`.
 - `@imthekaiwen/ui-web` uyumluluk testi M2.
 - Kalıcı consent ve geçmiş ayarları M-EM3/M2.
+- cargo audit uyarıları (Tauri geçişli): chrono/proc-macro-error/zbus_names/zvariant(_derive) unmaintained, glib 0.18 unsound (RUSTSEC-2024-0429; Linux GTK yığını, Windows build'de kullanılmıyor). Tauri güncellemeleriyle takip edilecek.
+- İlk CI turunda cargo-audit 0.21.2 yeni advisory DB'deki CVSS 4.0 kaydını parse edemedi; 0.23.0'a yükseltildi.
