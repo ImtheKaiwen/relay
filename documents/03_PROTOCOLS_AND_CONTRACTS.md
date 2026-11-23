@@ -1,0 +1,240 @@
+# 03 — Protokoller, şemalar ve event sözleşmeleri
+
+**Relay / v0.2-draft / 2026-11-23 / statü: ürün-yerel öneri, mevcut public API ile birebir aynı olduğu varsayılmaz**
+
+## 1. Sözleşme stratejisi
+
+Bir adet `packages/contracts/schemas/` kaynak dizini; JSON Schema 2020-12 (veya ekipçe onaylanan sürüm) ile mesaj tanımları; build aşamasında TypeScript/Python/Rust tip üretimi veya uyumlu elle yazılmış tip + strict validation. Her mesaj sürümlü, tipli, uzunluğu sınırlı, schema doğrulamalı.
+
+**İki trafik sınıfı:** (1) yüksek frekanslı **binary media**; (2) düşük frekanslı **semantic control/event**. Aynı ses chunk'ını JSON/base64 + React state'den geçirmek yasak. Gateway'in mevcut public port'larıyla desktop mapping M0'da test edilir.
+
+## 2. Kanal ve güven sınırları
+
+| Kanal | Kaynak/hedef | İçerik | Güvenlik |
+|---|---|---|---|
+| Tauri invoke | React → Rust | configure, key.save, diagnostics, permission UI ack | yalnız whitelist commands + Rust doğrulama |
+| Local WSS/WS | React → Python Gateway | binary ses, event, transcript, lifecycle | `127.0.0.1` ephemeral port, cryptographic session token, Origin check |
+| Private host IPC | Python runtime ↔ Rust | native action request/result, key handoff, readiness | OS ACL + process binding + per-run identity |
+| Upstream | Python provider → OpenAI | ses ve model event'leri | TLS/WSS, credential trusted side only |
+| SQLite adapter | Python → local SQLite | tasks, setting, audit | owner-scoped DB, migration, explicit retention |
+
+Localhost = otomatik güvenli değildir. Her bağlantı için authentic session binding; WebSocket'i bağlayan process/Origin kaynağı kontrolü; bağlandıktan sonra `auth` tamamlanmadan audio/event kabul edilmez.
+
+## 3. Önerilen event envelope
+
+Aşağıdaki örnek **Relay'in iç formatıdır**, OpenAI veya Gateway'deki mevcut wire format iddiası değildir:
+
+```json
+{
+  "schema_version": "1.0",
+  "event_id": "evt-01",
+  "session_id": "ses-opaque-id",
+  "turn_id": "turn-04",
+  "sequence": 18,
+  "timestamp_utc": "2026-11-23T14:00:00Z",
+  "type": "transcript.final",
+  "payload": {"speaker": "user", "text": "Not Defteri'ni aç."}
+}
+```
+
+Alan kuralları: version unknown → reject/negotiation; `session_id` trusted session'a eşlenir; `sequence` monotonic; `turn_id` stale assistant audio/events ayıklanmasında kullanılır; `event_id` dedupe; timestamp karar otoritesi değildir. Type/payload schema strict; fazla alanların kabul/ret politikası açıkça sürümlenir. Metin UTF-8 ve uzunluk limitli.
+
+## 4. Semantik olaylar (v1 öneri)
+
+| Event | Yön | Asgari payload | Davranış |
+|---|---|---|---|
+| `session.state` | server→UI | `state`, `reason?`, `capabilities?` | idle/connecting/ready/listening/speaking/reconnecting/stopped/error |
+| `transcript.delta` | server→UI | `speaker`, `text_delta`, `revision` | geçici metin; yalnız aktif turn |
+| `transcript.final` | server→UI | `speaker`, `text`, `quality?` | nihai metin; persist ancak opt-in |
+| `voice.level` | client/local→UI | `source`, `rms_normalized` | throttle edilmiş görsel; auth/session check |
+| `tool.proposed` | server→UI | `tool_name`, `summary`, `call_id` | bilgi; tek başına icra yetkisi vermez |
+| `approval.requested` | server→UI | `approval_id`, `call_id`, `action`, `target`, `expires_at` | modal/card aç |
+| `approval.resolved` | server→UI | `approval_id`, `decision`, `status` | sonucu göster; duplicate yanıt blok |
+| `tool.completed` | server→UI | `call_id`, `outcome`, `public_result` | sesli yanıt için model devamı |
+| `usage.updated` | server→UI | `session_id`, provider usage fields | tahmini ücret, confidence/source |
+| `runtime.health` | server→UI | `component`, `status`, `code` | sidecar/provider/WS health |
+| `error.public` | server→UI | `code`, `recoverable`, `message_key` | secret içermez |
+
+Ses seviyesinin UI'ya gönderimi local olarak yapılabilir; `voice.level` socket event olması şart değildir. Her event'in ayrı public kaynağı/sahipliği implementasyon sırasında tekleştirilecektir.
+
+## 5. Ses frame sözleşmesi
+
+- Capture: AudioWorklet PCM Float32 → konuşulan provider/adaptörün istediği PCM16 mono/sample-rate'e **yalnız gerekli ise** dönüşüm. Örnek 20 ms frames bir başlangıç hedefidir, sağlayıcı formatı doğrulanmadan hardcode edilmez.
+- Binary frame envelope: `frame_version`, `session_id` (wire bağlamında implicit olabilir), `turn_number`, `frame_sequence`, `capture_timestamp_monotonic`, codec/format negotiation. Minimum overhead; gereksiz base64 yok.
+- Backpressure: `max_queued_audio_ms` sınırı (başlangıç taslak 200–500 ms aralığında benchmarkla kalibre edilecek), ring buffer high/low watermark. Aşımda drop/cancel/reconnect politikası sabitlenmeli; hiçbir durumda büyüyen sınırsız queue yok.
+- Playback: turn-epoch geçersiz olduğunda tüm eski çıkış chunk'ları discard. `barge_in` cancel capability model/provider'a göre farklıdır.
+- Network/token/control aynı priority queue içinde büyük ses kitleleriyle gömülmemeli.
+
+## 6. Tool registry ve örnek şemalar
+
+Tool adları stable semantic registry ile tanımlanır; model yalnız ürün sahibi tarafından kayıtlı tool'ları çağırabilir. Önerilen P0 araçlar:
+
+| Tool adı | Parametreler | Side effect / onay |
+|---|---|---|
+| `tasks.add` | `title`, `due_at?`, `notes?` | Yerel DB yazımı; policy ile sınırlı |
+| `tasks.list` | `status?`, `date_range?` | Salt okuma; PII sınırında |
+| `tasks.complete` | `task_id` | DB yazımı; kaynak sahipliği denetlenir |
+| `system.known_folders.list` | yok | Yalnız folder adları/konum etiketleri; path dışa sızmaz |
+| `system.known_folder.open` | `folder_id` enum | Rust açar; UI onay |
+| `system.app.open` | `app_id` registry enum | Rust açar; UI onay |
+| `system.file.open` | `file_ref` opaque index | Rust açar; UI onay; P1/P2 |
+| `demo.vehicles.lookup` | `demo_vehicle_id` | Sentetik bilgi; gerçek müşteri verisi yok |
+| `sandbox.commands.run` | `preset_id`, validated params | P2 ve yalnız verified DockerRunner |
+
+Örnek `tasks.add` sözleşmesi:
+
+```json
+{
+  "name": "tasks.add",
+  "arguments": {
+    "title": "Renault sunumunu hazırla",
+    "due_at": "2026-11-24T10:00:00+03:00"
+  }
+}
+```
+
+`due_at` saat dilimli ISO 8601; belirsiz tarih/saat sorulur. DB owner scope kontrol edilir. Tool result yalnız gerekli kullanıcıya açık alanları içerir.
+
+## 7. Approval protokolü
+
+Önerilen state makinesi:
+
+```
+PROPOSED → VALIDATED → POLICY_CHECKED → PENDING_APPROVAL
+  → APPROVED → EXECUTING → SUCCEEDED / FAILED
+  → DENIED / EXPIRED / CANCELLED
+```
+
+- `approval_id` tek seferlik, `call_id` + `session_id` + `trusted_user` + `tool` + normalize `target` + parametre hash + izin kapsamı ile bağlanır.
+- UI yalnız `approve` veya `deny` isteğini iletir. **Bir UI tıklaması, Rust/Agent policy'de kontrol edilmeden yetki oluşturmaz.**
+- Başka tool'a, başka path'e, başka session'a ait veya TTL bitmiş onay reddedilir.
+- Tekrar gönderilen cevap idempotent; side effect için ayrı idempotency key. Approve sonrası uygulama kapanırsa recovery pending/unknown state'ini doğru gösterir.
+- Model tool-result için `call_id` korelasyonu zorunlu; yanlış eski call'a sonuç dönülmez.
+- Onay kartında işletim sistemi işlemi için tam eylem, normalize hedef, risk ve yalnız 'bu seferlik' seçeneği görünür.
+
+Örnek `approval.requested` payload:
+
+```json
+{
+  "approval_id": "apr-opaque",
+  "call_id": "call-opaque",
+  "action": "system.app.open",
+  "target": {"app_id": "notepad", "display_name": "Not Defteri"},
+  "expires_at": "2026-11-23T14:01:00Z",
+  "prompt_key": "approval.open_application"
+}
+```
+
+## 8. Session lifecycle ve hata kodları
+
+| Durum | Tetikleyici | Temizlik |
+|---|---|---|
+| `new` | UI başlatır | no media |
+| `connecting` | sidecar/adapter handshake | timeout; yetkisiz socket close |
+| `ready` | provider bağlantısı ve capability OK | mikrofona izin beklenir |
+| `listening` | capture aktif | giriş akışı bounded |
+| `speaking` | output aktif | eski turn yakalama |
+| `reconnecting` | kesinti | geçersiz token/session close; reauth |
+| `stopping` | kullanıcı stop | output flush, pending tools cancel/resolve |
+| `stopped` | tamamlandı | microphone tracks release, socket close |
+| `failed` | unrecoverable error | fail closed, recovery UI |
+
+Kodlar: `KEY_INVALID`, `MODEL_UNSUPPORTED`, `MODEL_NOT_AUTHORIZED`, `MIC_DENIED`, `LOCAL_AUTH_FAILED`, `PROVIDER_UNAVAILABLE`, `SIDECAR_START_FAILED`, `APPROVAL_EXPIRED`, `TOOL_DENIED`, `SANDBOX_UNAVAILABLE`, `AUDIO_FORMAT_UNSUPPORTED`, `AUDIO_BACKPRESSURE`. Teknik ayrıntı loglarda redacted, UI'ya kısa güvenli açıklama ile çıkar.
+
+## 9. Sürüm ve test stratejisi
+
+- Major/minor `schema_version`; breaking değişiklik major. Contract fixture'ları tüm dillerde parse/serialize round-trip testinden geçer.
+- Unknown type/major → reject; replay/duplicate/stale event → deterministic handling.
+- Invalid JSON depth/size, bilinmeyen komut, `turn_id` uyuşmazlığı, onay spoofing, overlong filename, Windows path traversal için negatif test.
+- Provider model/API event'leri `ProviderAdapter` içinde kanonik event'e dönüşür. Provider wire formatı UI'ya sızmaz.
+
+**İlgili belgeler:** 02 mimari, 04 güvenlik, 07 test.
+
+## 10. v0.2 — Emotion event ve context sözleşmeleri
+
+Buradaki olay adları **Relay'e önerilen ürün sözleşmesidir**; GPT-Live/Gateway/OpenAI'nin mevcut API olayları olarak yorumlanmamalıdır. Media akışı ve Emotion Observation ayrı kanallardır. Modelin tüm ham skorlarını sürekli dışarıya dağıtmak yerine, UI için kısıtlı semantik sonuç kullanılır.
+
+### 10.1 `emotion.observation` (yerel, transient)
+
+```json
+{
+  "schema_version": "1.1",
+  "event_id": "evt-em-023",
+  "session_id": "trusted-session-opaque",
+  "turn_id": "turn-9",
+  "sequence": 23,
+  "capture_window": {"start_monotonic_ms": 101200, "end_monotonic_ms": 102800},
+  "type": "emotion.observation",
+  "payload": {
+    "source": "local_emotion_model",
+    "model_id": "approved-model",
+    "model_version": "TBD",
+    "label": "neutral",
+    "confidence": 0.76,
+    "confidence_kind": "uncalibrated_model_score",
+    "quality": "usable",
+    "latency_ms": 71
+  }
+}
+```
+
+Örnek değerler gerçeğe ait değildir. `label` yalnız **manifestte tanımlanmış** sınıf/etiket enum'undan gelir; modelin desteklemediği `frustrated` vb. etiketler icat edilmez. `confidence_kind` kalibrasyon yoksa `uncalibrated_model_score` olarak işaretlenir ve `%76 doğruluk` anlamına gelmez. `quality` değerleri: `usable | low_signal | silence | out_of_domain | error`; `unknown`/`uncertain` tahminleri UI için desteklenir.
+
+**Güvenilirlik kuralları:** `session_id`/`turn_id` güvenilir oturuma bağlı; `start < end`, UTC değil monotonic capture clock; eski turn/session observation reddi; max payload uzunluğu ve allowed labels; sekans artan; out-of-order sonuç için timestamp+turn filtre; finite `confidence` 0..1; `NaN`, sonsuz, eksik sürüm → ret. UI temel ses döngüsünden bağımsızdır.
+
+### 10.2 Durum olayları
+
+| Event | Yön | Örnek alanlar | Not |
+|---|---|---|---|
+| `emotion.status` | runtime → UI | `mode`, `model_state`, `reason?` | `off/loading/ready/degraded/unavailable` |
+| `emotion.observation` | runtime → UI | `label`, `quality`, `confidence_kind`, `window` | Görselleştirme; düşük güvende belirsiz |
+| `emotion.context.applied` | runtime → UI/audit | `turn_id`, `policy_version`, `applied`, `reason_code` | İçerik/ham skor yok; “veri gönderildi” göstergesi doğru olmalı |
+| `emotion.consent.changed` | UI→Rust→runtime | `requested_mode`, `consent_version` | Sadece kullanıcı doğrudan değiştirir; server kanonik durumu döner |
+| `emotion.error.public` | runtime → UI | `error_code`, `recoverable` | Model dosya yolu ya da özel ses içeriği gösterilmez |
+
+Mode ve consent state'e OpenAI veya modelden gelen metinle geçilmez. UI event'i yetki kaynağı değil, Rust/trusted runtime'ın tekrar doğrulanan niyet bildirimi sayılır.
+
+### 10.3 Context Bridge: dışarıya giden minimum bilgi
+
+Yalnız `adaptive` mod, `consent=true`, model kalitesi kabul edilmiş, algı süresi makul, sınıf stabil, aktif turn ile ilişkili ve provider adapter bir *verified semantic context insertion capability* bildiriyorsa aşağıdaki dar semantik nesne üretilebilir:
+
+```json
+{
+  "policy_version": "emotion-context-v1",
+  "turn_id": "turn-9",
+  "inference": {
+    "estimated_vocal_tone": "neutral",
+    "uncertain": true,
+    "instruction_hint": "Reply naturally; do not infer mental state from this signal."
+  }
+}
+```
+
+Bu nesne **OpenAI wire mesajı değildir**. Provider adapter içindeki capability matrisi doğrulandıktan sonra sağlayıcıya uygun ve mümkünse sadece turn-boundary'de eklenir. Destek yoksa `context.applied` false ve `PROVIDER_CONTEXT_UNSUPPORTED`; görsel mod çalışmaya devam eder. Prompt enjeksiyonuna dönüşebilecek özgür metin/ses transkripti emotion modelinden alınmaz. Duygu çıktıları hiçbir zaman `tool` ya da `approval` yetkisini değiştirmez.
+
+### 10.4 `ModelManifest` (paket içi örnek sözleşme)
+
+```json
+{
+  "schema_version": "1",
+  "model_id": "emotion-local-demo",
+  "version": "TO_BE_FILLED",
+  "artifact": {"path": "model.onnx", "sha256": "TO_BE_COMPUTED", "format": "onnx"},
+  "rights": {"redistribution_approved": false, "evidence_ref": null},
+  "input": {"modality": "audio", "sample_rate_hz": null, "channels": 1, "window_ms": null, "stride_ms": null},
+  "preprocessing_version": "TO_BE_VERIFIED",
+  "output": {"labels": [], "score_semantics": "unknown", "calibration_version": null},
+  "runtime": {"cpu_supported": false, "min_onnxruntime_version": null}
+}
+```
+
+Bu `manifest` **örnektir; üretimde null/boş/PLACEHOLDER kabul edilmez**. Format ONNX olmak zorunda değildir. Hash, lisans, model boyutu, sınıf sırası, sample rate, preprocessing ve test fixture'ları tamamlanmadan paket **release gate** geçemez.
+
+### 10.5 Contract ve geri uyum
+
+- `schema_version=1.1` Relay önerisidir; ileride kodlanacak. v1.0 istemciler emotion olaylarını açıkça ignore etmeli; bilinmeyen güvenlik/komut event'leri fail-closed.
+- `off` modunda `emotion.observation` **üretilmez**; mod değişince pending inference iptal edilir ve bellekteki pencereler temizlenir.
+- `emotion.context.applied` için tek seferlik turn/idempotency kaydı; tekrar event adaptif prompt'un iki kez eklenmesine yol açmaz.
+- Contract testleri: stale session/turn, out-of-order, NaN skor, sahte label, high-frequency flood, consent revocation race, unsupported provider ve worker crash.
+
+**Referans:** [09 — Emotion Engine](09_EMOTION_ENGINE.md), [07 — Test/performans](07_TESTING_AND_PERFORMANCE.md).

@@ -1,0 +1,62 @@
+# Relay — Realtime Voice, Tools & Local Emotion Demo
+
+**Dokümantasyon sürümü:** **0.2-draft** · **Tarih:** 23 Kasım 2026 · **Durum:** Güncellenmiş tasarım paketi; çalışan ürün veya test raporu değildir.
+
+Relay, Renault'a sunulması değerlendirilen marka-nötr bir **Windows masaüstü teknoloji demosu**dur. Tek bir uygulama içinde OpenAI canlı ses görüşmesi, `kaiwen-gateway` (stream/oturum), `kaiwen-agent` (tool/policy/onay), Windows'a kontrollü erişim ve **arkadaş tarafından eğitilmiş bir duygu/ses tonu sınıflandırıcının yerel kullanımı** planlanır.
+
+**Değişiklik v0.2:** Emotion Engine, paralel mikrofon analizi, sadece görsel/uyarlanabilir modlar, ayrı açık kullanıcı izinleri, modelin Windows installer içinde dağıtımı, modelin lisans ve güvenli loader gereksinimi ve ölçümlü performans/kalite testleri eklendi. v0.1 mimarisi silinmedi; ilgili belgelere v0.2 ekleri işlendi. Yeni teknik odak belgesi: **[09_EMOTION_ENGINE.md](documents/09_EMOTION_ENGINE.md)**.
+
+## Tasarımın korunacak ana ilkeleri
+
+1. **Marka-nötr UI**: Ürün adı Relay; Kaiwen adları yalnız bağımlılık/teknik belge olarak görünür. Renault markası ve müşteri verisi izinsiz kullanılmaz.
+2. **Tek Windows installer**: Tauri 2 + Rust host + React/TypeScript + paketlenmiş Python sidecar; kullanıcının Python, Docker veya GPU yüklemesi zorunlu değildir.
+3. **Tek tool otoritesi**: Gateway sesi, Agent tool/policy/onayları yönetir. Windows native tool çağrılarına Rust en son yetki kontrolünü uygular.
+4. **Paralel yerel emotion**: Ana mikrofon ses yolu emotion inference'ı beklemez. Duygu motoru hata verirse sesli asistan devam eder.
+5. **Consent / mahremiyet**: `off` varsayılan; `visual_only` ayrı opt-in; OpenAI'ye filtrelenmiş emotion bağlamı aktaran `adaptive` için ayrıca açık opt-in. Kullanıcının canlı sesinin OpenAI'ye gönderildiği ayrıca açıklanır.
+6. **Ölçülmüş kalite**: Tahmini etiketler duygu gerçeği değildir; modelin framework, sınıf, Türkçe başarım, lisans, CPU gecikmesi ve runtime uyumu **henüz doğrulanmadı**. Hiçbir aşamada kanıt olmadan PASS verilmez.
+
+## Dokümantasyon dizini (9 teknik belge)
+
+| Belge | Sorumluluk |
+|---|---|
+| [01 — Product Requirements](documents/01_PRODUCT_REQUIREMENTS.md) | Tüm MVP gereksinimleri, Emotion modları, kabul kriterleri, kapsam |
+| [02 — System Architecture](documents/02_SYSTEM_ARCHITECTURE.md) | TS/Rust/Python/Gateway/Agent/Emotion veri ve güven sınırları |
+| [03 — Protocols & Contracts](documents/03_PROTOCOLS_AND_CONTRACTS.md) | WS, IPC, tools, `emotion.observation`, context event şeması |
+| [04 — Security & Privacy](documents/04_SECURITY_AND_PRIVACY.md) | Key, approval, model supply chain, consent, veri saklama |
+| [05 — UI/UX Design](documents/05_UI_UX_DESIGN.md) | Splash, white onboarding, API/model setup, orb, emotion indicator |
+| [06 — Runtime & Distribution](documents/06_RUNTIME_AND_DISTRIBUTION.md) | Tauri sidecar, Windows model asset, CPU runtime ve installer |
+| [07 — Testing & Performance](documents/07_TESTING_AND_PERFORMANCE.md) | Ses regresyonu, emotion CPU/kalite, contract/security/Windows E2E |
+| [08 — Implementation Roadmap](documents/08_IMPLEMENTATION_ROADMAP.md) | Ana M0–M4 + yeni M-EM0–M-EM5 bağımlılıkları |
+| [09 — Emotion Engine](documents/09_EMOTION_ENGINE.md) | Giriş/çıkış, preprocessing, model manifest, inference ve OpenAI bridge |
+
+[AGENTS.md](AGENTS.md) kodlama ajanlarının uyması gereken çalışma kurallarını tanımlar. İlk okuyuş: **01 → 02 → 09 → 03/04 → 05/06 → 07/08**.
+
+## Ürün kullanıcı akışı
+
+1. Relay splash (sadece yazı) ve açık renkli tanıtım/onboarding.
+2. Emotion tanıtımı ve **kapalı varsayılan** yerel analiz / bağımsız adaptif paylaşım tercihleri.
+3. OpenAI API key girişi (OS secret store); model/özellik/fiyat açıklaması.
+4. Canlı voice orb, transkript, izin gerektiren tool çağrıları, tasks ve kontrollü Windows actions.
+5. Opsiyonel yerel Emotion indicator: “Tahmini ses tonu” + belirsiz/kapalı/yükleniyor/hata durumları.
+6. Yeterli kanıt ve açık izin varsa bağlamla uyarlanan yanıt; değilse **yalnız görsel** ya da normal konuşma.
+
+## Mevcut kanıt / açık konular
+
+- `kaiwen-gateway` yayın notlarına göre `0.1.0b2` deneysel beta; OpenAI `gpt-realtime` ve `gpt-live-1` adapterlarının kendi doğrulaması var. **Relay birleşik Gateway→Agent→tool konuşması henüz doğrulanmadı.**
+- `kaiwen-agent` Python beta `0.8.0b1`; `DockerSandboxRunner` var, ancak Windows + Docker Desktop ortamı için doğrulama gerekli. Docker default kullanım veya emotion inference için zorunlu değil.
+- `kaiwen-design` sürüm/paket erişimi build öncesi tekrar incelenecek.
+- **Duygu modeli dosyası bu dokümantasyon paketinde yoktur.** Model sahibi ile model card, lisans, örnek inference, güvenli export ve test fixture edinilmedikçe installer'a alınamaz.
+- OpenAI model yetenekleri ve fiyatları değişebilir; runtime'daki gerçek model/capability testi ve kaynak tarihli fiyat katalogu olmadan uyum/fatura iddiası yok.
+
+## Kaynak teknik depolar
+
+- [Agent](https://github.com/ImtheKaiwen/kaiwen-agent)
+- [Gateway](https://github.com/ImtheKaiwen/kaiwen-gateway)
+- [Design](https://github.com/ImtheKaiwen/kaiwen-design)
+- [Tauri sidecar](https://v2.tauri.app/develop/sidecar/)
+- [Tauri capabilities](https://v2.tauri.app/security/capabilities/)
+- [OpenAI API dokümantasyonu](https://platform.openai.com/docs/)
+
+## Sürüm notu ve kapsam dışı
+
+**v0.1 → v0.2:** 9. teknik belge eklendi; sekiz belgenin her birine yeni duygu mimarisini ve kabul kapılarını kapsayan sürüm eki işlendi. Mevcut voice/tool planı korunmuştur. Bu ZIP yalnız Markdown tasarım dokümantasyonudur; `.exe`, Python hizmeti, `.onnx`/`.pt` model dosyası, çalışan demo veya sonuçları doğrulanmış test **içermez**.

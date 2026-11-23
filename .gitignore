@@ -1,0 +1,49 @@
+# --- Secrets (never commit) ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# --- Node / frontend ---
+node_modules/
+dist/
+dist-ssr/
+*.tsbuildinfo
+coverage/
+.vite/
+
+# --- Rust / Tauri ---
+target/
+apps/desktop/src-tauri/gen/
+apps/desktop/src-tauri/binaries/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.pyright/
+*.egg-info/
+build/
+
+# --- Runtime data (never commit user data / models) ---
+*.db
+*.db-journal
+*.sqlite
+relay-data/
+models/emotion/*.onnx
+models/emotion/*.pt
+models/emotion/*.pth
+models/emotion/*.safetensors
+diagnostics/
+
+# --- OS / editors ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.log

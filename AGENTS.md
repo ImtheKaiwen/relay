@@ -1,0 +1,66 @@
+# AGENTS.md — Relay kodlama ajanları için çalışma sözleşmesi
+
+**Sürüm:** 0.2-draft · 2026-11-23. Bu dosya mimari ve geliştirici kurallarını kapsar, dokümanlardan bağımsız “uygulandı” kanıtı sayılmaz.
+
+## Başlamadan zorunlu okuma
+
+1. `README.md` ve `documents/01_PRODUCT_REQUIREMENTS.md` — ürün kapsamı/consent.
+2. `documents/02_SYSTEM_ARCHITECTURE.md` — React/Rust/Python/Gateway/Agent/Emotion sınırları.
+3. `documents/09_EMOTION_ENGINE.md` — model özellikleri bilinmeyen alanlar ve M-EM kapıları.
+4. `documents/03_PROTOCOLS_AND_CONTRACTS.md` + `04_SECURITY_AND_PRIVACY.md` — WS, native IPC, tool approval ve model güvenliği.
+5. `documents/07_TESTING_AND_PERFORMANCE.md` + `08_IMPLEMENTATION_ROADMAP.md` — testler ve aşama kabul şartları.
+
+## Mimari kurallar (zorunlu)
+
+- **Kopyalamak yok:** `kaiwen-agent`, `kaiwen-gateway`, `kaiwen-design` public paketlerini sürüme sabitle; repo iç kaynak dosyalarını Relay'e taşıyarak sahte entegrasyon yapma.
+- **Sorumluluk:** React görüntü ve kullanıcı niyeti; Rust güvenli native actions/key/sidecar; Python composition; Gateway voice transport; Agent tool policy/approval; Emotion Engine yerel sınıflandırma.
+- **Tek yetki:** Emotion score asla tool izin, uygulama açma hakkı veya onay bypass gerekçesi değil. Model tool çağrısı olsa bile izin gerekir.
+- **Onay koruması:** Approval `session_id`/`turn_id`/`call_id`/hedef/param-hash/expiry ile bağlı; bir kez kullanılır; `deny` ve süresi dolmuş durumlar yan etki oluşturmaz.
+- **Sesin önceliği:** Emotion inference hiçbir zaman canlı media websocket event loop'unu bekletmez; bounded queue kullanılır, eski emotion window gerekirse düşürülür, ana voice queue korunur.
+- **Yalnız doğrulanmış API:** GPT-Live/Realtme session context injection sözleşmesi gerçek provider sürümüyle doğrulanmadan `adaptive` çalışır diye işaretleme; unsupported durumda disable et.
+- **Güvenilmeyen dosya yok:** Sahibinin modelini incelenmeden `torch.load`/pickle gibi kod çalıştırabilen loader ile başlatma; model artefact doğrula, hash/manifest ve legal rights aranmadan demo release yapma.
+- **Consent:** Emotion `off` varsayılan. `visual_only` yerel tahmin için açık izin, `adaptive` ise OpenAI'ye seçilmiş sonuçları iletmek için ayrı izin ister. Revoke anında sonraki bağlam gönderimini kes, bekleyen işleri temizle.
+- **Dürüst iddialar:** Modelin formatı, etiketleri, doğruluğu, CPU süresi, kurulum kolaylığı, OpenAI duygu çıkarımı ve ticari kullanım hakkı henüz bilinmiyor; ölçülmediyse `NOT_MEASURED`, engelliyse `BLOCKED`.
+- **Veri minimizasyonu:** API key React, logs, SQLite ve model worker'a girmez; raw audio/feature/emotion score geçmişi default persist edilmez. Normal OpenAI canlı ses aktarımı kullanıcıya açıklanır.
+- **Marka:** Uygulamanın görünen ismi Relay. Kaiwen yalnız bağımlılık adlarında/teknik beyanlarda kullanılır; Renault logosu/verisi yazılı izin olmadan eklenmez.
+
+## Klasör sahipliği ve değişiklik yapma
+
+- `apps/desktop/src/features/emotion`: sadece UI, consent ve coarse events; model inference kodu React'a yazılmaz.
+- `apps/desktop/src-tauri/src`: native safe actions, credential vault, sidecar supervisor ve asset integrity.
+- `services/relay-runtime/src/relay_runtime/emotion`: windowing, inference port/adapter, normalizer, policy/turn context bridge.
+- `services/relay-runtime/src/relay_runtime/{voice,agent,tools}`: mevcut Gateway/Agent public API composition.
+- `packages/contracts/schemas`: schema source of truth; TS/Rust/Python tipleri üretilir veya tutarlılığı test edilir.
+- `documents`: kararın ürün, mimari, güvenlik, veri formatı, kalite ve dağıtım etkilerini senkron tut.
+- Yalnız gerçek ihtiyacı olan modül/abstract class oluştur; tüm klasör ağacını boş placeholder'larla doldurma.
+
+## Her PR / milestone için zorunlu rapor
+
+- Kapsam ve PRD/test ID'leri; değişen public contract ve schema version.
+- Lint/typecheck/unit/contract + güvenlik negatif test PASS/FAIL/BLOCKED; sahte PASS yok.
+- Model varsa hash, source, license/right evidence, framework/runtime, golden fixture ve packaging sonucu.
+- `off`/`visual_only` modunda outbound emotion context **sıfır**, `adaptive` modda izin ve freshness gate'in test kanıtı.
+- Voice-only ile emotion-on arasında p50/p95 latency/CPU/RAM farkı, worker crash isolation raporu.
+- Windows normal kullanıcı, no-installed-Python/no-Docker/no-CUDA; installer ve uninstall smoke.
+- Belirsiz konular ve risk kaydı; gerekirse uygulama özelliği güvenli biçimde kapalı kalır.
+
+## Geliştirme sırası
+
+1. Voice/tool bridge baseline (mevcut M0).
+2. Duygu modelinin format/hak/model card/golden fixtures keşfi (M-EM0).
+3. CPU inference/parity ve kalite deneyi (M-EM1).
+4. Mikrofon bounded fan-out ve worker izolasyonu (M-EM2).
+5. UI/consent (M-EM3).
+6. Onaylı provider için adaptif bağlam (M-EM4; yalnız uygunsa).
+7. Windows installer + regresyon/gerçek pilot (M-EM5).
+
+## Yasak kısayollar
+
+- Model çıktılarını "kesin duygu" veya "kişinin ruh hali" diye adlandırma.
+- Sessizlik/gürültüde zorla sınıf üretme; kaynakta olmayan etiket uydurma.
+- Her PCM frame'inde React render veya sınırsız emotion queue oluşturma.
+- Docker yoksa keyfi host shell fallback çalıştırma.
+- Yanlış key, model hash veya bozuk manifest ile yarım çalışan “başarılı” demo raporu verme.
+- Sertifikasız `adaptive` bağlam için sessiz provider API varsayma.
+
+**Bu ZIP yalnız dokümantasyon sağlar.** Kod/test komutları proje bootstrap sonrasında gerçek package manifestleri oluştuğunda tanımlanır; olmayan CI testi çalıştırıldı diye raporlanmaz.

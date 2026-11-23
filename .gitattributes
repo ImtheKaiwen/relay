@@ -1,0 +1,10 @@
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.png binary
+*.ico binary
+*.icns binary
+*.onnx binary
+*.wav binary
+pnpm-lock.yaml linguist-generated=true -diff
+uv.lock linguist-generated=true -diff
+Cargo.lock linguist-generated=true
