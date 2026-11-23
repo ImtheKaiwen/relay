@@ -1,0 +1,9 @@
+{
+  "schema_version": "1.0",
+  "request_id": "req-1",
+  "type": "session.start",
+  "payload": {
+    "provider_id": "fake-scripted",
+    "model_id": "fake-scripted-v1"
+  }
+}

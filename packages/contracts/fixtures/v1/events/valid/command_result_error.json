@@ -1,0 +1,14 @@
+{
+  "schema_version": "1.0",
+  "event_id": "evt-00000000000000000001",
+  "session_id": null,
+  "turn_id": null,
+  "sequence": 0,
+  "timestamp_utc": "2026-11-23T14:00:00Z",
+  "type": "command.result",
+  "payload": {
+    "request_id": null,
+    "ok": false,
+    "error_code": "SCHEMA_INVALID"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "schema_version": "1.0",
+  "event_id": "evt-00000000000000000001",
+  "session_id": "ses-0123456789abcdef0123",
+  "turn_id": 1,
+  "sequence": 0,
+  "timestamp_utc": "2026-11-23T14:00:00Z",
+  "type": "emotion.observation",
+  "payload": {
+    "source": "test_fake_adapter",
+    "model_id": "fake-deterministic-test",
+    "model_version": "0.0.0-test",
+    "label": "test_class_a",
+    "uncertain": false,
+    "confidence": 1.7,
+    "confidence_kind": "calibrated_probability",
+    "quality": "usable",
+    "latency_ms": 1.2,
+    "capture_window": {
+      "start_monotonic_ms": 0,
+      "end_monotonic_ms": 1000
+    }
+  }
+}

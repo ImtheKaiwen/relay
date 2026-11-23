@@ -1,0 +1,21 @@
+{
+  "schema_version": "1.0",
+  "event_id": "evt-00000000000000000001",
+  "session_id": null,
+  "turn_id": null,
+  "sequence": 0,
+  "timestamp_utc": "2026-11-23T14:00:00Z",
+  "type": "tasks.snapshot",
+  "payload": {
+    "tasks": [
+      {
+        "task_id": "task-1",
+        "title": "Sunum",
+        "notes": null,
+        "due_at": "2026-11-24T10:00:00+03:00",
+        "status": "open",
+        "created_at": "2026-11-23T14:00:00Z"
+      }
+    ]
+  }
+}

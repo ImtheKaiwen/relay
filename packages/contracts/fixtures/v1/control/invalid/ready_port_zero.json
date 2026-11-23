@@ -1,0 +1,7 @@
+{
+  "type": "ready",
+  "protocol": "relay-control/1",
+  "port": 0,
+  "pid": 1,
+  "runtime_version": "x"
+}

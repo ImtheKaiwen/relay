@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://relay.local/contracts/v1/control.schema.json",
+  "title": "relay-control/1: Rust host <-> Python sidecar over private stdio pipes",
+  "oneOf": [
+    {
+      "title": "bootstrap (host -> runtime)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "protocol", "ws_token", "data_dir", "allowed_origins"],
+      "properties": {
+        "type": { "const": "bootstrap" },
+        "protocol": { "const": "relay-control/1" },
+        "ws_token": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "data_dir": { "type": "string", "minLength": 1, "maxLength": 1024 },
+        "allowed_origins": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": { "type": "string" }
+        },
+        "allow_unverified_live": { "type": "boolean" },
+        "emotion_dev_preview": { "type": "boolean" }
+      }
+    },
+    {
+      "title": "simple command (host -> runtime)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "id"],
+      "properties": {
+        "type": { "enum": ["health", "credential.clear", "shutdown"] },
+        "id": { "type": "integer", "minimum": 0 }
+      }
+    },
+    {
+      "title": "credential handoff (host -> runtime); never logged",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "id", "provider", "secret"],
+      "properties": {
+        "type": { "const": "credential.set" },
+        "id": { "type": "integer", "minimum": 0 },
+        "provider": { "const": "openai" },
+        "secret": { "type": "string", "minLength": 20, "maxLength": 512 }
+      }
+    },
+    {
+      "title": "ready (runtime -> host)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "protocol", "port", "pid", "runtime_version"],
+      "properties": {
+        "type": { "const": "ready" },
+        "protocol": { "const": "relay-control/1" },
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "pid": { "type": "integer", "minimum": 1 },
+        "runtime_version": { "type": "string" }
+      }
+    },
+    {
+      "title": "health result (runtime -> host)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "id", "health"],
+      "properties": {
+        "type": { "const": "health.result" },
+        "id": { "type": "integer" },
+        "health": { "type": "object" }
+      }
+    },
+    {
+      "title": "ack (runtime -> host)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "id", "ok", "error"],
+      "properties": {
+        "type": { "const": "ack" },
+        "id": { "type": ["integer", "null"] },
+        "ok": { "type": "boolean" },
+        "error": { "type": ["string", "null"] }
+      }
+    },
+    {
+      "title": "fatal (runtime -> host)",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "code"],
+      "properties": {
+        "type": { "const": "fatal" },
+        "code": { "type": "string" }
+      }
+    }
+  ]
+}

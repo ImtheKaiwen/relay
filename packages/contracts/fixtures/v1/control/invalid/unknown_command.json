@@ -1,0 +1,5 @@
+{
+  "type": "exec",
+  "id": 1,
+  "cmd": "calc.exe"
+}

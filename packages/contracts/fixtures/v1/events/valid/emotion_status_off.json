@@ -1,0 +1,20 @@
+{
+  "schema_version": "1.0",
+  "event_id": "evt-00000000000000000001",
+  "session_id": null,
+  "turn_id": null,
+  "sequence": 0,
+  "timestamp_utc": "2026-11-23T14:00:00Z",
+  "type": "emotion.status",
+  "payload": {
+    "mode": "off",
+    "model_state": "off",
+    "reason": null,
+    "source": null,
+    "model_id": null,
+    "model_version": null,
+    "adaptive_available": false,
+    "adaptive_blocked_reason": "PROVIDER_CONTEXT_UNSUPPORTED",
+    "queue_capacity": 2
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "schema_version": "1.0",
+  "event_id": "evt-00000000000000000001",
+  "session_id": null,
+  "turn_id": null,
+  "sequence": 0,
+  "timestamp_utc": "2026-11-23T14:00:00Z",
+  "type": "catalog.snapshot",
+  "payload": {
+    "providers": [
+      {
+        "provider_id": "fake-scripted",
+        "display_name": "Fake provider (test)",
+        "transport": "in-process",
+        "models": [
+          "fake-scripted-v1"
+        ],
+        "capabilities": {
+          "tool_calling": true
+        },
+        "verification": "test_only",
+        "requires_api_key": false,
+        "blocked_reason": null,
+        "pricing": null,
+        "selectable": true,
+        "unavailable_reason": null
+      }
+    ],
+    "pricing_catalog": null,
+    "api_key_configured": false
+  }
+}
