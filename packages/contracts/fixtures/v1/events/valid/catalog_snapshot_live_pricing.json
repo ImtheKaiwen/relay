@@ -1,0 +1,59 @@
+{
+  "schema_version": "1.0",
+  "event_id": "evt-00000000000000000001",
+  "session_id": null,
+  "turn_id": null,
+  "sequence": 0,
+  "timestamp_utc": "2026-11-23T14:00:00Z",
+  "type": "catalog.snapshot",
+  "payload": {
+    "providers": [
+      {
+        "provider_id": "fake-scripted",
+        "display_name": "Fake provider (test)",
+        "transport": "in-process",
+        "models": [
+          "fake-scripted-v1"
+        ],
+        "capabilities": {
+          "tool_calling": true
+        },
+        "verification": "test_only",
+        "requires_api_key": false,
+        "blocked_reason": null,
+        "pricing": [
+          {
+            "model_id": "gpt-live-1",
+            "currency": "USD",
+            "billing": "per_duration",
+            "items": [
+              {
+                "label": "active_session_per_minute",
+                "usd": 0.05
+              }
+            ],
+            "estimate_usd_per_minute": 0.05,
+            "source_url": "https://developers.openai.com/api/docs/pricing",
+            "retrieved_on": "2026-11-23",
+            "notes": [
+              "billed_per_second"
+            ]
+          }
+        ],
+        "selectable": true,
+        "unavailable_reason": null,
+        "live_limits": {
+          "notice_version": "live-cost-v1",
+          "default_max_duration_s": 60,
+          "min_max_duration_s": 15,
+          "max_duration_s": 120,
+          "warn_threshold_usd": 0.2,
+          "max_live_sessions_per_run": 3,
+          "remaining_live_sessions": 3
+        }
+      }
+    ],
+    "pricing_catalog": null,
+    "api_key_configured": false
+  }
+}

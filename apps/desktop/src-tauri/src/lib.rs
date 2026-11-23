@@ -23,8 +23,10 @@ const RELEASE_ORIGINS: [&str; 3] = [
 fn launch_config(data_dir: PathBuf) -> SidecarLaunch {
     let mut allowed_origins: Vec<String> =
         RELEASE_ORIGINS.iter().map(|s| (*s).to_owned()).collect();
-    let allow_unverified_live = cfg!(debug_assertions)
-        && std::env::var("RELAY_ENABLE_UNVERIFIED_LIVE").is_ok_and(|v| v == "1");
+    // Live (paid) providers may be offered to the user; every live session still needs
+    // an API key, explicit per-session cost consent, a duration limit and the runtime's
+    // per-run budget. RELAY_DISABLE_LIVE=1 is an operator kill switch.
+    let allow_live = !std::env::var("RELAY_DISABLE_LIVE").is_ok_and(|v| v == "1");
     let emotion_dev_preview = cfg!(debug_assertions)
         && std::env::var("RELAY_EMOTION_DEV_PREVIEW").is_ok_and(|v| v == "1");
 
@@ -47,7 +49,7 @@ fn launch_config(data_dir: PathBuf) -> SidecarLaunch {
             cwd: Some(runtime_dir),
             data_dir,
             allowed_origins,
-            allow_unverified_live,
+            allow_live,
             emotion_dev_preview,
         };
     }
@@ -69,7 +71,7 @@ fn launch_config(data_dir: PathBuf) -> SidecarLaunch {
         cwd: Some(exe_dir),
         data_dir,
         allowed_origins,
-        allow_unverified_live: false,
+        allow_live,
         emotion_dev_preview: false,
     }
 }

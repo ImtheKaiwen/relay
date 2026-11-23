@@ -74,6 +74,9 @@ class RedactingFilter(logging.Filter):
         return True
 
 
+NOISY_SECRET_LOGGERS: tuple[str, ...] = ("websockets", "websockets.client", "websockets.server")
+
+
 def configure_logging(level: str = "INFO") -> None:
     """Route all logs to stderr through the redaction filter (stdout is protocol-only)."""
     handler = logging.StreamHandler(sys.stderr)
@@ -83,3 +86,7 @@ def configure_logging(level: str = "INFO") -> None:
     root.handlers.clear()
     root.addHandler(handler)
     root.setLevel(level.upper() if level.upper() in logging.getLevelNamesMapping() else "INFO")
+    # Third-party transports log raw handshake headers (incl. Authorization) at DEBUG.
+    # Never let them reach a handler, regardless of RELAY_LOG_LEVEL (defense in depth).
+    for name in NOISY_SECRET_LOGGERS:
+        logging.getLogger(name).setLevel(logging.WARNING)

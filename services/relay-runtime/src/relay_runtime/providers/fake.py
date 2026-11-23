@@ -192,10 +192,10 @@ class FakeScriptedProvider:
         self._pending_calls[call_id] = name
         await self._events.put(ToolCallProposed(call_id, name, arguments))
 
-    async def submit_tool_result(self, call_id: str, output: dict[str, Any]) -> None:
+    async def submit_tool_result(self, call_id: str, output: dict[str, Any]) -> bool:
         name = self._pending_calls.pop(call_id, None)
         if name is None:
-            return  # stale/unknown call ids are ignored, never re-executed
+            return False  # stale/unknown call ids are ignored, never re-executed
         self.tool_results.append((call_id, output))
         if not output.get("ok"):
             code = output.get("error_code", "")
@@ -203,12 +203,13 @@ class FakeScriptedProvider:
                 await self._say("İşlem onaylanmadı; hiçbir değişiklik yapılmadı.")
             else:
                 await self._say("Bu işlemi yapamıyorum; hiçbir değişiklik yapılmadı.")
-            return
+            return True
         if name == "tasks.add":
             title = output.get("task", {}).get("title", "")
             await self._say(f"Görev eklendi: {title}")
         elif name == "tasks.list":
             await self._say(f"{output.get('count', 0)} açık görev var.")
+        return True
 
     async def close(self) -> None:
         if self._closed:

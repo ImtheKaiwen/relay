@@ -8,15 +8,13 @@ license = { text = "Proprietary - all rights reserved (demo, not for redistribut
 dependencies = [
     # Pinned public releases; source is never copied into Relay (AGENTS.md).
     "kaiwen-agent==0.8.0b1",
-    "kaiwen-gateway==0.1.0b2",
+    # Gateway semantic/tool side channel (ADR-0008) is not on PyPI yet: pinned to an
+    # exact, CI-tested commit of the upstream PR (never a moving branch).
+    "kaiwen-gateway[openai] @ git+https://github.com/ImtheKaiwen/kaiwen-gateway@3a1d04a8e26efd44e6f1f621476679a9c1ae7fe3",
     "pydantic>=2.10,<3",
     # Local authenticated loopback WebSocket server (UI <-> runtime).
     "websockets>=15,<16",
 ]
-
-[project.optional-dependencies]
-# Gateway OpenAI Realtime adapter transport (live path, not exercised in CI).
-openai = ["kaiwen-gateway[openai]==0.1.0b2"]
 
 [dependency-groups]
 dev = [
@@ -33,6 +31,9 @@ relay-runtime = "relay_runtime.__main__:main"
 [build-system]
 requires = ["hatchling==1.27.0"]
 build-backend = "hatchling.build"
+
+[tool.hatch.metadata]
+allow-direct-references = true
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/relay_runtime"]

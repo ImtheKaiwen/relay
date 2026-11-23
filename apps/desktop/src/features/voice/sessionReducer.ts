@@ -48,6 +48,7 @@ export interface LiveState {
   emotionStatus: EmotionStatus | null;
   emotionObservation: EmotionObservation | null;
   catalog: CatalogProvider[];
+  lastStopReason: string | null;
   apiKeyConfigured: boolean;
   lastError: { code: string; recoverable: boolean } | null;
   nextLineId: number;
@@ -68,6 +69,7 @@ export const initialLiveState: LiveState = {
   emotionStatus: null,
   emotionObservation: null,
   catalog: [],
+  lastStopReason: null,
   apiKeyConfigured: false,
   lastError: null,
   nextLineId: 1,
@@ -129,7 +131,13 @@ function reduceEvent(state: LiveState, event: RuntimeEvent): LiveState {
       const next: LiveState = { ...adopted, sessionState: name };
       if (capabilities) next.capabilities = capabilities;
       if (name === "stopped" || name === "failed") {
-        return { ...next, sessionId: null, approvals: [], capabilities: null };
+        return {
+          ...next,
+          sessionId: null,
+          approvals: [],
+          capabilities: null,
+          lastStopReason: event.payload.reason ?? null,
+        };
       }
       return next;
     }
@@ -201,7 +209,15 @@ export function liveReducer(state: LiveState, action: LiveAction): LiveState {
       }
       return { ...state, connection: action.state };
     case "session_starting":
-      return { ...state, sessionState: "starting", sessionId: null, transcript: [], tools: [], lastError: null };
+      return {
+        ...state,
+        sessionState: "starting",
+        sessionId: null,
+        transcript: [],
+        tools: [],
+        lastError: null,
+        lastStopReason: null,
+      };
     case "session_start_failed":
       return { ...state, sessionState: "idle", sessionId: null, lastError: { code: action.code, recoverable: true } };
     case "session_started":

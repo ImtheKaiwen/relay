@@ -35,6 +35,12 @@ export function ModelSelection({ providers, selected, onSelect, runtimeAvailable
               <ul className="caption" style={{ margin: 0, paddingLeft: "1.2rem" }}>
                 <li>{provider.transport}</li>
                 {!toolCalling && <li>{tr.models.noTools}</li>}
+                {provider.live_limits && <li>{tr.models.liveBadge}</li>}
+                {provider.pricing?.some((p) => p.model_id === model) && (
+                  <li>
+                    {tr.liveTest.source}: {provider.pricing.find((p) => p.model_id === model)?.retrieved_on}
+                  </li>
+                )}
                 {provider.blocked_reason && <li>{provider.blocked_reason}</li>}
               </ul>
               {reason && <p className="caption">{reason}</p>}

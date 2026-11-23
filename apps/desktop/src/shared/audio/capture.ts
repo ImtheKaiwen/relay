@@ -39,9 +39,17 @@ export async function startMicrophoneCapture(
   let context: AudioContext;
   try {
     context = new AudioContext({ sampleRate: SAMPLE_RATE_HZ, latencyHint: "interactive" });
+  } catch {
+    for (const track of stream.getTracks()) track.stop();
+    throw new CaptureError("AUDIO_FORMAT_UNSUPPORTED");
+  }
+  try {
+    // The wire contract is 16 kHz mono PCM16; never label other rates as 16 kHz.
+    if (context.sampleRate !== SAMPLE_RATE_HZ) throw new Error("sample rate mismatch");
     await context.audioWorklet.addModule("/worklets/pcm-capture-worklet.js");
   } catch {
     for (const track of stream.getTracks()) track.stop();
+    await context.close().catch(() => undefined);
     throw new CaptureError("AUDIO_FORMAT_UNSUPPORTED");
   }
   const source = context.createMediaStreamSource(stream);

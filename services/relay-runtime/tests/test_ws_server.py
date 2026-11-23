@@ -198,8 +198,12 @@ async def test_full_fake_provider_flow_over_websocket(
     snapshot = (await client.next_event("catalog.snapshot"))["payload"]
     await client.result(catalog_rid)
     live = [p for p in snapshot["providers"] if p["provider_id"] != "fake-scripted"]
-    assert all(p["selectable"] is False for p in live), "unverified live providers stay disabled"
-    assert all(p["capabilities"]["tool_calling"] is False for p in live)
+    assert all(p["selectable"] is False for p in live), "live disabled by default options"
+    assert all(p["unavailable_reason"] == "LIVE_DISABLED" for p in live)
+    caps = {p["provider_id"]: p["capabilities"]["tool_calling"] for p in live}
+    assert caps == {"openai-realtime-gateway": True, "openai-gpt-live-gateway": False}
+    assert all(p["live_limits"]["remaining_live_sessions"] == 3 for p in live)
+    assert all(p["pricing"] and p["pricing"][0]["source_url"].startswith("https://") for p in live)
 
     rid = await client.send(
         "session.start", {"provider_id": "fake-scripted", "model_id": "fake-scripted-v1"}

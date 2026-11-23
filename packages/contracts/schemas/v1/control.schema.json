@@ -19,7 +19,7 @@
           "maxItems": 8,
           "items": { "type": "string" }
         },
-        "allow_unverified_live": { "type": "boolean" },
+        "allow_live": { "type": "boolean" },
         "emotion_dev_preview": { "type": "boolean" }
       }
     },

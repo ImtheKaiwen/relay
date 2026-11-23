@@ -32,7 +32,7 @@ pub struct SidecarLaunch {
     pub cwd: Option<PathBuf>,
     pub data_dir: PathBuf,
     pub allowed_origins: Vec<String>,
-    pub allow_unverified_live: bool,
+    pub allow_live: bool,
     pub emotion_dev_preview: bool,
 }
 
@@ -223,7 +223,7 @@ impl Supervisor {
             ws_token: &token,
             data_dir: &data_dir,
             allowed_origins: &self.launch.allowed_origins,
-            allow_unverified_live: self.launch.allow_unverified_live,
+            allow_live: self.launch.allow_live,
             emotion_dev_preview: self.launch.emotion_dev_preview,
         };
         if stdin.write_all(bootstrap.to_line().as_bytes()).is_err() || stdin.flush().is_err() {
@@ -552,7 +552,7 @@ mod tests {
             cwd: Some(runtime_dir),
             data_dir,
             allowed_origins: vec!["http://tauri.localhost".into()],
-            allow_unverified_live: false,
+            allow_live: false,
             emotion_dev_preview: false,
         })
     }
@@ -622,7 +622,7 @@ mod tests {
                 cwd: None,
                 data_dir: temp_dir("missing"),
                 allowed_origins: vec!["http://tauri.localhost".into()],
-                allow_unverified_live: false,
+                allow_live: false,
                 emotion_dev_preview: false,
             },
             Box::new(|| None),

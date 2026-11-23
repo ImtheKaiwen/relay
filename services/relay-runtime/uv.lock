@@ -80,11 +80,7 @@ wheels = [
 [[package]]
 name = "kaiwen-gateway"
 version = "0.1.0b2"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/9f/49/d4712807afed2874562c1ea4e28b4ed294df3d760e8192534beb6dec52e4/kaiwen_gateway-0.1.0b2.tar.gz", hash = "sha256:089b660e9cc4c0b7a9bc7671477abbf20b96e34460812c04e224cea5147edfb3", size = 485659, upload-time = "2026-11-19T08:50:59.054Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/e8/2a/b67bac6adfddf249ee4eb4e4dcd3f7da10fb28110f24cd88aa58255d8c9f/kaiwen_gateway-0.1.0b2-py3-none-any.whl", hash = "sha256:ee763161b468e93822915dc900bb188dbc13add51d2fe4d3548a495aba8078de", size = 245189, upload-time = "2026-11-19T08:50:57.453Z" },
-]
+source = { git = "https://github.com/ImtheKaiwen/kaiwen-gateway?rev=3a1d04a8e26efd44e6f1f621476679a9c1ae7fe3#3a1d04a8e26efd44e6f1f621476679a9c1ae7fe3" }
 
 [package.optional-dependencies]
 openai = [
@@ -340,14 +336,9 @@ version = "0.1.0.dev0"
 source = { editable = "." }
 dependencies = [
     { name = "kaiwen-agent" },
-    { name = "kaiwen-gateway" },
+    { name = "kaiwen-gateway", extra = ["openai"] },
     { name = "pydantic" },
     { name = "websockets" },
-]
-
-[package.optional-dependencies]
-openai = [
-    { name = "kaiwen-gateway", extra = ["openai"] },
 ]
 
 [package.dev-dependencies]
@@ -362,12 +353,10 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "kaiwen-agent", specifier = "==0.8.0b1" },
-    { name = "kaiwen-gateway", specifier = "==0.1.0b2" },
-    { name = "kaiwen-gateway", extras = ["openai"], marker = "extra == 'openai'", specifier = "==0.1.0b2" },
+    { name = "kaiwen-gateway", extras = ["openai"], git = "https://github.com/ImtheKaiwen/kaiwen-gateway?rev=3a1d04a8e26efd44e6f1f621476679a9c1ae7fe3" },
     { name = "pydantic", specifier = ">=2.10,<3" },
     { name = "websockets", specifier = ">=15,<16" },
 ]
-provides-extras = ["openai"]
 
 [package.metadata.requires-dev]
 dev = [
