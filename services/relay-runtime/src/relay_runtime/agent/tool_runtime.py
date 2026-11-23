@@ -1,0 +1,163 @@
+"""Composition of kaiwen-agent's public tool pipeline for Relay.
+
+Order enforced by ``ToolExecutor`` (kaiwen-agent docs/policy.md): validate input ->
+permissions + policy -> approval -> idempotency -> execute -> audit. Relay only
+supplies the allowlisted registry, trusted context and the interactive gate. No
+second tool loop exists: the voice provider proposes, this runtime decides.
+
+Emotion output is deliberately **not** a parameter of anything here: tool
+authority cannot depend on an emotion estimate (AGENTS.md "Tek yetki").
+"""
+
+from __future__ import annotations
+
+import logging
+import time
+from dataclasses import dataclass
+from typing import Any, Literal
+
+from kaiwen_agent import AgentContext, ToolExecutor
+from kaiwen_agent.exceptions import (
+    ApprovalDeniedError,
+    ApprovalRequiredError,
+    IdempotencyConflictError,
+    PermissionDeniedError,
+    ToolArgumentsError,
+    ToolNotFoundError,
+    ToolTimeoutError,
+    ToolValidationError,
+)
+from kaiwen_agent.tools import ToolRegistry
+from kaiwen_agent.tools.definition import ToolDefinition
+from kaiwen_agent.types import ToolCall
+
+from relay_runtime.approvals.gate import InteractiveApprovalGate
+from relay_runtime.contracts.envelope import ErrorCode
+from relay_runtime.observability.metrics import RuntimeMetrics
+from relay_runtime.storage.tasks_repository import TasksRepository
+from relay_runtime.tools.tasks import (
+    PERMISSION_READ,
+    PERMISSION_WRITE,
+    TASKS_SERVICE,
+    task_tools,
+)
+
+logger = logging.getLogger(__name__)
+
+LOCAL_TENANT = "relay-local"
+LOCAL_USER = "relay-local-user"
+AGENT_ID = "relay-voice-assistant"
+
+Outcome = Literal["succeeded", "denied", "failed"]
+
+
+@dataclass(frozen=True, slots=True)
+class ToolCallRequest:
+    """A provider-proposed call, already bound to a trusted session/turn."""
+
+    session_id: str
+    turn_id: int
+    call_id: str
+    name: str
+    arguments: dict[str, Any]
+
+
+@dataclass(frozen=True, slots=True)
+class ToolCallOutcome:
+    call_id: str
+    tool_name: str
+    outcome: Outcome
+    error_code: ErrorCode | None
+    public_result: dict[str, Any]
+    provider_output: dict[str, Any]
+
+
+class RelayToolRuntime:
+    def __init__(
+        self,
+        *,
+        repository: TasksRepository,
+        approval_gate: InteractiveApprovalGate,
+        metrics: RuntimeMetrics | None = None,
+        tools: tuple[ToolDefinition, ...] | None = None,
+    ) -> None:
+        self._registry = ToolRegistry(tools if tools is not None else task_tools())
+        self._executor = ToolExecutor(approval_gate=approval_gate)
+        self._repository = repository
+        self._metrics = metrics or RuntimeMetrics()
+        self._permissions = frozenset({PERMISSION_READ, PERMISSION_WRITE})
+
+    @property
+    def tool_names(self) -> tuple[str, ...]:
+        return tuple(d.name for d in self._registry.definitions())
+
+    def provider_tool_schemas(self) -> list[dict[str, Any]]:
+        """Provider-neutral function declarations for the allowlisted tools."""
+        return [
+            {"name": d.name, "description": d.description, "parameters": d.input_schema}
+            for d in self._registry.definitions()
+        ]
+
+    def _context(self, request: ToolCallRequest) -> AgentContext:
+        return AgentContext(
+            session_id=request.session_id,
+            tenant_id=LOCAL_TENANT,
+            user_id=LOCAL_USER,
+            agent_id=AGENT_ID,
+            conversation_id=request.session_id,
+            trace_id=f"{request.session_id}:{request.turn_id}",
+            environment="desktop",
+            permissions=self._permissions,
+            services={TASKS_SERVICE: self._repository},
+            metadata={"turn_id": request.turn_id, "call_id": request.call_id},
+        )
+
+    async def execute(self, request: ToolCallRequest) -> ToolCallOutcome:
+        started = time.perf_counter()
+        try:
+            definition = self._registry.get(request.name)
+        except ToolNotFoundError:
+            logger.info("rejected unknown tool proposal")
+            return _failure(request, "denied", ErrorCode.TOOL_UNKNOWN)
+        call = ToolCall(id=request.call_id, name=request.name, arguments=request.arguments)
+        try:
+            result = await self._executor.execute(
+                definition,
+                call,
+                self._context(request),
+                execution_scope=request.session_id,
+            )
+        except ApprovalDeniedError:
+            return _failure(request, "denied", ErrorCode.TOOL_DENIED)
+        except (ApprovalRequiredError, PermissionDeniedError):
+            return _failure(request, "denied", ErrorCode.TOOL_DENIED)
+        except (ToolArgumentsError, ToolValidationError):
+            return _failure(request, "failed", ErrorCode.TOOL_INVALID_ARGUMENTS)
+        except (ToolTimeoutError, IdempotencyConflictError):
+            return _failure(request, "failed", ErrorCode.TOOL_FAILED)
+        except Exception:
+            logger.exception("tool execution failed")
+            return _failure(request, "failed", ErrorCode.TOOL_FAILED)
+        finally:
+            self._metrics.tool_round_trip.record((time.perf_counter() - started) * 1000.0)
+        output = result.output if isinstance(result.output, dict) else {"value": result.output}
+        return ToolCallOutcome(
+            call_id=request.call_id,
+            tool_name=request.name,
+            outcome="succeeded",
+            error_code=None,
+            public_result=output,
+            provider_output={"ok": True, **output},
+        )
+
+
+def _failure(request: ToolCallRequest, outcome: Outcome, code: ErrorCode) -> ToolCallOutcome:
+    # Model-facing output is a fixed code: no stack traces or argument echoes.
+    return ToolCallOutcome(
+        call_id=request.call_id,
+        tool_name=request.name,
+        outcome=outcome,
+        error_code=code,
+        public_result={"error_code": code.value},
+        provider_output={"ok": False, "error_code": code.value},
+    )

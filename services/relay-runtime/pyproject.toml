@@ -1,0 +1,72 @@
+[project]
+name = "relay-runtime"
+version = "0.1.0.dev0"
+description = "Relay Python sidecar: Gateway/Agent composition, tools, approvals and emotion engine foundation."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Proprietary - all rights reserved (demo, not for redistribution)" }
+dependencies = [
+    # Pinned public releases; source is never copied into Relay (AGENTS.md).
+    "kaiwen-agent==0.8.0b1",
+    "kaiwen-gateway==0.1.0b2",
+    "pydantic>=2.10,<3",
+    # Local authenticated loopback WebSocket server (UI <-> runtime).
+    "websockets>=15,<16",
+]
+
+[project.optional-dependencies]
+# Gateway OpenAI Realtime adapter transport (live path, not exercised in CI).
+openai = ["kaiwen-gateway[openai]==0.1.0b2"]
+
+[dependency-groups]
+dev = [
+    "pytest==8.4.2",
+    "pytest-asyncio==1.2.0",
+    "jsonschema==4.25.1",
+    "ruff==0.14.3",
+    "pyright==1.1.407",
+]
+
+[project.scripts]
+relay-runtime = "relay_runtime.__main__:main"
+
+[build-system]
+requires = ["hatchling==1.27.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/relay_runtime"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+    "integration: spawns the sidecar process or opens loopback sockets",
+    "security: negative security test",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "ASYNC", "RUF", "SIM", "PL"]
+ignore = ["PLR0913", "PLR2004", "PLR0911", "PLR0912", "S101", "RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "PLR", "ASYNC"]
+
+[tool.pyright]
+include = ["src", "tests"]
+pythonVersion = "3.11"
+typeCheckingMode = "strict"
+reportMissingTypeStubs = false
+reportUnknownMemberType = false
+reportUnknownVariableType = false
+reportUnknownArgumentType = false
+reportPrivateUsage = false
+venvPath = "."
+venv = ".venv"

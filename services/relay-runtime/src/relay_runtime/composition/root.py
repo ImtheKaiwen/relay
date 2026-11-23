@@ -1,0 +1,280 @@
+"""Composition root: wires storage, Agent tools, approvals, providers, voice and emotion.
+
+This is the only place that knows concrete classes. Identity (tenant/user/session)
+is created here from trusted runtime state, never from UI or model text.
+"""
+
+from __future__ import annotations
+
+import logging
+import secrets
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from relay_runtime import __version__
+from relay_runtime.agent.tool_runtime import LOCAL_USER, RelayToolRuntime
+from relay_runtime.approvals.gate import ApprovalEvent, InteractiveApprovalGate
+from relay_runtime.contracts.audio_frame import WireAudioFrame
+from relay_runtime.contracts.envelope import (
+    ApprovalRespondPayload,
+    CommandEnvelope,
+    EmotionSetModePayload,
+    ErrorCode,
+    EventType,
+    InputTextPayload,
+    SessionStartPayload,
+)
+from relay_runtime.emotion.adapters.fake import FakeEmotionAdapter
+from relay_runtime.emotion.contract import EmotionMode
+from relay_runtime.emotion.engine import EmotionEngine, EmotionEvent, ModeRequest
+from relay_runtime.emotion.inference import EmotionModelAdapter, UnavailableAdapter
+from relay_runtime.ipc.ws_server import UiConnection
+from relay_runtime.observability.metrics import RuntimeMetrics
+from relay_runtime.observability.redaction import GLOBAL_SECRETS
+from relay_runtime.providers.catalog import ProviderCatalog
+from relay_runtime.storage.tasks_repository import TasksRepository
+from relay_runtime.voice.session import LiveSession
+
+logger = logging.getLogger(__name__)
+
+
+class SecretHolder:
+    """In-memory only; filled by the Rust host over the private control channel."""
+
+    def __init__(self) -> None:
+        self._openai_key: str | None = None
+
+    def set_openai_key(self, value: str) -> None:
+        if self._openai_key:
+            GLOBAL_SECRETS.unregister(self._openai_key)
+        self._openai_key = value
+        GLOBAL_SECRETS.register(value)
+
+    def clear(self) -> None:
+        if self._openai_key:
+            GLOBAL_SECRETS.unregister(self._openai_key)
+        self._openai_key = None
+
+    def openai_key(self) -> str | None:
+        return self._openai_key
+
+
+@dataclass(frozen=True, slots=True)
+class RuntimeOptions:
+    data_dir: Path
+    allow_unverified_live: bool = False
+    emotion_dev_preview: bool = False
+    approval_ttl_s: float = 60.0
+
+
+class RuntimeApp:
+    def __init__(self, options: RuntimeOptions) -> None:
+        options.data_dir.mkdir(parents=True, exist_ok=True)
+        self.options = options
+        self.metrics = RuntimeMetrics()
+        self.secrets = SecretHolder()
+        self.repository = TasksRepository(options.data_dir / "relay.db")
+        self.approval_gate = InteractiveApprovalGate(
+            self._publish_approval, ttl_seconds=options.approval_ttl_s
+        )
+        self.tools = RelayToolRuntime(
+            repository=self.repository, approval_gate=self.approval_gate, metrics=self.metrics
+        )
+        self.catalog = ProviderCatalog(
+            allow_unverified_live=options.allow_unverified_live,
+            get_api_key=self.secrets.openai_key,
+        )
+        adapter_factory: type[EmotionModelAdapter]
+        if options.emotion_dev_preview:
+            adapter_factory = FakeEmotionAdapter
+            source = "test_fake_adapter"
+        else:
+            adapter_factory = UnavailableAdapter
+            source = "local_emotion_model"
+        self.emotion = EmotionEngine(
+            adapter_factory,
+            self._publish_emotion,
+            metrics=self.metrics,
+            source=source,  # type: ignore[arg-type]
+        )
+        self.connection: UiConnection | None = None
+        self.session: LiveSession | None = None
+
+    # ------------------------------------------------------------------ outbound
+    def _send(
+        self,
+        event_type: EventType,
+        payload: dict[str, Any],
+        *,
+        session_id: str | None = None,
+        turn_id: int | None = None,
+    ) -> None:
+        if self.connection is not None:
+            self.connection.send_event(event_type, payload, session_id=session_id, turn_id=turn_id)
+
+    async def _publish_approval(self, event: ApprovalEvent) -> None:
+        self._send(event.kind, event.payload, session_id=event.session_id, turn_id=event.turn_id)  # type: ignore[arg-type]
+
+    async def _publish_emotion(self, event: EmotionEvent) -> None:
+        self._send(event.kind, event.payload, session_id=event.session_id, turn_id=event.turn_id)
+
+    def _result(
+        self, request_id: str, ok: bool, error: ErrorCode | None = None, **data: Any
+    ) -> None:
+        payload: dict[str, Any] = {
+            "request_id": request_id,
+            "ok": ok,
+            "error_code": error.value if error else None,
+        }
+        if data:
+            payload["data"] = data
+        self._send("command.result", payload)
+
+    # ------------------------------------------------------------------ handler API
+    async def on_connected(self, connection: UiConnection) -> None:
+        self.connection = connection
+        self._send("runtime.health", {"component": "runtime", "status": "healthy", "code": None})
+        self._send("emotion.status", self.emotion.status_payload())
+
+    async def on_disconnected(self, connection: UiConnection) -> None:
+        if self.connection is connection:
+            self.connection = None
+            if self.session is not None:
+                # UI gone: stop media, cancel approvals (no orphan side effects).
+                await self.session.stop("ui_disconnected")
+                self.session = None
+
+    def on_audio(self, connection: UiConnection, frame: WireAudioFrame) -> None:
+        if self.session is not None and connection is self.connection:
+            self.session.push_audio(frame)
+
+    async def on_command(
+        self, connection: UiConnection, envelope: CommandEnvelope, payload: Any
+    ) -> None:
+        if connection is not self.connection:
+            return
+        rid = envelope.request_id
+        match envelope.type:
+            case "runtime.ping":
+                self._result(rid, True, runtime_version=__version__)
+            case "catalog.get":
+                self._send("catalog.snapshot", self.catalog.snapshot())
+                self._result(rid, True)
+            case "tasks.list":
+                tasks = await self.repository.list(LOCAL_USER)
+                self._send("tasks.snapshot", {"tasks": [t.public() for t in tasks]})
+                self._result(rid, True)
+            case "session.start":
+                assert isinstance(payload, SessionStartPayload)
+                await self._start_session(rid, payload)
+            case "session.stop":
+                if self.session is None:
+                    self._result(rid, False, ErrorCode.SESSION_NOT_ACTIVE)
+                    return
+                session, self.session = self.session, None
+                await session.stop("user_stop")
+                self._result(rid, True)
+            case "session.interrupt":
+                if self.session is None:
+                    self._result(rid, False, ErrorCode.SESSION_NOT_ACTIVE)
+                    return
+                outcome = await self.session.interrupt()
+                self._result(rid, True, **outcome)
+            case "session.input_text":
+                assert isinstance(payload, InputTextPayload)
+                if self.session is None:
+                    self._result(rid, False, ErrorCode.SESSION_NOT_ACTIVE)
+                    return
+                error = await self.session.input_text(payload.text)
+                self._result(rid, error is None, error)
+            case "approval.respond":
+                assert isinstance(payload, ApprovalRespondPayload)
+                if self.session is None:
+                    self._result(rid, False, ErrorCode.SESSION_NOT_ACTIVE)
+                    return
+                outcome = self.approval_gate.resolve(
+                    approval_id=payload.approval_id,
+                    decision=payload.decision,
+                    params_hash_echo=payload.params_hash,
+                    session_id=self.session.session_id,
+                )
+                self._result(rid, outcome.ok, outcome.error)
+            case "emotion.set_mode":
+                assert isinstance(payload, EmotionSetModePayload)
+                result = await self.emotion.set_mode(
+                    ModeRequest(
+                        mode=EmotionMode(payload.mode),
+                        consent_version=payload.consent_version,
+                        local_analysis_consent=payload.local_analysis_consent,
+                        share_with_provider_consent=payload.share_with_provider_consent,
+                    )
+                )
+                self._send("emotion.status", self.emotion.status_payload())
+                self._result(rid, result.ok, result.error, mode=result.mode.value)
+            case _:
+                self._result(rid, False, ErrorCode.SCHEMA_INVALID)
+
+    async def _start_session(self, rid: str, payload: SessionStartPayload) -> None:
+        if self.session is not None:
+            self._result(rid, False, ErrorCode.SESSION_ALREADY_ACTIVE)
+            return
+        session_id = f"ses-{secrets.token_hex(10)}"
+        selection = self.catalog.select(
+            payload.provider_id, payload.model_id, session_id=session_id
+        )
+        if selection.provider is None:
+            self._result(rid, False, selection.error)
+            return
+        connection = self.connection
+        assert connection is not None
+
+        async def emit(event_type: EventType, data: dict[str, Any], turn_id: int | None) -> None:
+            self._send(event_type, data, session_id=session_id, turn_id=turn_id)
+
+        session = LiveSession(
+            session_id=session_id,
+            provider=selection.provider,
+            tool_runtime=self.tools,
+            approval_gate=self.approval_gate,
+            emotion=self.emotion,
+            emit=emit,
+            send_audio=connection.send_audio,
+            clear_audio=connection.clear_audio,
+            metrics=self.metrics,
+        )
+        self.session = session
+        try:
+            await session.start()
+        except Exception:
+            logger.exception("session start failed")
+            self.session = None
+            await selection.provider.close()
+            self._result(rid, False, ErrorCode.PROVIDER_UNAVAILABLE)
+            return
+        self._result(rid, True, session_id=session_id)
+
+    # ------------------------------------------------------------------ health/shutdown
+    def health(self) -> dict[str, Any]:
+        return {
+            "status": "healthy",
+            "runtime_version": __version__,
+            "ui_connected": self.connection is not None,
+            "session_active": self.session is not None,
+            "pending_approvals": self.approval_gate.pending_count,
+            "emotion": {
+                "mode": self.emotion.mode.value,
+                "model_state": self.emotion.model_state.value,
+                "queue_depth": self.emotion.queue_depth,
+            },
+            "api_key_configured": self.secrets.openai_key() is not None,
+            "metrics": self.metrics.snapshot(),
+        }
+
+    async def shutdown(self) -> None:
+        if self.session is not None:
+            await self.session.stop("shutdown")
+            self.session = None
+        await self.emotion.close()
+        self.secrets.clear()
+        self.repository.close()
