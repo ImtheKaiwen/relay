@@ -98,6 +98,8 @@ class ControlChannel:
         interpreter could not finalize while the host kept the pipe open. The fd is
         non-blocking and read only when the selector reports it readable.
         """
+        if sys.platform == "win32":
+            return False  # anonymous pipes are not selectable; the thread path is used
         try:
             fd = self._stdin.fileno()
             os.set_blocking(fd, False)
