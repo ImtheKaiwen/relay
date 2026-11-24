@@ -20,7 +20,7 @@ PRICING_SOURCE_URL: Final[str] = "https://developers.openai.com/api/docs/pricing
 PRICING_RETRIEVED_ON: Final[str] = "2026-11-23"
 
 LIVE_NOTICE_VERSION: Final[str] = "live-cost-v1"
-DEFAULT_LIVE_MAX_DURATION_S: Final[int] = 60
+DEFAULT_LIVE_MAX_DURATION_S: Final[int] = 30
 MIN_LIVE_MAX_DURATION_S: Final[int] = 15
 HARD_LIVE_MAX_DURATION_S: Final[int] = 120
 LIVE_WARN_THRESHOLD_USD: Final[float] = 0.20

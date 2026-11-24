@@ -66,3 +66,10 @@
 - Sertifikasız `adaptive` bağlam için sessiz provider API varsayma.
 
 Kod/test komutları README "Geliştirici kurulumu" bölümündedir; çalıştırılmayan CI veya smoke testi çalıştırıldı diye raporlanmaz.
+
+## WP-03 ekleri
+
+- **Lisans kısıtlı model:** SER v5 klasörü yalnız yerel entegrasyon denemesi içindir. `.local/` içinde kalır; GitHub'a, installer'a veya herhangi bir herkese açık yere konmaz (rights: `BLOCKED_RIGHTS`) — yazılı izin gelene kadar.
+- **Model kodu:** üçüncü taraf model Python kodu yalnız `ser_v5_reviewed.json` hash'leriyle bire bir eşleşiyorsa, ayrı süreçte, API anahtarı olmayan ortamla çalıştırılır. Yeni model/sürüm = yeniden statik inceleme + yeni hash listesi.
+- **Duygu UI:** yalnız modelin gerçek sınıfları gösterilir; "tahmin" dili, kalibre edilmemiş skor yüzde olarak gösterilmez; TEST adaptörü her zaman işaretlenir.
+- **Ücretli çağrı:** `.env` içinde anahtar bulunsa da ajanlar ücretli OpenAI çağrısı yapmaz; canlı test kullanıcı tarafından uygulama içinden başlatılır.

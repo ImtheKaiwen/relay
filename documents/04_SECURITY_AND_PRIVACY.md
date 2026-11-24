@@ -169,3 +169,11 @@ Kullanıcı için iki farklı anahtar: (a) `Duygu analizini etkinleştir`, (b) `
 | Paket içine secret girmesi | Build girdileri: kaynak + kilitli bağımlılıklar. Anahtar yalnız çalışma zamanında stdin ile verilir. | Paketli smoke testinde canary anahtar stderr'de yok |
 | Yönetici yetkisi | NSIS `currentUser` kurulumu; yönetici izni istenmez. | installer smoke (CHANGES WP-02) |
 | İmza | Kod imzası yok. SmartScreen uyarısı beklenir; "imzalı dağıtım" iddiası yok. | — |
+
+## WP-03 ekleri (2026-11-24)
+
+- **Üçüncü taraf model kodu:** `ser_v5_runtime` içindeki Python kodu çalıştırılmadan önce satır satır incelendi (pickle/ağ/subprocess yok). Çalışma zamanında klasör, commit'lenmiş SHA-256 listesine karşı doğrulanır; listede olmayan kod/DLL/EXE, `__pycache__`, sembolik bağlantı ve klasör dışı yol reddedilir (`MODEL_UNEXPECTED_CODE`, `MODEL_SYMLINK_REFUSED`, `MODEL_PATH_ESCAPE`, `MODEL_INTEGRITY_FAILED`). Birim testleri bunları kapsar.
+- **İzolasyon:** model ayrı süreçte, izin listeli ortamla (API anahtarı yok) çalışır; çökme/hang/bozuk yanıt yalnız emotion'ı düşürür.
+- **`.env` ve API anahtarı:** `.env` depo kökündedir, `.gitignore`'dadır, hiçbir zaman commit'lenmedi (`git log --all -- .env` boş; anahtar değeri geçmişte ve çalışma ağacında aranınca 0 eşleşme). Runtime `.env` okumaz; Vite yalnız `VITE_*` değişkenlerini açığa çıkarır ve `OPENAI_API_KEY` bu önekte değildir; üretilmiş bundle'da `sk-` desenli dize yok. Üretimde anahtar yalnız Windows Kimlik Bilgisi Yöneticisi'nde tutulur; sidecar'a stdin üzerinden verilir. Ücretli çağrı anahtar bulundu diye başlamaz (`live-cost-v1` onayı gerekir). Gitleaks CI'da çalışır.
+- **Sızıntı canary'leri:** test kodundaki `sk-...` dizeleri bilinçli sahte canary'dir (Rust/Python testleri), gerçek anahtar değildir.
+- **Lisans kısıtlı varlık:** `.local/` ignore edilir; model ağırlıkları GitHub'a gönderilmez; installer'a eklenmez (`BLOCKED_RIGHTS`).

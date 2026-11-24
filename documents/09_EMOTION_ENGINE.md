@@ -203,3 +203,88 @@ Ortak test sınıfları: unit/contract, model fixture ve calibration, integratio
 - [ ] Adaptif provider bağlam ekleme yolu canlı doğrulandı (ya da BLOCKED olarak kapalı).
 
 **İlişkili belgeler:** [PRD](01_PRODUCT_REQUIREMENTS.md), [Architecture](02_SYSTEM_ARCHITECTURE.md), [Contracts](03_PROTOCOLS_AND_CONTRACTS.md), [Security](04_SECURITY_AND_PRIVACY.md), [UI/UX](05_UI_UX_DESIGN.md), [Runtime](06_RUNTIME_AND_DISTRIBUTION.md), [Testing](07_TESTING_AND_PERFORMANCE.md), [Roadmap](08_IMPLEMENTATION_ROADMAP.md).
+
+## 15. Gerçek model entegrasyonu: SER v5 (WP-03, 2026-11-24)
+
+Bu bölüm §1'deki "bilinmeyenler" listesinin gerçek dosyalarla doldurulmuş hâlidir. Kaynak: kullanıcının yerel olarak indirdiği `ser_v5_runtime` klasörü (README, KULLANIM.md, OLCUMLER_REFERANS.md ve kaynak kodunun **statik incelemesi**; üçüncü taraf kod incelenmeden çalıştırılmadı).
+
+### 15.1 Format ve yapı
+
+| Öğe | Gerçek durum |
+|---|---|
+| Format | **ONNX** (`onnxruntime`, CPU) + numpy ön işleme. PyTorch/pickle **yok**; `np.load` `allow_pickle` olmadan. |
+| Dosyalar | `models/model_emb.onnx` (fp32, 354 MB), `model_emb_int8.onnx` (int8, 92,7 MB, önerilen), `silero_vad.onnx` (2,3 MB, MIT); `ser/` altında 14 `.py` (karar zinciri, eğitim kodu yok); 7 `.npz`/`.json` kalibrasyon ve karar parametreleri; 3 örnek WAV. Toplam 32 dosya, 457.775.954 bayt (437 MiB). |
+| Bağımlılık | `numpy`, `onnxruntime` (Python 3.9+, x86/ARM64, Windows/Linux). GPU gerekmiyor. |
+| Statik inceleme | `pickle/torch/eval/exec/subprocess/socket/urllib/os.system` çağrısı yok; ağ erişimi yok; dosya yazma yok. Python kodu yalnız numpy/onnxruntime/json kullanır. |
+
+### 15.2 Giriş/çıkış sözleşmesi
+
+- Giriş: 16 kHz, mono, float32 (`int16/32768`). Pencere **3 s**, adım **0,5 s**; ön işleme: Silero VAD (konuşma kapısı), Whisper log-mel (80 bant, numpy), prosodi (YIN f0, enerji, HNR…).
+- Çıkış (modelin kendi 7 sınıfı): `angry, disgust, fear, happy, neutral, sad, surprise`; ayrıca arousal/valence, konuşma var/yok, konuşma dışı ses reddi. Relay yalnız etiket, softmax olasılığı ve kaliteyi kullanır; uydurma etiket yoktur.
+- Skor **kalibre değildir** (`calibration_version=null`, `score_semantics=softmax`): arayüzde yüzde gösterilmez, "tahmin" dili kullanılır. `uncertain_threshold=0,30` Relay'in UI sezgisidir, modelin kalibrasyonu değildir.
+- Yumuşatma/histerezis: model zincirindeki `LabelSmoother` (EMA α=0,5, değişim için 2 ardışık pencere ≈ 1 s) + motorun ~4 Hz UI sınırı. Sessizlik → `silence` (etiket yok); enerji kapısıyla açılıp konuşma dışı bulunan pencere → `out_of_domain`.
+- Sürücü/yolcu takibi (araç senaryosu) ve irritasyon/safety politikası Relay'de **kullanılmaz** (tek kullanıcılı masaüstü); yalnız etiket ve kalite alınır.
+
+### 15.3 Türkçe kanıtı
+
+**Yok.** Paketteki 3 örnek İngilizce (2) ve Fransızca (1); eğitim verisi ve dil kapsamı için ana README paketle gelmedi. Whisper kodlayıcı çok dillidir ama bu, Türkçe doğruluğu kanıtlamaz. Türkçe konuşmalarda doğru çalıştığı **iddia edilmez** (`NOT_TESTED`). Gerçek Türkçe doğrulama için etiketli Türkçe ses gerekir.
+
+### 15.4 Lisans ve dağıtım hakkı
+
+`KULLANIM.md` "Kullanım şartları": paket **yalnızca Edge/Cloud ölçümleri ve entegrasyon denemeleri** için kullanılır; paket ve model dosyaları proje dışına verilmez, herkese açık bir yere yüklenmez; başka üründe kullanılmaz. Bu nedenle:
+
+- Yerel geliştirme/test entegrasyonu hazırlandı ve çalıştırıldı.
+- Model dosyaları GitHub'a **gönderilmedi** (`.local/` `.gitignore` kapsamında; yalnız SHA-256 listesi commit'lendi).
+- Installer'a ekleme: **`BLOCKED_RIGHTS`** — yeniden dağıtım izni yazılı olarak doğrulanmadı. Manifest `redistribution_approved=false`; `release_ready=false`.
+- İzin doğrulandığında: model klasörünü `resources/models/emotion/ser_v5_runtime/` altına koyup Tauri `bundle.resources` ile aynı pipeline'a eklemek yeterli (Rust host bu yolu bulursa otomatik geçirir); ayrıca sidecar'a numpy/onnxruntime paketlenmeli (aşağıda).
+- Not: depo OneDrive altındaki Masaüstü'nde duruyor; `.local/` (437 MiB) OneDrive tarafından eşitlenebilir. Bu herkese açık değildir ama model sahibinin "proje dışına verilmez" şartı bakımından kullanıcı bu klasörü OneDrive eşitlemesinden çıkarmayı değerlendirmelidir.
+
+### 15.5 Entegrasyon mimarisi
+
+```
+Mikrofon (tek akış) -> LiveSession.push_audio
+   |-- Gateway voice bridge -> OpenAI (öncelikli yol; emotion beklemez)
+   `-- PcmWindower (3 s / 0,5 s, en fazla 2 pencere bellek) -> EmotionEngine (drop-oldest, kuyruk 2)
+         -> SerV5Adapter -> [ayrı süreç] ser_v5_worker (onnxruntime, 1 iş parçacığı)
+         -> emotion.observation -> UI ("Tahmini ses tonu: ...")
+```
+
+- **İzolasyon:** model ayrı süreçte çalışır. Çökme/zaman aşımı/bozuk yanıt yalnız emotion'ı `degraded/error` yapar; Gateway oturumu etkilenmez (testli). En fazla 2 yeniden başlatma.
+- **Bütünlük kapısı:** worker başlamadan önce klasördeki her runtime dosyası `ser_v5_reviewed.json` içindeki SHA-256 ile karşılaştırılır; listede olmayan `.py/.pyc/.pyd/.dll/.exe/.bat...`, `__pycache__`, sembolik bağlantı, klasör dışı yol reddedilir. Böylece çalıştırılan üçüncü taraf kod, incelenen kodla bire bir aynıdır.
+- **Gizli veri:** worker'a izin listesiyle ortam verilir; `OPENAI_API_KEY` ve diğer değişkenler geçmez. Ses diske yazılmaz, loglanmaz.
+- **Yapılandırma:** dev: `RELAY_EMOTION_MODEL_DIR` (yalnız debug host okur); üretim: `<kurulum>/resources/models/emotion/ser_v5_runtime` varsa. Sabit kullanıcı yolu yoktur. `off` modunda adapter hiç oluşturulmaz, worker açılmaz.
+- **Donmuş (PyInstaller) sidecar:** worker için yorumlayıcı yoktur ve numpy/onnxruntime paketlenmez; model dizini verilse bile `MODEL_NOT_PACKAGED` ile "kullanılamıyor" gösterilir. Model dahil paketleme ayrı iş (`BLOCKED_RIGHTS`).
+- **`adaptive`:** hâlâ **BLOCKED** (sağlayıcı bağlam ekleme sözleşmesi doğrulanmadı). `visual_only`'de sağlayıcıya duygu verisi gönderen bir yol yoktur.
+
+### 15.6 Ölçümler (bu makine: i5-12450H, 8 çekirdek/12 mantıksal, Windows 11, "High performance" güç planı; int8, 1 iş parçacığı)
+
+Hepsi yerel; sayılar bu makineye ve belirtilen örnek sayısına aittir, benchmark değildir.
+
+| Ölçüm | Sonuç |
+|---|---|
+| Yükleme (doğrulama + süreç + ısınma) | 894 ms toplam (worker raporu 661 ms) — n=1; ilk koşuda 1571 ms |
+| İlk inference | 210 ms (ilk koşuda 263 ms) |
+| Warm inference (adım başına, n=399) | p50 215 ms, p95 542 ms, max 1169 ms. Daha önceki bir koşuda p50 537 ms, p95 581 ms (makine meşgulken). **Yüksek değişkenlik var** |
+| İş parçacığı denemesi (n=79 her biri) | 1 iş parçacığı: p50 215 / p95 238 ms, ~%97 çekirdek (arka arkaya); 2: p50 142 / p95 326 ms, %292; 4: p50 529 / p95 595 ms, %392 → 1 seçildi |
+| RAM (süreç ağacı) | yükleme sonrası ~182 MiB, 400 adım boyunca 212–220 MiB, büyüme yok |
+| Pasif (mod `off`) | worker yok: ek RAM/CPU 0 |
+| Gerçek zamanlı CPU | adım 0,5 s'de bir ve ~215 ms sürerse ≈ %43 tek çekirdek (hesap; sürekli gerçek zamanlı CPU ayrıca ölçülmedi) |
+| Ses hattı (mock OpenAI, 20 s gerçek zamanlı akış, 1000 frame) | 3 koşuda frame düşmesi 0, provider'a ulaşan frame = gönderilen; capture→provider gecikmesi emotion KAPALI p50 1,6–2,9 ms / p95 3,8–4,8 ms, AÇIK p50 1,1–1,5 ms / p95 3,4–3,7 ms (bir koşuda max 21,8 ms) → ölçülebilir olumsuz etki gözlenmedi |
+| Emotion kuyruğu | en fazla derinlik 2 (kapasite 2); 35 pencere gönderildi, 35 inference, taşma 0 |
+| Model boyutu | çalışma seti (int8+VAD+kod+npz) 101,3 MB; tam klasör 437 MiB |
+| int8↔fp32 eşdeğerlik | üretici ölçümü: kararlar %89–100 aynı. Relay'de dönüşüm/yeniden ölçüm **yapılmadı** (üretici int8'ini kullanıyoruz) |
+| Paket boyutuna etki | `NOT_MEASURED` (model paketlenmedi; en az ~101 MB model + numpy/onnxruntime) |
+
+Üretici referansı (KULLANIM.md): int8 tek iş parçacığı p50 ~192 ms / p95 ~267 ms (x86 dizüstü); bizim sonuçlarımız tutarlı ama p95 değişken.
+
+### 15.7 Durum etiketleri
+
+| Madde | Durum |
+|---|---|
+| Gerçek adapter + izolasyon + bütünlük kapısı | **DONE** (CI'da stub worker, yerelde gerçek model) |
+| Gerçek model yerel inference smoke | **DONE** (örnek WAV'larda etiketler manifest sınıflarında, sessizlikte etiket yok) |
+| Türkçe doğruluk | **NOT_TESTED** |
+| Kalibrasyon / doğruluk yüzdesi | **NOT_MEASURED** (kalibre değil; gösterilmiyor) |
+| Gerçek mikrofonla duygu | **NOT_TESTED** |
+| Installer'a model ekleme | **BLOCKED_RIGHTS** |
+| `adaptive` | **BLOCKED** |

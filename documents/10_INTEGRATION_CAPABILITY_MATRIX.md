@@ -57,3 +57,12 @@ Mock olan tek parça OpenAI sunucusudur (loopback, anahtar yok, ücret yok). Gat
 | Kullanıcının kendi anahtarıyla gerçek smoke (`gpt-realtime`, tool + sesli devam) | **NOT_VERIFIED** — kullanıcı başlatacak (bkz. `documents/11_LIVE_TEST_GUIDE.md`) |
 
 **Not:** OpenAI model sayfası `gpt-realtime`'ı "Deprecated" olarak işaretliyor. Yeni realtime modelleri (ör. `gpt-realtime-2`) için event uyumluluğu doğrulanmadı ve katalogda yok.
+
+## 5. Emotion modeli (WP-03)
+
+| Yetenek | Durum | Kanıt |
+|---|---|---|
+| SER v5 ONNX yerel inference (CPU, ayrı süreç) | **LOCAL_VERIFIED** (yalnız bu makinede, İngilizce/Fransızca örnek WAV) | `test_emotion_ser_v5.py` (`real_model`), `documents/09` §15 |
+| Türkçe doğruluğu | **NOT_TESTED** | — |
+| Installer'a model dahil etme | **BLOCKED_RIGHTS** | `KULLANIM.md`: yeniden dağıtım yok |
+| Adaptive (sağlayıcı bağlamı) | **BLOCKED** | sağlayıcı sözleşmesi doğrulanmadı |
