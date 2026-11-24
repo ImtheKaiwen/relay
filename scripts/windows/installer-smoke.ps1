@@ -34,9 +34,19 @@ function Run-Proc($file, $argList) {
   return $p.ExitCode
 }
 function Uninstall() {
+  # Real-user path: NSIS copies the uninstaller to %TEMP% and the original returns at once, so
+  # completion is detected by the install dir disappearing and the temp copy exiting.
   $u = Join-Path $installDir 'uninstall.exe'
   if (-not (Test-Path $u)) { return 0 }
-  return (Run-Proc $u "/S _?=$installDir")
+  $ec = Run-Proc $u '/S'
+  $deadline = (Get-Date).AddSeconds($StepTimeoutSec)
+  while ((Get-Date) -lt $deadline) {
+    $tempUn = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'Un_*' }
+    if (-not (Test-Path $installDir) -and -not $tempUn) { return $ec }
+    Start-Sleep -Milliseconds 500
+  }
+  Fail "uninstall did not finish within $StepTimeoutSec s"
+  return -1
 }
 function Relay-Procs() { Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Name -in 'relay-desktop','relay-runtime' } }
 
@@ -47,7 +57,7 @@ Remove-Item $lnk -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force $dataDir | Out-Null
 Set-Content -Path (Join-Path $dataDir 'user-data-canary.txt') -Value 'must survive uninstall' -Encoding utf8
 
-$t1 = Step 'install' { $script:ec = Run-Proc $Installer '/S' }
+$t1 = Step 'install' { $script:ec = Run-Proc $Installer "/S /D=$installDir" }
 if ($ec -ne 0) { Fail "install exit=$ec" }
 if (-not (Test-Path (Join-Path $installDir 'relay-desktop.exe'))) { Fail 'relay-desktop.exe missing' }
 if (-not (Test-Path (Join-Path $installDir 'relay-runtime\relay-runtime.exe'))) { Fail 'relay-runtime.exe missing' }
@@ -68,7 +78,6 @@ if ($ec -ne 0) { Fail "uninstall exit=$ec" }
 Start-Sleep -Seconds 2
 if (Test-Path $installDir) {
   $left = (Get-ChildItem $installDir -Recurse -Force -ErrorAction SilentlyContinue | Measure-Object).Count
-  # uninstall.exe running with _?= cannot delete itself's dir entry; allow only an empty dir
   if ($left -gt 0) { Fail "install dir has $left leftover entries" }
 }
 if (Test-Path $uninstKey) { Fail 'uninstall registry key remains' }
@@ -77,7 +86,7 @@ if (Test-Path $desktopLnk) { Fail 'Desktop shortcut remains' }
 if (Relay-Procs) { Fail ('orphan processes: ' + ((Relay-Procs | ForEach-Object Name) -join ',')) }
 if (-not (Test-Path (Join-Path $dataDir 'user-data-canary.txt'))) { Fail 'user data deleted by silent uninstall' }
 
-$t3 = Step 'reinstall' { $script:ec = Run-Proc $Installer '/S' }
+$t3 = Step 'reinstall' { $script:ec = Run-Proc $Installer "/S /D=$installDir" }
 if ($ec -ne 0) { Fail "reinstall exit=$ec" }
 if (-not (Test-Path (Join-Path $installDir 'relay-desktop.exe'))) { Fail 'reinstall: relay-desktop.exe missing' }
 $null = Uninstall
