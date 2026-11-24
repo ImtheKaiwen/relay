@@ -76,7 +76,16 @@
       "required": ["provider_id", "model_id"],
       "properties": {
         "provider_id": { "$ref": "#/$defs/identifier" },
-        "model_id": { "$ref": "#/$defs/identifier" }
+        "model_id": { "$ref": "#/$defs/identifier" },
+        "live_consent": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["notice_version", "max_duration_s"],
+          "properties": {
+            "notice_version": { "type": "string", "pattern": "^live-cost-v[0-9]+$", "maxLength": 32 },
+            "max_duration_s": { "type": "integer", "minimum": 15, "maximum": 120 }
+          }
+        }
       }
     },
     "input_text": {

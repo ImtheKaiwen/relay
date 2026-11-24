@@ -44,7 +44,7 @@ async def run(channel: ControlChannel) -> int:
     app = RuntimeApp(
         RuntimeOptions(
             data_dir=Path(bootstrap.data_dir),
-            allow_unverified_live=bootstrap.allow_unverified_live,
+            allow_live=bootstrap.allow_live,
             emotion_dev_preview=bootstrap.emotion_dev_preview,
         )
     )
@@ -101,10 +101,17 @@ def main() -> None:
     configure_logging(os.environ.get("RELAY_LOG_LEVEL", "INFO"))
     if sys.platform == "win32":
         asyncio.set_event_loop_policy(asyncio.WindowsProactorEventLoopPolicy())
-    code = asyncio.run(run(ControlChannel()))
-    # run() has already closed the server, DB and secrets. The stdin reader is a
-    # daemon thread that may still be blocked in a pipe read; finalising the
-    # interpreter around it crashes on Windows (0xC0000005), so exit directly.
+    channel = ControlChannel()
+    code = asyncio.run(run(channel))
+    # run() has already stopped the session and closed the server, SQLite and secrets.
+    # Unblock and join the stdin reader so the interpreter can finalize normally
+    # (atexit, buffered streams, GC) instead of skipping cleanup with os._exit.
+    if channel.stop():
+        logging.shutdown()
+        sys.exit(code)
+    # Fallback only if the reader could not be stopped (should not happen): every
+    # resource above is already released; flush and exit without finalization.
+    logger.warning("control reader did not stop; exiting without interpreter finalization")
     logging.shutdown()
     sys.stdout.flush()
     sys.stderr.flush()

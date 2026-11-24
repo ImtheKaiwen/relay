@@ -260,3 +260,30 @@ models/emotion/
 | ADR-012 | Ayrık worker ancak profil sonuçları gerekçe verirse | Karar kapısı (M-EM2) |
 
 **Referans:** [09 — Emotion Engine](09_EMOTION_ENGINE.md); [03](03_PROTOCOLS_AND_CONTRACTS.md), [04](04_SECURITY_AND_PRIVACY.md), [07](07_TESTING_AND_PERFORMANCE.md).
+
+## 13. WP-02 — Gerçekleşen Gateway semantik/tool köprüsü (2026-11-24)
+
+```
+OpenAI (wss) ⇄ Gateway OpenAIRealtimeMediaAdapter ─┬─ media: AIRealtimeMediaPort ⇄ VoiceBridgeSession ⇄ DesktopMediaPort ⇄ UI
+                                                   └─ semantik: SemanticRealtimePort (ADR-0008)
+                                                          ↓ ToolCallRequested / Cancelled / Transcript / Lifecycle
+                                              Relay GatewaySemanticProvider → LiveSession
+                                                          ↓ ToolCallProposed
+                                              kaiwen-agent ToolExecutor (validate → permission → InteractiveApprovalGate → idempotency → execute)
+                                                          ↓ sonuç
+                                              submit_tool_result → Gateway → conversation.item.create + response.create
+```
+
+- Media ve semantik düzlemler ayrıdır. Gateway semantik olayları bloklamayan, sınırlı bir kanala yazar; tool hattı yavaşlarsa ses beklemez.
+- Gateway hiçbir tool'u yetkilendirmez. Tek tool otoritesi Agent'tır ve yeni bir yetki sistemi eklenmedi.
+- Kimlikler ayrıdır:
+  - Gateway `turn_id` güvenilir yerel tur sayacıdır.
+  - Provider `call_id` opak bir kimliktir.
+  - Relay `session_id` uygulama oturum kimliğidir.
+- Söz kesme veya oturum kapanışı, bekleyen çağrıları Gateway'de `ToolCallCancelled` yapar. Relay bu durumda o çağrının onayını iptal eder; bayat sonuç upstream'e gönderilmez.
+- Canlı oturum `ProviderCatalog` tarafından açılır ve şu sırayla korunur:
+  1. Kill switch (`RELAY_DISABLE_LIVE=1`).
+  2. API anahtarı.
+  3. `live_consent`.
+  4. Açılış başına bütçe.
+  Süre sınırı ise `LiveSession` içindeki bir zamanlayıcıyla uygulanır.

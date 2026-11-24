@@ -1,0 +1,98 @@
+<#
+.SYNOPSIS
+  Controlled install / run / uninstall / reinstall smoke test for the Relay NSIS installer (Windows, per-user).
+.DESCRIPTION
+  Never touches the network or any API key. Measures wall-clock time of each step and fails (exit 1) on:
+  leftover files, registry key, Start Menu / Desktop shortcut, orphan sidecar process, or user data deleted by
+  uninstall. The uninstaller is run with `_?=<dir>` so it executes in place and Start-Process -Wait really waits
+  (without it NSIS copies itself to %TEMP% and the original process returns immediately).
+.PARAMETER Installer
+  Path to Relay_*_x64-setup.exe
+.PARAMETER KeepRunningCheck
+  Also start Relay.exe, then uninstall while it runs.
+#>
+param(
+  [Parameter(Mandatory)][string]$Installer,
+  [switch]$KeepRunningCheck,
+  [int]$StepTimeoutSec = 180
+)
+$ErrorActionPreference = 'Stop'
+$installDir = Join-Path $env:LOCALAPPDATA 'Relay'
+$uninstKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Relay'
+$lnk = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Relay.lnk'
+$desktopLnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Relay.lnk'
+$dataDir = Join-Path $env:APPDATA 'app.relay.desktop'
+$failures = New-Object System.Collections.Generic.List[string]
+function Fail($m) { Write-Host "FAIL: $m"; $failures.Add($m) }
+function Step($name, [scriptblock]$body) {
+  $sw = [Diagnostics.Stopwatch]::StartNew(); & $body; $sw.Stop()
+  Write-Host ("{0}: {1:N1} s" -f $name, $sw.Elapsed.TotalSeconds); return $sw.Elapsed.TotalSeconds
+}
+function Run-Proc($file, $argList) {
+  $p = Start-Process -FilePath $file -ArgumentList $argList -PassThru -WindowStyle Hidden
+  if (-not $p.WaitForExit($StepTimeoutSec * 1000)) { $p.Kill(); Fail "timeout after $StepTimeoutSec s: $file"; return -1 }
+  return $p.ExitCode
+}
+function Uninstall() {
+  # Real-user path: NSIS copies the uninstaller to %TEMP% and the original returns at once, so
+  # completion is detected by the install dir disappearing and the temp copy exiting.
+  $u = Join-Path $installDir 'uninstall.exe'
+  if (-not (Test-Path $u)) { return 0 }
+  $ec = Run-Proc $u '/S'
+  $deadline = (Get-Date).AddSeconds($StepTimeoutSec)
+  while ((Get-Date) -lt $deadline) {
+    $tempUn = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'Un_*' }
+    if (-not (Test-Path $installDir) -and -not $tempUn) { return $ec }
+    Start-Sleep -Milliseconds 500
+  }
+  Fail "uninstall did not finish within $StepTimeoutSec s"
+  return -1
+}
+function Relay-Procs() { Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Name -in 'relay-desktop','relay-runtime' } }
+
+Write-Host "== precondition: remove any previous install"
+if (Test-Path $installDir) { $null = Uninstall; Remove-Item $installDir -Recurse -Force -ErrorAction SilentlyContinue }
+Remove-Item $lnk -ErrorAction SilentlyContinue
+
+New-Item -ItemType Directory -Force $dataDir | Out-Null
+Set-Content -Path (Join-Path $dataDir 'user-data-canary.txt') -Value 'must survive uninstall' -Encoding utf8
+
+$t1 = Step 'install' { $script:ec = Run-Proc $Installer "/S /D=$installDir" }
+if ($ec -ne 0) { Fail "install exit=$ec" }
+if (-not (Test-Path (Join-Path $installDir 'relay-desktop.exe'))) { Fail 'relay-desktop.exe missing' }
+if (-not (Test-Path (Join-Path $installDir 'relay-runtime\relay-runtime.exe'))) { Fail 'relay-runtime.exe missing' }
+if (-not (Test-Path $uninstKey)) { Fail 'uninstall registry key missing after install' }
+if (-not (Test-Path $lnk)) { Fail 'Start Menu shortcut missing after install' }
+$size = (Get-ChildItem $installDir -Recurse -File | Measure-Object Length -Sum).Sum
+Write-Host ("installed size: {0:N1} MiB" -f ($size / 1MB))
+
+if ($KeepRunningCheck) {
+  Write-Host '== uninstall while the app is running'
+  $app = Start-Process (Join-Path $installDir 'relay-desktop.exe') -PassThru
+  Start-Sleep -Seconds 8
+  Write-Host ("running processes before uninstall: {0}" -f ((Relay-Procs | ForEach-Object Name) -join ','))
+}
+
+$t2 = Step 'uninstall' { $script:ec = Uninstall }
+if ($ec -ne 0) { Fail "uninstall exit=$ec" }
+Start-Sleep -Seconds 2
+if (Test-Path $installDir) {
+  $left = (Get-ChildItem $installDir -Recurse -Force -ErrorAction SilentlyContinue | Measure-Object).Count
+  if ($left -gt 0) { Fail "install dir has $left leftover entries" }
+}
+if (Test-Path $uninstKey) { Fail 'uninstall registry key remains' }
+if (Test-Path $lnk) { Fail 'Start Menu shortcut remains' }
+if (Test-Path $desktopLnk) { Fail 'Desktop shortcut remains' }
+if (Relay-Procs) { Fail ('orphan processes: ' + ((Relay-Procs | ForEach-Object Name) -join ',')) }
+if (-not (Test-Path (Join-Path $dataDir 'user-data-canary.txt'))) { Fail 'user data deleted by silent uninstall' }
+
+$t3 = Step 'reinstall' { $script:ec = Run-Proc $Installer "/S /D=$installDir" }
+if ($ec -ne 0) { Fail "reinstall exit=$ec" }
+if (-not (Test-Path (Join-Path $installDir 'relay-desktop.exe'))) { Fail 'reinstall: relay-desktop.exe missing' }
+$null = Uninstall
+Remove-Item $installDir -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item (Join-Path $dataDir 'user-data-canary.txt') -ErrorAction SilentlyContinue
+if (Test-Path $lnk) { Fail 'shortcut remains after final uninstall' }
+
+Write-Host ("SUMMARY install={0:N1}s uninstall={1:N1}s reinstall={2:N1}s failures={3}" -f $t1, $t2, $t3, $failures.Count)
+if ($failures.Count -gt 0) { exit 1 }

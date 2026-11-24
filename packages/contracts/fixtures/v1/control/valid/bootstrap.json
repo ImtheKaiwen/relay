@@ -6,6 +6,6 @@
   "allowed_origins": [
     "http://tauri.localhost"
   ],
-  "allow_unverified_live": false,
+  "allow_live": false,
   "emotion_dev_preview": false
 }

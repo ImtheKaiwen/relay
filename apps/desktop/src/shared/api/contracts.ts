@@ -48,6 +48,41 @@ export interface TaskItem {
   created_at: string;
 }
 
+export type PriceLabel =
+  | "audio_input_per_1m_tokens"
+  | "audio_cached_input_per_1m_tokens"
+  | "audio_output_per_1m_tokens"
+  | "text_input_per_1m_tokens"
+  | "text_output_per_1m_tokens"
+  | "active_session_per_minute";
+
+/** Source-dated official price record (never guessed; see runtime providers/pricing.py). */
+export interface ModelPricing {
+  model_id: string;
+  currency: "USD";
+  billing: "per_token" | "per_duration";
+  items: { label: PriceLabel; usd: number }[];
+  estimate_usd_per_minute: number | null;
+  source_url: string;
+  retrieved_on: string;
+  notes: string[];
+}
+
+export interface LiveLimits {
+  notice_version: string;
+  default_max_duration_s: number;
+  min_max_duration_s: number;
+  max_duration_s: number;
+  warn_threshold_usd: number;
+  max_live_sessions_per_run: number;
+  remaining_live_sessions: number;
+}
+
+export interface LiveConsent {
+  notice_version: string;
+  max_duration_s: number;
+}
+
 export interface CatalogProvider {
   provider_id: string;
   display_name: string;
@@ -57,9 +92,10 @@ export interface CatalogProvider {
   verification: "test_only" | "verified_live" | "not_verified" | "blocked";
   requires_api_key: boolean;
   blocked_reason: string | null;
-  pricing: null;
+  pricing: ModelPricing[] | null;
   selectable: boolean;
   unavailable_reason: string | null;
+  live_limits?: LiveLimits | null;
 }
 
 export interface EmotionStatus {
@@ -149,7 +185,7 @@ export type RuntimeEvent = {
 
 export interface CommandPayloads {
   auth: { token: string };
-  "session.start": { provider_id: string; model_id: string };
+  "session.start": { provider_id: string; model_id: string; live_consent?: LiveConsent };
   "session.stop": Record<string, never>;
   "session.interrupt": Record<string, never>;
   "session.input_text": { text: string };
@@ -308,9 +344,50 @@ const PAYLOAD_CHECKS: Partial<Record<EventType, { keys: readonly string[]; check
   },
   "catalog.snapshot": {
     keys: ["providers", "pricing_catalog", "api_key_configured"],
-    check: (p) => Array.isArray(p.providers) && p.pricing_catalog === null && isBool(p.api_key_configured),
+    check: (p) =>
+      Array.isArray(p.providers) &&
+      p.providers.every(isCatalogProviderShape) &&
+      p.pricing_catalog === null &&
+      isBool(p.api_key_configured),
   },
 };
+
+const PRICE_SOURCE = /^https:\/\/(developers|platform)[.]openai[.]com\//;
+
+function isPricingShape(value: unknown): boolean {
+  if (typeof value !== "object" || value === null) return false;
+  const p = value as Record<string, unknown>;
+  return (
+    p.currency === "USD" &&
+    oneOf(p.billing, ["per_token", "per_duration"]) &&
+    Array.isArray(p.items) &&
+    p.items.every(
+      (item) =>
+        typeof item === "object" &&
+        item !== null &&
+        typeof (item as Record<string, unknown>).usd === "number" &&
+        ((item as Record<string, unknown>).usd as number) >= 0,
+    ) &&
+    (p.estimate_usd_per_minute === null ||
+      (typeof p.estimate_usd_per_minute === "number" && p.estimate_usd_per_minute >= 0)) &&
+    isStr(p.source_url) &&
+    PRICE_SOURCE.test(p.source_url) &&
+    isStr(p.retrieved_on) &&
+    /^\d{4}-\d{2}-\d{2}$/.test(p.retrieved_on)
+  );
+}
+
+/** Prices are only rendered when they carry an official source and a retrieval date. */
+function isCatalogProviderShape(value: unknown): boolean {
+  if (typeof value !== "object" || value === null) return false;
+  const p = value as Record<string, unknown>;
+  return (
+    isStr(p.provider_id) &&
+    Array.isArray(p.models) &&
+    isBool(p.selectable) &&
+    (p.pricing === null || (Array.isArray(p.pricing) && p.pricing.every(isPricingShape)))
+  );
+}
 
 /** Strictly decode one runtime text frame. Throws ContractError on any violation. */
 export function decodeEvent(raw: string): RuntimeEvent {

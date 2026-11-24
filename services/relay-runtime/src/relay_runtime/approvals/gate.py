@@ -200,6 +200,10 @@ class InteractiveApprovalGate:
         """Barge-in advanced the turn: approvals of superseded turns are cancelled."""
         return self._cancel(lambda p: p.session_id == session_id and p.turn_id < turn_id)
 
+    def cancel_call(self, session_id: str, call_id: str) -> int:
+        """Provider withdrew a call (interrupted turn / closed session): drop its approval."""
+        return self._cancel(lambda p: p.session_id == session_id and p.call_id == call_id)
+
     def _cancel(self, predicate: Callable[[PendingApproval], bool]) -> int:
         cancelled = 0
         for pending in list(self._pending.values()):

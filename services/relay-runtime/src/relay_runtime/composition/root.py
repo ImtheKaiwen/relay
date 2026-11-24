@@ -63,7 +63,9 @@ class SecretHolder:
 @dataclass(frozen=True, slots=True)
 class RuntimeOptions:
     data_dir: Path
-    allow_unverified_live: bool = False
+    # Live (paid) providers may be offered; each session still needs explicit user
+    # consent with a duration limit and a per-run budget (providers/catalog.py).
+    allow_live: bool = False
     emotion_dev_preview: bool = False
     approval_ttl_s: float = 60.0
 
@@ -82,8 +84,9 @@ class RuntimeApp:
             repository=self.repository, approval_gate=self.approval_gate, metrics=self.metrics
         )
         self.catalog = ProviderCatalog(
-            allow_unverified_live=options.allow_unverified_live,
+            allow_live=options.allow_live,
             get_api_key=self.secrets.openai_key,
+            tool_schemas=self.tools.provider_tool_schemas,
         )
         adapter_factory: type[EmotionModelAdapter]
         if options.emotion_dev_preview:
@@ -221,7 +224,10 @@ class RuntimeApp:
             return
         session_id = f"ses-{secrets.token_hex(10)}"
         selection = self.catalog.select(
-            payload.provider_id, payload.model_id, session_id=session_id
+            payload.provider_id,
+            payload.model_id,
+            session_id=session_id,
+            live_consent=payload.live_consent,
         )
         if selection.provider is None:
             self._result(rid, False, selection.error)
@@ -242,6 +248,8 @@ class RuntimeApp:
             send_audio=connection.send_audio,
             clear_audio=connection.clear_audio,
             metrics=self.metrics,
+            max_duration_s=selection.max_duration_s,
+            on_stopped=self._session_stopped,
         )
         self.session = session
         try:
@@ -253,6 +261,11 @@ class RuntimeApp:
             self._result(rid, False, ErrorCode.PROVIDER_UNAVAILABLE)
             return
         self._result(rid, True, session_id=session_id)
+
+    def _session_stopped(self) -> None:
+        """Session ended on its own (limit, provider close): free the slot, no auto-retry."""
+        self.session = None
+        self._send("catalog.snapshot", self.catalog.snapshot())
 
     # ------------------------------------------------------------------ health/shutdown
     def health(self) -> dict[str, Any]:

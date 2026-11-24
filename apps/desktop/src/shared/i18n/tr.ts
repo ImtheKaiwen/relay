@@ -54,7 +54,8 @@ export const tr = {
   models: {
     title: "Model ve maliyet",
     body: "Desteklenmeyen veya doğrulanmamış modeller seçilemez.",
-    pricing: "Fiyat: doğrulanmış, kaynak tarihli fiyat kataloğu henüz yok — tahmin gösterilmiyor.",
+    pricing:
+      "Fiyatlar yalnızca OpenAI'nin resmi fiyat sayfasından, kaynak ve tarih ile gösterilir; tahmin edilmez.",
     select: "Bu modeli kullan",
     verification: {
       test_only: "Test sağlayıcısı (gerçek model değil)",
@@ -64,10 +65,44 @@ export const tr = {
     },
     unavailable: {
       LIVE_NOT_VERIFIED: "Canlı entegrasyon doğrulanmadı",
+      LIVE_DISABLED: "Canlı mod bu kurulumda kapatılmış",
+      LIVE_BUDGET_EXHAUSTED: "Bu açılışta canlı test hakkı doldu; uygulamayı yeniden başlatın",
       KEY_MISSING: "API anahtarı gerekli",
       FAKE_DISABLED: "Test sağlayıcısı kapalı",
     } as Record<string, string>,
     noTools: "Araç çağırma bu sürümde desteklenmiyor",
+    liveBadge: "Ücretli canlı bağlantı — her oturum için onay ve süre limiti gerekir",
+  },
+  liveTest: {
+    title: "Canlı test (ücretli)",
+    tools: "Araç çağırma: görev ekleme/listeleme (her işlem ayrıca izin ister)",
+    transcripts: "Asistan konuşma metni gösterilir",
+    noTranscripts: "Konuşma metni yok",
+    audioNote: "Sesiniz test süresince OpenAI'ye iletilir; Relay sesi kaydetmez.",
+    pricesTitle: "Resmi fiyatlar (USD)",
+    priceLabels: {
+      audio_input_per_1m_tokens: "Ses girişi / 1M token",
+      audio_cached_input_per_1m_tokens: "Önbellekli ses girişi / 1M token",
+      audio_output_per_1m_tokens: "Ses çıkışı / 1M token",
+      text_input_per_1m_tokens: "Metin girişi / 1M token",
+      text_output_per_1m_tokens: "Metin çıkışı / 1M token",
+      active_session_per_minute: "Aktif oturum / dakika",
+    },
+    source: "Kaynak",
+    deprecated: "Not: Sağlayıcı bu modeli 'deprecated' olarak işaretliyor.",
+    noPrice: "Bu model için doğrulanmış fiyat bilgisi yok.",
+    duration: "Süre sınırı (bağlantı otomatik kapanır)",
+    estimate: "Tahmini oturum maliyeti",
+    noEstimate:
+      "Dakika başı tahmin hesaplanamıyor: bu model token ile faturalanır ve OpenAI dakika başına ses token oranını belgelemiyor.",
+    overThreshold: (limit: string) => `Tahmin ${limit} uyarı eşiğini aşıyor. Daha kısa süre seçin.`,
+    disclaimer: (limit: string) =>
+      `Uyarı eşiği ${limit}. Bu bir faturalandırma garantisi değildir: Relay yalnızca süre dolunca bağlantıyı kapatır; gerçek ücret OpenAI kullanım verisine göre belirlenir.`,
+    remaining: (left: number, max: number) =>
+      `Bu açılışta kalan canlı test hakkı: ${String(left)}/${String(max)}. Başarısız denemeler de hak tüketir; otomatik yeniden deneme yoktur.`,
+    acknowledge: "Bu testin ücretli olduğunu ve maliyet sınırının yaklaşık olduğunu anladım.",
+    start: (seconds: number) => `Canlı testi başlat (${String(seconds)} sn)`,
+    limitReached: "Canlı test süresi doldu; bağlantı otomatik kapatıldı.",
   },
   live: {
     start: "Oturumu başlat",
@@ -166,6 +201,8 @@ export const tr = {
     SESSION_ALREADY_ACTIVE: "Zaten aktif bir oturum var.",
     LOCAL_AUTH_FAILED: "Yerel kimlik doğrulama başarısız.",
     RUNTIME_UNAVAILABLE: "Yerel runtime çalışmıyor.",
+    LIVE_CONSENT_REQUIRED: "Canlı test için maliyet onayı ve süre sınırı gerekli.",
+    LIVE_LIMIT_REACHED: "Bu açılışta canlı test hakkı doldu. Uygulamayı yeniden başlatın.",
     default: "Beklenmeyen bir hata oluştu.",
   } as Record<string, string>,
 } as const;

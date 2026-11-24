@@ -92,6 +92,24 @@ def test_sidecar_bootstrap_health_credential_shutdown(tmp_path: Path) -> None:
     assert CANARY_KEY.encode() not in db and token.encode() not in db
 
 
+def test_shutdown_with_open_stdin_exits_cleanly_without_fallback(tmp_path: Path) -> None:
+    """The host keeps the pipe open: the blocked reader must be cancelled, not abandoned."""
+    proc = _spawn(tmp_path)
+    try:
+        _send(proc, _bootstrap(tmp_path, secrets.token_hex(32)))
+        assert _recv(proc)["type"] == "ready"
+        _send(proc, {"type": "shutdown", "id": 1})
+        assert _recv(proc)["ok"] is True
+        assert proc.wait(timeout=10) == 0  # stdin still open here; 0xC0000005 would fail
+        assert proc.stderr is not None
+        err = proc.stderr.read()
+        assert b"did not stop" not in err
+        assert b"Traceback" not in err
+    finally:
+        if proc.poll() is None:
+            proc.kill()
+
+
 def test_stdin_eof_shuts_runtime_down(tmp_path: Path) -> None:
     proc = _spawn(tmp_path)
     try:

@@ -30,6 +30,7 @@ from relay_runtime.observability.metrics import RuntimeMetrics
 from relay_runtime.providers.base import (
     RealtimeProvider,
     ResponseDone,
+    ToolCallCancelled,
     ToolCallProposed,
     TranscriptDelta,
     TranscriptFinal,
@@ -57,6 +58,8 @@ class LiveSession:
         send_audio: Callable[[WireAudioFrame], None],
         clear_audio: Callable[[], int],
         metrics: RuntimeMetrics,
+        max_duration_s: int | None = None,
+        on_stopped: Callable[[], None] | None = None,
     ) -> None:
         self.session_id = session_id
         self._provider = provider
@@ -79,6 +82,10 @@ class LiveSession:
         self._tool_tasks: set[asyncio.Task[None]] = set()
         self._active = False
         self._windower: PcmWindower | None = None
+        self._max_duration_s = max_duration_s
+        self._limit_task: asyncio.Task[None] | None = None
+        self._on_stopped = on_stopped
+        self._withdrawn_calls: set[str] = set()
 
     # ------------------------------------------------------------------ properties
     @property
@@ -125,8 +132,19 @@ class LiveSession:
         self._monitor_task = asyncio.create_task(
             self._monitor_bridge(), name="relay-bridge-monitor"
         )
+        if self._max_duration_s is not None:
+            self._limit_task = asyncio.create_task(
+                self._enforce_duration_limit(self._max_duration_s), name="relay-live-limit"
+            )
         await self._state("ready")
         await self._state("listening")
+
+    async def _enforce_duration_limit(self, seconds: int) -> None:
+        """Paid live sessions end at the user-chosen wall-clock limit (approximate cost guard)."""
+        await asyncio.sleep(seconds)
+        if self._active:
+            logger.info("live session reached its duration limit")
+            await self.stop("live_limit_reached")
 
     async def stop(self, reason: str = "user_stop") -> None:
         if not self._active:
@@ -145,7 +163,7 @@ class LiveSession:
             await self._provider.close()
         with contextlib.suppress(Exception):
             await self._bridge.close()
-        for task in (self._events_task, self._monitor_task):
+        for task in (self._events_task, self._monitor_task, self._limit_task):
             if task is not None and task is not asyncio.current_task():
                 task.cancel()
                 with contextlib.suppress(asyncio.CancelledError, Exception):
@@ -154,6 +172,8 @@ class LiveSession:
         if self._windower is not None:
             self._windower.clear()
         await self._state("stopped", reason)
+        if self._on_stopped is not None:
+            self._on_stopped()
 
     async def _monitor_bridge(self) -> None:
         await self._bridge.wait_until_closed(propagate_error=False)
@@ -255,6 +275,12 @@ class LiveSession:
                 )
             elif isinstance(event, ToolCallProposed):
                 self._spawn_tool(event)
+            elif isinstance(event, ToolCallCancelled):
+                # Provider withdrew the call: its approval must not be usable any more.
+                self._withdrawn_calls.add(event.call_id)
+                if len(self._withdrawn_calls) > 256:
+                    self._withdrawn_calls.pop()
+                self._gate.cancel_call(self.session_id, event.call_id)
             elif isinstance(event, ResponseDone):
                 await self._state("listening")
             else:  # ProviderFailure
@@ -315,5 +341,9 @@ class LiveSession:
             },
             turn_id,
         )
-        if self._active:
-            await self._provider.submit_tool_result(outcome.call_id, outcome.provider_output)
+        if self._active and outcome.call_id not in self._withdrawn_calls:
+            delivered = await self._provider.submit_tool_result(
+                outcome.call_id, outcome.provider_output
+            )
+            if not delivered:
+                logger.info("tool result was not delivered (stale or duplicate call)")

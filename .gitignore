@@ -47,3 +47,6 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 *.log
+
+# --- Local third-party assets (never commit; rights not cleared for redistribution) ---
+.local/

@@ -162,3 +162,12 @@ install-dir/
 - Modelin package license/owner bilgisi kurulum ekranında ve “Hakkında” bölümünde gösterilir. Kişisel/kurumsal sırlar telemetry ile gitmez.
 
 **Referans:** [09 — Emotion Engine](09_EMOTION_ENGINE.md), [04 — Güvenlik](04_SECURITY_AND_PRIVACY.md).
+
+## 12. Gerçekleşen paketleme (WP-02/WP-03R, 2026-11-24)
+
+- Sidecar: PyInstaller 6.16.0 onedir, `upx=False`; Tauri external resource olarak `<install>/relay-runtime/` altında. Yalnızca çalışan host exe'sinden türetilen yoldan başlatılır.
+- Installer: Tauri NSIS `currentUser` (yönetici izni yok), imzasız. Kurulum `%LOCALAPPDATA%\Relay`; kullanıcı verisi `%APPDATA%\app.relay.desktop` sessiz kaldırmada **korunur** (smoke testinde canary dosya ile doğrulanır).
+- Ölçüm (bu makine, n=1 kurulum/kaldırma çifti): kurulum 3,0 sn, kaldırma (uygulama çalışırken) 1,8 sn, yeniden kurulum 2,4 sn.
+- Kısayol: Tauri kaldırıcısı `Relay.lnk`'yi yalnız hedefi kendi `$INSTDIR`'ı ise siler. Çoklu klasör kurulumlarında kısayolun kalması olası bir nedendi (birebir yeniden üretilemedi; iki klasörlü senaryo temiz bitti); `installer-hooks.nsh` kayıtlı kurulum kalmadığında kısayolu da siler.
+- `uninstall.exe` normalde %TEMP%'e kopyalanıp hemen döner; otomasyon "bitti" demeden önce kurulum klasörünün kaybolmasını beklemelidir (smoke script bunu yapar).
+- Emotion modeli: varsayılan installer modelsiz üretilir ve "Emotion Engine dahil" diye etiketlenmez (`BLOCKED_RIGHTS`, bkz. 09).

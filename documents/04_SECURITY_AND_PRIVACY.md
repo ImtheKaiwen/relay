@@ -156,3 +156,16 @@ Kullanıcı için iki farklı anahtar: (a) `Duygu analizini etkinleştir`, (b) `
 **Hukuki/kurumsal gate:** Relay, Renault'a veya başka kuruma dağıtılmadan önce model sahibinin kullanım izni, ürün verilerinin ve OpenAI ses akışının işlenme şartları, bilgilendirme metni ve gerekli onaylar gözden geçirilir. “API key cihazda kalır” iddiası ses veya duygu bağlamının dışarıya hiç çıkmadığı anlamına gelmez.
 
 **Referans:** [09 — Emotion Engine](09_EMOTION_ENGINE.md), [06 — Runtime](06_RUNTIME_AND_DISTRIBUTION.md).
+
+## 12. WP-02 — Canlı trafik, tool köprüsü ve paketleme güvenliği
+
+| Risk | Kontrol | Kanıt |
+|---|---|---|
+| Kontrolsüz ücretli kullanım | Oturum başına açık onay (`live-cost-v1`), 15–120 sn süre zamanlayıcısı, açılış başına 3 oturum, otomatik yeniden bağlanma veya deneme yok. Tahmin bir faturalandırma garantisi değildir. | `test_live_requires_consent_key_and_budget`, `test_live_duration_limit_stops_session_without_retry` |
+| Model tool çağrısının yetki sanılması | Gateway yalnız taşır; Agent `ToolExecutor` + tek kullanımlık onay. Bilinmeyen tool `TOOL_UNKNOWN`, bozuk argüman `TOOL_INVALID_ARGUMENTS` döner ve onay istenmez. | `test_unknown_tool_from_model_is_rejected_by_agent`, `test_malformed_arguments_are_refused_without_approval` |
+| Bayat veya replay sonuç | Gateway `ToolCallTracker` + Relay `cancel_call` + Agent idempotency | interruption, duplicate, disconnect ve session-isolation testleri |
+| API anahtarının log'a sızması | `websockets` logger'ları WARNING'e sabitlendi (handshake başlıkları DEBUG'da loglanıyordu). Redaksiyon filtresi korunuyor. | `test_api_key_never_reaches_events_or_logs` |
+| Sidecar'ın beklenmeyen yerden başlatılması | Paketli yol yalnız `current_exe()/relay-runtime/relay-runtime.exe` olabilir; env, argüman veya cwd ile değiştirilemez. | `packaged_sidecar_is_resolved_inside_the_install_dir` |
+| Paket içine secret girmesi | Build girdileri: kaynak + kilitli bağımlılıklar. Anahtar yalnız çalışma zamanında stdin ile verilir. | Paketli smoke testinde canary anahtar stderr'de yok |
+| Yönetici yetkisi | NSIS `currentUser` kurulumu; yönetici izni istenmez. | installer smoke (CHANGES WP-02) |
+| İmza | Kod imzası yok. SmartScreen uyarısı beklenir; "imzalı dağıtım" iddiası yok. | — |

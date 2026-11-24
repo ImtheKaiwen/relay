@@ -50,6 +50,8 @@ class ErrorCode(StrEnum):
     CAPABILITY_UNSUPPORTED = "CAPABILITY_UNSUPPORTED"
     EMOTION_MODE_BLOCKED = "EMOTION_MODE_BLOCKED"
     EMOTION_CONSENT_REQUIRED = "EMOTION_CONSENT_REQUIRED"
+    LIVE_CONSENT_REQUIRED = "LIVE_CONSENT_REQUIRED"
+    LIVE_LIMIT_REACHED = "LIVE_LIMIT_REACHED"
     INTERNAL = "INTERNAL"
 
 
@@ -66,9 +68,17 @@ class AuthPayload(_Strict):
     token: Annotated[str, Field(min_length=32, max_length=256)]
 
 
+class LiveConsent(_Strict):
+    """User acknowledged the paid-live cost notice and chose a hard duration limit."""
+
+    notice_version: Annotated[str, Field(pattern=r"^live-cost-v[0-9]+$", max_length=32)]
+    max_duration_s: Annotated[int, Field(ge=15, le=120)]
+
+
 class SessionStartPayload(_Strict):
     provider_id: Identifier
     model_id: Identifier
+    live_consent: LiveConsent | None = None
 
 
 class EmptyPayload(_Strict):

@@ -38,7 +38,7 @@
     "shortDescription": "Relay voice assistant technology demo",
     "windows": {
       "webviewInstallMode": { "type": "downloadBootstrapper" },
-      "nsis": { "installMode": "currentUser" }
+      "nsis": { "installMode": "currentUser", "installerHooks": "installer-hooks.nsh" }
     }
   }
 }

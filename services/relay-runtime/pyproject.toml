@@ -8,15 +8,13 @@ license = { text = "Proprietary - all rights reserved (demo, not for redistribut
 dependencies = [
     # Pinned public releases; source is never copied into Relay (AGENTS.md).
     "kaiwen-agent==0.8.0b1",
-    "kaiwen-gateway==0.1.0b2",
+    # Gateway semantic/tool side channel (ADR-0008) is not on PyPI yet: pinned to an
+    # exact, CI-tested commit of the upstream PR (never a moving branch).
+    "kaiwen-gateway[openai] @ git+https://github.com/ImtheKaiwen/kaiwen-gateway@066440462d26c4de42c1eaab48d3200c2a4bfe03",
     "pydantic>=2.10,<3",
     # Local authenticated loopback WebSocket server (UI <-> runtime).
     "websockets>=15,<16",
 ]
-
-[project.optional-dependencies]
-# Gateway OpenAI Realtime adapter transport (live path, not exercised in CI).
-openai = ["kaiwen-gateway[openai]==0.1.0b2"]
 
 [dependency-groups]
 dev = [
@@ -26,6 +24,10 @@ dev = [
     "ruff==0.14.3",
     "pyright==1.1.407",
 ]
+# Windows sidecar packaging (onedir). Build-time only; never shipped as a dependency.
+package = [
+    "pyinstaller==6.16.0",
+]
 
 [project.scripts]
 relay-runtime = "relay_runtime.__main__:main"
@@ -33,6 +35,9 @@ relay-runtime = "relay_runtime.__main__:main"
 [build-system]
 requires = ["hatchling==1.27.0"]
 build-backend = "hatchling.build"
+
+[tool.hatch.metadata]
+allow-direct-references = true
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/relay_runtime"]
@@ -45,6 +50,8 @@ addopts = "-ra --strict-markers"
 markers = [
     "integration: spawns the sidecar process or opens loopback sockets",
     "security: negative security test",
+    "packaged: needs the PyInstaller sidecar (RELAY_RUNTIME_EXE)",
+    "measure: loopback latency sampling (prints numbers, not a benchmark)",
 ]
 
 [tool.ruff]

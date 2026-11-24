@@ -18,6 +18,8 @@ from typing import Any, Literal, Protocol, runtime_checkable
 
 from kaiwen_gateway.modules.voice import AIRealtimeMediaPort
 
+from relay_runtime.providers.pricing import ModelPricing
+
 
 @dataclass(frozen=True, slots=True)
 class ProviderCapabilities:
@@ -44,6 +46,11 @@ class ProviderDescriptor:
     requires_api_key: bool
     blocked_reason: str | None = None
     notes: tuple[str, ...] = field(default_factory=tuple)
+    pricing: tuple[ModelPricing, ...] = field(default_factory=tuple)
+    live: bool = False  # paid upstream traffic: requires per-session live consent
+
+    def pricing_for(self, model_id: str) -> ModelPricing | None:
+        return next((p for p in self.pricing if p.model_id == model_id), None)
 
     def public(self) -> dict[str, Any]:
         caps = self.capabilities
@@ -64,7 +71,8 @@ class ProviderDescriptor:
             "verification": self.verification,
             "requires_api_key": self.requires_api_key,
             "blocked_reason": self.blocked_reason,
-            "pricing": None,  # no unverified prices are hard-coded (PRD-004)
+            # Only source-dated official prices (providers/pricing.py); never guessed.
+            "pricing": [p.public() for p in self.pricing] if self.pricing else None,
         }
 
 
@@ -90,6 +98,14 @@ class ToolCallProposed:
 
 
 @dataclass(frozen=True, slots=True)
+class ToolCallCancelled:
+    """Provider says the call can no longer take a result (barge-in or session end)."""
+
+    call_id: str
+    reason: Literal["turn_interrupted", "session_closed"]
+
+
+@dataclass(frozen=True, slots=True)
 class ResponseDone:
     status: Literal["completed", "cancelled", "failed"]
 
@@ -101,7 +117,12 @@ class ProviderFailure:
 
 
 ProviderEvent = (
-    TranscriptDelta | TranscriptFinal | ToolCallProposed | ResponseDone | ProviderFailure
+    TranscriptDelta
+    | TranscriptFinal
+    | ToolCallProposed
+    | ToolCallCancelled
+    | ResponseDone
+    | ProviderFailure
 )
 
 
@@ -115,7 +136,9 @@ class RealtimeProvider(Protocol):
 
     def events(self) -> AsyncIterator[ProviderEvent]: ...
 
-    async def submit_tool_result(self, call_id: str, output: dict[str, Any]) -> None: ...
+    async def submit_tool_result(self, call_id: str, output: dict[str, Any]) -> bool:
+        """Return True if delivered; False if the provider rejected it as stale/duplicate."""
+        ...
 
     async def send_text(self, text: str) -> None: ...
 

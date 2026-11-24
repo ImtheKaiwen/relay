@@ -1,11 +1,12 @@
 import { type SyntheticEvent, useEffect, useRef, useState } from "react";
 import type { RuntimeController } from "../../app/useRuntime";
-import type { ApprovalRequested } from "../../shared/api/contracts";
+import type { ApprovalRequested, LiveConsent } from "../../shared/api/contracts";
 import { CaptureError, type LevelRef, type MicrophoneCapture, startMicrophoneCapture } from "../../shared/audio/capture";
 import { AudioPlayback } from "../../shared/audio/playback";
 import { errorText, tr } from "../../shared/i18n/tr";
 import { ApprovalCard, type ApprovalDecision } from "../approvals/ApprovalCard";
 import { EmotionIndicator } from "../emotion/EmotionIndicator";
+import { LiveTestConsent } from "../live/LiveTestConsent";
 import { TasksPanel } from "../tasks/TasksPanel";
 import { deriveOrbState } from "./sessionReducer";
 import { VoiceOrb } from "./VoiceOrb";
@@ -29,6 +30,8 @@ export function LiveSession({ runtime, model }: Props) {
 
   const sessionActive = state.sessionId !== null && !["stopped", "failed", "idle"].includes(state.sessionState);
   const isFake = model?.providerId === "fake-scripted";
+  const catalogEntry = state.catalog.find((p) => p.provider_id === model?.providerId);
+  const isLive = Boolean(catalogEntry?.live_limits);
   const textInput = state.capabilities?.text_input === true;
 
   // Assistant audio -> bounded playback (outside React state).
@@ -72,15 +75,17 @@ export function LiveSession({ runtime, model }: Props) {
     }
   }, [lastTool?.status, lastTool?.toolName, lastTool?.callId, getClient]);
 
-  const start = async () => {
+  const start = async (liveConsent?: LiveConsent) => {
     const client = getClient();
     if (!client || !model) return;
+    if (isLive && !liveConsent) return; // paid sessions only start from the consent card
     setBusy(true);
     dispatch({ type: "session_starting" });
     try {
       const result = await client.request("session.start", {
         provider_id: model.providerId,
         model_id: model.modelId,
+        ...(liveConsent ? { live_consent: liveConsent } : {}),
       });
       if (!result.ok) {
         dispatch({ type: "session_start_failed", code: result.error_code ?? "PROVIDER_UNAVAILABLE" });
@@ -172,6 +177,19 @@ export function LiveSession({ runtime, model }: Props) {
         <div className="live-grid">
           <div className="stack">
             <VoiceOrb state={orbState} micLevel={micLevel} outputLevel={outputLevel} />
+            {state.lastStopReason === "live_limit_reached" && (
+              <p className="badge badge-warning" role="status">
+                {tr.liveTest.limitReached}
+              </p>
+            )}
+            {isLive && !sessionActive && catalogEntry && model && (
+              <LiveTestConsent
+                provider={catalogEntry}
+                modelId={model.modelId}
+                disabled={busy || state.connection !== "open"}
+                onStart={(consent) => void start(consent)}
+              />
+            )}
             {(state.lastError ?? micError) && (
               <p className="alert-error" role="alert">
                 {errorText(micError ?? state.lastError?.code ?? "default")}
@@ -230,14 +248,16 @@ export function LiveSession({ runtime, model }: Props) {
             {tr.live.stop}
           </button>
         ) : (
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={busy || state.connection !== "open" || !model}
-            onClick={() => void start()}
-          >
-            {tr.live.start}
-          </button>
+          !isLive && (
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={busy || state.connection !== "open" || !model}
+              onClick={() => void start()}
+            >
+              {tr.live.start}
+            </button>
+          )
         )}
         <button
           type="button"

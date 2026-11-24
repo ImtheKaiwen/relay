@@ -374,9 +374,84 @@
         "verification": { "enum": ["test_only", "verified_live", "not_verified", "blocked"] },
         "requires_api_key": { "type": "boolean" },
         "blocked_reason": { "type": ["string", "null"] },
-        "pricing": { "type": "null" },
+        "pricing": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "array", "maxItems": 8, "items": { "$ref": "#/$defs/model_pricing" } }
+          ]
+        },
         "selectable": { "type": "boolean" },
-        "unavailable_reason": { "type": ["string", "null"] }
+        "unavailable_reason": { "type": ["string", "null"] },
+        "live_limits": {
+          "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/live_limits" }]
+        }
+      }
+    },
+    "model_pricing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "model_id",
+        "currency",
+        "billing",
+        "items",
+        "estimate_usd_per_minute",
+        "source_url",
+        "retrieved_on",
+        "notes"
+      ],
+      "properties": {
+        "model_id": { "type": "string", "maxLength": 128 },
+        "currency": { "const": "USD" },
+        "billing": { "enum": ["per_token", "per_duration"] },
+        "items": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["label", "usd"],
+            "properties": {
+              "label": {
+                "enum": [
+                  "audio_input_per_1m_tokens",
+                  "audio_cached_input_per_1m_tokens",
+                  "audio_output_per_1m_tokens",
+                  "text_input_per_1m_tokens",
+                  "text_output_per_1m_tokens",
+                  "active_session_per_minute"
+                ]
+              },
+              "usd": { "type": "number", "minimum": 0 }
+            }
+          }
+        },
+        "estimate_usd_per_minute": { "type": ["number", "null"], "minimum": 0 },
+        "source_url": { "type": "string", "pattern": "^https://(developers|platform)[.]openai[.]com/" },
+        "retrieved_on": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "notes": { "type": "array", "maxItems": 8, "items": { "type": "string", "maxLength": 64 } }
+      }
+    },
+    "live_limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "notice_version",
+        "default_max_duration_s",
+        "min_max_duration_s",
+        "max_duration_s",
+        "warn_threshold_usd",
+        "max_live_sessions_per_run",
+        "remaining_live_sessions"
+      ],
+      "properties": {
+        "notice_version": { "type": "string", "pattern": "^live-cost-v[0-9]+$" },
+        "default_max_duration_s": { "type": "integer", "minimum": 15, "maximum": 120 },
+        "min_max_duration_s": { "type": "integer", "minimum": 15, "maximum": 120 },
+        "max_duration_s": { "type": "integer", "minimum": 15, "maximum": 120 },
+        "warn_threshold_usd": { "type": "number", "minimum": 0 },
+        "max_live_sessions_per_run": { "type": "integer", "minimum": 0, "maximum": 10 },
+        "remaining_live_sessions": { "type": "integer", "minimum": 0, "maximum": 10 }
       }
     },
     "catalog_snapshot": {

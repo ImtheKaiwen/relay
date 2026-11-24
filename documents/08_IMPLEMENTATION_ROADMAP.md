@@ -252,3 +252,16 @@ flowchart LR
 Emotion Engine'in teknik tek kaynağı `09_EMOTION_ENGINE.md`; UI `05`, consent/policy `04`, event contract `03`, paketleme `06`, ölçüm `07`, ürün kabul `01`. Her PR'da ilgili tüm belgelerin çapraz referansları gözden geçirilir.
 
 **Not:** Önceki M0–M4 planı ürünün ana sesli asistan yol haritası olarak geçerlidir; bu M-EM zinciri onu geçersiz kılmaz, bağımlılıklarını genişletir. Ürün toplam gerçek ilerleme oranı `PASS` raporlarıyla ölçülür, yalnız dokümanla değil.
+
+## 0.1 WP-02 / WP-03R durumu (2026-11-24)
+
+| Madde | Durum | Kanıt |
+|---|---|---|
+| Gateway semantik/tool kanalı (ADR-0008) | DONE (upstream PR kabulü bekliyor) | kaiwen-gateway PR #82, 1223 test |
+| Relay ↔ Gateway entegrasyonu (mock OpenAI) | DONE | `test_gateway_live_integration.py` (12 test) |
+| Canlı OpenAI smoke | NOT_VERIFIED | yalnız kullanıcı başlatır (`documents/11_LIVE_TEST_GUIDE.md`) |
+| PyInstaller sidecar + NSIS installer | DONE (imzasız) | 12,85 MiB installer, kurulu 32,6 MB |
+| Linux stdin shutdown | DONE | POSIX'te thread yok, event-loop fd okuyucu; Ubuntu CI PASS |
+| Installer install/uninstall/reinstall | DONE | `scripts/windows/installer-smoke.ps1` (CI'da da koşar) |
+| Gerçek mikrofon/hoparlör | NOT_TESTED | |
+| Temiz VM / SmartScreen | NOT_TESTED | |

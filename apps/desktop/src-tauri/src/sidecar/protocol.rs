@@ -19,7 +19,7 @@ pub enum HostMessage<'a> {
         ws_token: &'a str,
         data_dir: &'a str,
         allowed_origins: &'a [String],
-        allow_unverified_live: bool,
+        allow_live: bool,
         emotion_dev_preview: bool,
     },
     #[serde(rename = "health")]
@@ -164,7 +164,7 @@ mod tests {
             ws_token: &token,
             data_dir: "C:/Users/demo/AppData/Roaming/relay",
             allowed_origins: &origins,
-            allow_unverified_live: false,
+            allow_live: false,
             emotion_dev_preview: false,
         };
         let fixture = fixtures("valid")
@@ -213,7 +213,7 @@ mod tests {
             ws_token: &token,
             data_dir: "x",
             allowed_origins: &origins,
-            allow_unverified_live: false,
+            allow_live: false,
             emotion_dev_preview: false,
         };
         assert!(!format!("{bootstrap:?}").contains(&token));

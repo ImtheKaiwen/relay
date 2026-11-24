@@ -86,3 +86,55 @@ jobs:
         env:
           RELAY_RUNTIME_PYTHON: ${{ github.workspace }}/services/relay-runtime/.venv/Scripts/python.exe
         run: cargo test --locked -- --include-ignored
+
+  package:
+    name: Windows package (sidecar + NSIS installer)
+    runs-on: windows-latest
+    needs: [python, rust]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.7"
+      - name: Build PyInstaller onedir sidecar
+        working-directory: services/relay-runtime
+        run: |
+          uv python install 3.11
+          uv sync --locked --group package
+          uv run pyinstaller packaging/relay-runtime.spec --noconfirm --distpath dist --workpath build/pyinstaller
+      - name: Packaged sidecar smoke (no global Python on PATH)
+        working-directory: services/relay-runtime
+        shell: bash
+        env:
+          RELAY_RUNTIME_EXE: ${{ github.workspace }}/services/relay-runtime/dist/relay-runtime/relay-runtime.exe
+        run: uv run pytest -q -s -m packaged tests/test_packaged_sidecar.py
+      - run: pnpm install --frozen-lockfile
+      - name: Build unsigned NSIS installer
+        working-directory: apps/desktop
+        run: pnpm build:installer
+      - name: Report installer size
+        shell: bash
+        run: ls -l apps/desktop/src-tauri/target/release/bundle/nsis/
+      - name: Installer install/uninstall/reinstall smoke (per-user, no network, no API key)
+        shell: pwsh
+        run: |
+          $installer = (Get-ChildItem apps/desktop/src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1).FullName
+          ./scripts/windows/installer-smoke.ps1 -Installer $installer
+      - uses: actions/upload-artifact@v4
+        # The installer itself is built and smoke-tested above. Account-level artifact storage
+        # quota exhaustion (observed on PR #23) must not turn a green build red.
+        continue-on-error: true
+        with:
+          name: relay-installer-unsigned
+          path: apps/desktop/src-tauri/target/release/bundle/nsis/*.exe
+          retention-days: 7
+          if-no-files-found: error
