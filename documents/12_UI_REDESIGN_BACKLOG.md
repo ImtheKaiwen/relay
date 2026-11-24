@@ -15,6 +15,7 @@
 | U7 | Tipografi sistem fontuna bağlı, ölçek tanımsız | Profesyonel görünüm eksik | |
 | U8 | Mikro etkileşim yok (durum geçişleri anlık) | Akıcılık eksik | |
 | U9 | Klavye/ekran okuyucu akışı yalnız temel düzeyde test edildi | Erişilebilirlik | |
+| U10 | **Mikrofon/hoparlör seçici yok**: uygulama Windows varsayılan cihazlarını kullanır | Canlı test akışının 3. adımı (cihaz seçimi) karşılanmıyor | İşlevsel eksik; tasarımdan bağımsız olarak bir sonraki pakette (`enumerateDevices`, `setSinkId`) eklenmeli |
 
 ## 2. Hedef
 

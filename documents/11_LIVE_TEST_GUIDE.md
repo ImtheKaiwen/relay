@@ -30,7 +30,7 @@
    - Tahmini maliyeti ve 0,20 USD uyarı eşiğini okuyun.
    - "Bu testin ücretli olduğunu … anladım" kutusunu işaretleyin.
    - **Canlı testi başlat**'a basın.
-5. **Mikrofonu aç**'a basın ve Windows mikrofon iznini verin.
+5. **Mikrofonu aç**'a basın ve Windows mikrofon iznini verin. Relay Windows'un **varsayılan** mikrofon ve hoparlörünü kullanır; uygulama içi cihaz seçici henüz yoktur (backlog U10) — test öncesi Windows ses ayarlarından doğru cihazı varsayılan yapın. İzin reddedilirse ekranda "Mikrofon izni gerekli" görünür.
 6. `gpt-realtime` ile şunu söyleyin: *"Yapılacaklar listeme yarın Renault sunumunu ekle."* Beklenen akış:
    1. İzin kartı açılır.
    2. **Yalnız bu kez izin ver** derseniz görev eklenir ve asistan sesli onay verir.
