@@ -76,14 +76,76 @@ class ControlChannel:
         self._loop: asyncio.AbstractEventLoop | None = None
         self._thread: threading.Thread | None = None
         self._stopping = False
+        self._fd: int | None = None  # POSIX: pipe fd watched by the event loop (no thread)
+        self._buffer = bytearray()
+        self._paused = False
 
     def start(self, loop: asyncio.AbstractEventLoop) -> None:
         self._loop = loop
         self._queue = asyncio.Queue(maxsize=64)
+        if sys.platform != "win32" and self._start_fd_reader(loop):
+            return
         self._thread = threading.Thread(
             target=self._read_loop, name="relay-control-reader", daemon=True
         )
         self._thread.start()
+
+    # -- POSIX: event-loop driven, interruptible by construction -----------------------
+    def _start_fd_reader(self, loop: asyncio.AbstractEventLoop) -> bool:
+        """Watch the stdin pipe with ``add_reader`` instead of blocking a thread in read().
+
+        A thread stuck in ``read(2)`` cannot be cancelled on Linux/macOS, so the
+        interpreter could not finalize while the host kept the pipe open. The fd is
+        non-blocking and read only when the selector reports it readable.
+        """
+        try:
+            fd = self._stdin.fileno()
+            os.set_blocking(fd, False)
+            loop.add_reader(fd, self._on_readable)
+        except (OSError, ValueError, NotImplementedError, AttributeError):
+            return False  # not a pollable fd (file, BytesIO): fall back to the thread
+        self._fd = fd
+        return True
+
+    def _on_readable(self) -> None:
+        assert self._queue is not None and self._fd is not None
+        queue = self._queue
+        try:
+            data = os.read(self._fd, MAX_LINE_BYTES + 1)
+        except BlockingIOError:
+            return
+        except OSError:
+            data = b""
+        if not data:
+            self._remove_reader()
+            queue.put_nowait(None)  # EOF: the host died or closed the pipe
+            return
+        self._buffer.extend(data)
+        while True:
+            newline = self._buffer.find(b"\n")
+            if newline < 0:
+                if len(self._buffer) > MAX_LINE_BYTES:  # oversized: surface it, parser rejects
+                    chunk = bytes(self._buffer[: MAX_LINE_BYTES + 1])
+                    del self._buffer[: MAX_LINE_BYTES + 1]
+                    queue.put_nowait(chunk)
+                    continue
+                break
+            line = bytes(self._buffer[: newline + 1])
+            del self._buffer[: newline + 1]
+            queue.put_nowait(line)
+            if queue.full():  # backpressure: stop reading until the consumer catches up
+                self._remove_reader()
+                self._paused = True
+                break
+
+    def _remove_reader(self) -> None:
+        if self._fd is not None and self._loop is not None and not self._loop.is_closed():
+            self._loop.remove_reader(self._fd)
+
+    def _resume_reader(self) -> None:
+        if self._paused and self._fd is not None and self._loop is not None and not self._stopping:
+            self._paused = False
+            self._loop.add_reader(self._fd, self._on_readable)
 
     def _read_loop(self) -> None:
         assert self._loop is not None and self._queue is not None
@@ -102,7 +164,10 @@ class ControlChannel:
             self._loop.call_soon_threadsafe(queue.put_nowait, line)
 
     def stop(self, timeout: float = 1.0) -> bool:
-        """Stop the reader thread so the interpreter can finalize normally.
+        """Stop reading so the interpreter can finalize normally.
+
+        POSIX: the fd is unregistered from the loop (no thread exists). Windows: the
+        blocked ``ReadFile`` is cancelled, see below.
 
         A thread blocked in a synchronous pipe read cannot be interrupted portably.
         On Windows the pending ``ReadFile`` is cancelled with ``CancelSynchronousIo``
@@ -110,6 +175,9 @@ class ControlChannel:
         Returns True when the thread has exited.
         """
         self._stopping = True
+        if self._fd is not None:
+            self._remove_reader()
+            return True
         thread = self._thread
         if thread is None or not thread.is_alive():
             return True
@@ -120,7 +188,9 @@ class ControlChannel:
 
     async def read(self) -> bytes | None:
         assert self._queue is not None
-        return await self._queue.get()
+        item = await self._queue.get()
+        self._resume_reader()
+        return item
 
     def write(self, message: dict[str, Any]) -> None:
         data = (json.dumps(message, separators=(",", ":")) + "\n").encode()
