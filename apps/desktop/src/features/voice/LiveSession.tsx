@@ -1,8 +1,17 @@
 import { type SyntheticEvent, useEffect, useRef, useState } from "react";
 import type { RuntimeController } from "../../app/useRuntime";
 import type { ApprovalRequested, LiveConsent } from "../../shared/api/contracts";
-import { CaptureError, type LevelRef, type MicrophoneCapture, startMicrophoneCapture } from "../../shared/audio/capture";
+import {
+  CaptureError,
+  type CaptureClock,
+  createCaptureClock,
+  type LevelRef,
+  type MicrophoneCapture,
+  startMicrophoneCapture,
+} from "../../shared/audio/capture";
+
 import { AudioPlayback } from "../../shared/audio/playback";
+import { loadAudioPrefs } from "../../shared/state/preferences";
 import { errorText, tr } from "../../shared/i18n/tr";
 import { ApprovalCard, type ApprovalDecision } from "../approvals/ApprovalCard";
 import { EmotionIndicator } from "../emotion/EmotionIndicator";
@@ -23,6 +32,8 @@ export function LiveSession({ runtime, model }: Props) {
   const outputLevel = useRef<number>(0) as LevelRef;
   const playbackRef = useRef<AudioPlayback | null>(null);
   const captureRef = useRef<MicrophoneCapture | null>(null);
+  const clockRef = useRef<CaptureClock>(createCaptureClock());
+  const [micStatus, setMicStatus] = useState<string | null>(null);
   const [micOn, setMicOn] = useState(false);
   const [micError, setMicError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -38,6 +49,7 @@ export function LiveSession({ runtime, model }: Props) {
   useEffect(() => {
     const playback = new AudioPlayback(outputLevel);
     playbackRef.current = playback;
+    void playback.setOutputDevice(loadAudioPrefs().speakerDeviceId);
     setAudioHandler((frame) => {
       playback.enqueue(frame);
     });
@@ -121,14 +133,44 @@ export function LiveSession({ runtime, model }: Props) {
     }
     setMicError(null);
     try {
-      captureRef.current = await startMicrophoneCapture((frame) => {
-        getClient()?.sendAudio(frame);
-      }, micLevel);
+      const prefs = loadAudioPrefs();
+      const capture = await startMicrophoneCapture(
+        (frame) => getClient()?.sendAudio(frame) ?? false,
+        micLevel,
+        {
+          deviceId: prefs.micDeviceId,
+          rawAudio: prefs.rawAudio,
+          clock: clockRef.current,
+          onEnded: (code) => {
+            // Device unplugged or revoked mid-session: release it and tell the user.
+            const ended = captureRef.current;
+            captureRef.current = null;
+            void ended?.stop();
+            setMicOn(false);
+            setMicError(code);
+          },
+        },
+      );
+      captureRef.current = capture;
       setMicOn(true);
     } catch (error) {
       setMicError(error instanceof CaptureError ? error.code : "MIC_UNAVAILABLE");
     }
   };
+
+  // Coarse (1 Hz) microphone health line: proves frames really flow, outside React per-frame state.
+  useEffect(() => {
+    if (!micOn) return;
+    const timer = window.setInterval(() => {
+      const stats = captureRef.current?.stats();
+      if (!stats) return;
+      const signal = stats.silentMs < 3000 && stats.signalSeen ? tr.audio.liveSignal : tr.audio.liveSilent;
+      setMicStatus(`${signal} · ${String(stats.dropped)} ${tr.audio.liveDropped}`);
+    }, 1000);
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, [micOn]);
 
   const interrupt = async () => {
     playbackRef.current?.flush();
@@ -189,6 +231,11 @@ export function LiveSession({ runtime, model }: Props) {
                 disabled={busy || state.connection !== "open"}
                 onStart={(consent) => void start(consent)}
               />
+            )}
+            {micOn && micStatus && (
+              <p className="caption" role="status" data-testid="mic-status">
+                {micStatus}
+              </p>
             )}
             {(state.lastError ?? micError) && (
               <p className="alert-error" role="alert">

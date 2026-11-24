@@ -8,15 +8,26 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { runInNewContext } from "node:vm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CaptureError, startMicrophoneCapture } from "./capture";
+import { CaptureError, createCaptureClock, startMicrophoneCapture } from "./capture";
+import { listAudioDevices } from "./devices";
+import { loadAudioPrefs, saveAudioPrefs } from "../state/preferences";
 import { decodeFrame, encodeFrame, FRAME_SAMPLES } from "./frame";
 import { AudioPlayback } from "./playback";
 
 // ----------------------------------------------------------------- fakes
 class FakeTrack {
   stopped = false;
+  label = "Fake Mic";
+  private listeners: (() => void)[] = [];
   stop() {
     this.stopped = true;
+  }
+  addEventListener(_type: string, listener: () => void) {
+    this.listeners.push(listener);
+  }
+  /** Simulates unplugging the device / revoking permission. */
+  end() {
+    for (const listener of this.listeners) listener();
   }
 }
 
@@ -102,7 +113,7 @@ beforeEach(() => {
   lastNode = null;
   tracks = [new FakeTrack()];
   getUserMedia.mockReset();
-  getUserMedia.mockResolvedValue({ getTracks: () => tracks });
+  getUserMedia.mockResolvedValue({ getTracks: () => tracks, getAudioTracks: () => tracks });
   vi.stubGlobal("AudioContext", FakeAudioContext);
   vi.stubGlobal("AudioWorkletNode", FakeWorkletNode);
   Object.defineProperty(navigator, "mediaDevices", { value: { getUserMedia }, configurable: true });
@@ -122,13 +133,84 @@ describe("microphone capture", () => {
     expect(contexts).toHaveLength(0);
   });
 
-  it("maps a missing device to MIC_UNAVAILABLE", async () => {
+  it("maps a missing selected device to MIC_DEVICE_MISSING and a busy one to MIC_UNAVAILABLE", async () => {
     getUserMedia.mockRejectedValue(new DOMException("none", "NotFoundError"));
-    const error: unknown = await startMicrophoneCapture(() => undefined, { current: 0 }).catch(
+    const missing: unknown = await startMicrophoneCapture(() => undefined, { current: 0 }).catch(
       (e: unknown) => e,
     );
-    expect(error).toBeInstanceOf(CaptureError);
-    expect((error as CaptureError).code).toBe("MIC_UNAVAILABLE");
+    expect(missing).toBeInstanceOf(CaptureError);
+    expect((missing as CaptureError).code).toBe("MIC_DEVICE_MISSING");
+    getUserMedia.mockRejectedValue(new DOMException("busy", "NotReadableError"));
+    await expect(startMicrophoneCapture(() => undefined, { current: 0 })).rejects.toMatchObject({
+      code: "MIC_UNAVAILABLE",
+    });
+  });
+
+  it("requests the chosen device exactly and honours the raw-audio setting", async () => {
+    const chosen = await startMicrophoneCapture(
+      () => undefined,
+      { current: 0 },
+      { deviceId: "dev-1", rawAudio: true },
+    );
+    await chosen.stop();
+    const constraints = getUserMedia.mock.calls[0]?.[0] as { audio: Record<string, unknown> };
+    expect(constraints.audio.deviceId).toEqual({ exact: "dev-1" });
+    expect(constraints.audio.noiseSuppression).toBe(false);
+    expect(constraints.audio.autoGainControl).toBe(false);
+    expect(constraints.audio.echoCancellation).toBe(true);
+    const fallback = await startMicrophoneCapture(() => undefined, { current: 0 });
+    await fallback.stop();
+    const defaults = getUserMedia.mock.calls[1]?.[0] as { audio: Record<string, unknown> };
+    expect("deviceId" in defaults.audio).toBe(false);
+    expect(defaults.audio.noiseSuppression).toBe(true);
+  });
+
+  it("detects an unplugged device and still releases everything on stop", async () => {
+    const onEnded = vi.fn();
+    const capture = await startMicrophoneCapture(() => undefined, { current: 0 }, { onEnded });
+    tracks[0]?.end();
+    expect(onEnded).toHaveBeenCalledWith("MIC_DISCONNECTED");
+    await capture.stop();
+    expect(tracks.every((t) => t.stopped)).toBe(true);
+    tracks[0]?.end(); // after stop() the event is ignored
+    expect(onEnded).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps sequence numbering across a device switch and counts refused frames", async () => {
+    const clock = createCaptureClock();
+    const frames: ArrayBuffer[] = [];
+    const first = await startMicrophoneCapture(
+      (f) => {
+        frames.push(f);
+        return true;
+      },
+      { current: 0 },
+      { clock },
+    );
+    const pcm = () => new Int16Array(FRAME_SAMPLES).fill(500).buffer;
+    lastNode?.port.onmessage?.({ data: { pcm: pcm(), rms: 0.05 } } as MessageEvent);
+    await first.stop();
+    let accept = false;
+    const second = await startMicrophoneCapture(
+      (f) => {
+        frames.push(f);
+        return accept;
+      },
+      { current: 0 },
+      { clock },
+    );
+    lastNode?.port.onmessage?.({ data: { pcm: pcm(), rms: 0.05 } } as MessageEvent);
+    accept = true;
+    lastNode?.port.onmessage?.({ data: { pcm: pcm(), rms: 0.0 } } as MessageEvent);
+    expect(frames.map((f) => decodeFrame(f).sequence)).toEqual([1, 2, 3]);
+    const stats = second.stats();
+    expect(stats.frames).toBe(2);
+    expect(stats.dropped).toBe(1);
+    expect(stats.signalSeen).toBe(true);
+    expect(stats.silentMs).toBe(20);
+    expect(stats.sampleRate).toBe(16000);
+    expect(stats.deviceLabel).toBe("Fake Mic");
+    await second.stop();
   });
 
   it("requests echo cancellation and refuses a context that is not 16 kHz", async () => {
@@ -217,6 +299,88 @@ describe("assistant playback", () => {
     expect(level.current).toBe(0);
     await playback.close();
     expect(contexts[0]?.closed).toBe(true);
+  });
+});
+
+describe("assistant playback devices and lifecycle", () => {
+  it("routes output with setSinkId when supported and falls back when refused", async () => {
+    const setSinkId = vi.fn().mockResolvedValue(undefined);
+    const proto = FakeAudioContext.prototype as unknown as { setSinkId?: typeof setSinkId };
+    proto.setSinkId = setSinkId;
+    try {
+      const playback = new AudioPlayback({ current: 0 });
+      expect(AudioPlayback.supportsSinkSelection()).toBe(true);
+      playback.enqueue(frame(1));
+      expect(await playback.setOutputDevice("spk-1")).toBe("selected");
+      expect(setSinkId).toHaveBeenCalledWith("spk-1");
+      setSinkId.mockRejectedValueOnce(new Error("gone"));
+      expect(await playback.setOutputDevice("spk-2")).toBe("default");
+      expect(playback.stats().outputRouting).toBe("default");
+    } finally {
+      delete proto.setSinkId;
+    }
+  });
+
+  it("reports no sink selection support and stays on the Windows default output", async () => {
+    expect(AudioPlayback.supportsSinkSelection()).toBe(false);
+    const playback = new AudioPlayback({ current: 0 });
+    expect(await playback.setOutputDevice("spk-1")).toBe("default");
+  });
+
+  it("counts a short mid-utterance gap as an underrun but not a new utterance", () => {
+    const playback = new AudioPlayback({ current: 0 });
+    playback.enqueue(frame(1, 0));
+    const ctx = contexts[0];
+    if (!ctx) throw new Error("no context");
+    ctx.currentTime = 0.05; // 30 ms after the 20 ms frame ended
+    playback.enqueue(frame(1, 1));
+    expect(playback.stats().underruns).toBe(1);
+    ctx.currentTime = 5; // long silence, next utterance
+    playback.enqueue(frame(1, 2));
+    expect(playback.stats().underruns).toBe(1);
+  });
+
+  it("does not play late frames after close; flush leaves nothing for the next session", async () => {
+    const playback = new AudioPlayback({ current: 0 });
+    playback.enqueue(frame(1));
+    playback.flush();
+    expect(playback.stats().queuedSeconds).toBe(0);
+    await playback.close();
+    playback.enqueue(frame(1, 5));
+    expect(playback.stats().dropped).toBe(1);
+    expect(contexts).toHaveLength(1);
+  });
+});
+
+describe("device list and preferences", () => {
+  it("lists devices, hides system aliases and flags hidden labels before permission", async () => {
+    const devices = [
+      { kind: "audioinput", deviceId: "default", label: "" },
+      { kind: "audioinput", deviceId: "m1", label: "" },
+      { kind: "audiooutput", deviceId: "s1", label: "" },
+    ] as MediaDeviceInfo[];
+    const list = await listAudioDevices({ enumerateDevices: () => Promise.resolve(devices) });
+    expect(list.inputs).toEqual([{ id: "m1", label: "Mikrofon 1" }]);
+    expect(list.outputs).toEqual([{ id: "s1", label: "Hoparlör 1" }]);
+    expect(list.labelsHidden).toBe(true);
+    const named = await listAudioDevices({
+      enumerateDevices: () =>
+        Promise.resolve([{ kind: "audioinput", deviceId: "m1", label: "USB Mic" } as MediaDeviceInfo]),
+    });
+    expect(named.labelsHidden).toBe(false);
+    expect(named.inputs[0]?.label).toBe("USB Mic");
+  });
+
+  it("survives a missing mediaDevices API and corrupt stored preferences", async () => {
+    expect(await listAudioDevices(undefined as never)).toEqual({
+      inputs: [],
+      outputs: [],
+      labelsHidden: true,
+    });
+    window.localStorage.setItem("relay.audio.v1", "{not json");
+    expect(loadAudioPrefs()).toEqual({ micDeviceId: null, speakerDeviceId: null, rawAudio: false });
+    saveAudioPrefs({ micDeviceId: "m1", speakerDeviceId: null, rawAudio: true });
+    expect(loadAudioPrefs()).toEqual({ micDeviceId: "m1", speakerDeviceId: null, rawAudio: true });
   });
 });
 
