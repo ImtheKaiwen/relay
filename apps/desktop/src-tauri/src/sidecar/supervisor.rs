@@ -34,6 +34,9 @@ pub struct SidecarLaunch {
     pub allowed_origins: Vec<String>,
     pub allow_live: bool,
     pub emotion_dev_preview: bool,
+    /// Directory of the local emotion model (dev: RELAY_EMOTION_MODEL_DIR; packaged: bundle
+    /// resource). The runtime verifies every file against reviewed hashes before using it.
+    pub emotion_model_dir: Option<PathBuf>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -218,6 +221,11 @@ impl Supervisor {
         let stderr = child.stderr.take().ok_or("SIDECAR_START_FAILED")?;
 
         let data_dir = self.launch.data_dir.to_string_lossy().into_owned();
+        let emotion_model_dir = self
+            .launch
+            .emotion_model_dir
+            .as_ref()
+            .map(|p| p.to_string_lossy().into_owned());
         let bootstrap = HostMessage::Bootstrap {
             protocol: PROTOCOL,
             ws_token: &token,
@@ -225,6 +233,7 @@ impl Supervisor {
             allowed_origins: &self.launch.allowed_origins,
             allow_live: self.launch.allow_live,
             emotion_dev_preview: self.launch.emotion_dev_preview,
+            emotion_model_dir: emotion_model_dir.as_deref(),
         };
         if stdin.write_all(bootstrap.to_line().as_bytes()).is_err() || stdin.flush().is_err() {
             let _ = child.kill();
@@ -554,6 +563,7 @@ mod tests {
             allowed_origins: vec!["http://tauri.localhost".into()],
             allow_live: false,
             emotion_dev_preview: false,
+            emotion_model_dir: None,
         })
     }
 
@@ -624,6 +634,7 @@ mod tests {
                 allowed_origins: vec!["http://tauri.localhost".into()],
                 allow_live: false,
                 emotion_dev_preview: false,
+                emotion_model_dir: None,
             },
             Box::new(|| None),
         );

@@ -21,6 +21,8 @@ pub enum HostMessage<'a> {
         allowed_origins: &'a [String],
         allow_live: bool,
         emotion_dev_preview: bool,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        emotion_model_dir: Option<&'a str>,
     },
     #[serde(rename = "health")]
     Health { id: u64 },
@@ -166,6 +168,7 @@ mod tests {
             allowed_origins: &origins,
             allow_live: false,
             emotion_dev_preview: false,
+            emotion_model_dir: None,
         };
         let fixture = fixtures("valid")
             .into_iter()
@@ -215,6 +218,7 @@ mod tests {
             allowed_origins: &origins,
             allow_live: false,
             emotion_dev_preview: false,
+            emotion_model_dir: None,
         };
         assert!(!format!("{bootstrap:?}").contains(&token));
     }

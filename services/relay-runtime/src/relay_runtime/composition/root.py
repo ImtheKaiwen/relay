@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import secrets
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -26,6 +27,7 @@ from relay_runtime.contracts.envelope import (
     SessionStartPayload,
 )
 from relay_runtime.emotion.adapters.fake import FakeEmotionAdapter
+from relay_runtime.emotion.adapters.ser_v5 import SerV5Adapter
 from relay_runtime.emotion.contract import EmotionMode
 from relay_runtime.emotion.engine import EmotionEngine, EmotionEvent, ModeRequest
 from relay_runtime.emotion.inference import EmotionModelAdapter, UnavailableAdapter
@@ -67,6 +69,8 @@ class RuntimeOptions:
     # consent with a duration limit and a per-run budget (providers/catalog.py).
     allow_live: bool = False
     emotion_dev_preview: bool = False
+    # Local emotion model folder. None => emotion stays "unavailable" (MODEL_NOT_PROVIDED).
+    emotion_model_dir: Path | None = None
     approval_ttl_s: float = 60.0
 
 
@@ -88,10 +92,18 @@ class RuntimeApp:
             get_api_key=self.secrets.openai_key,
             tool_schemas=self.tools.provider_tool_schemas,
         )
-        adapter_factory: type[EmotionModelAdapter]
+        adapter_factory: Callable[[], EmotionModelAdapter]
+        infer_timeout_s, load_timeout_s = 1.0, 10.0
         if options.emotion_dev_preview:
             adapter_factory = FakeEmotionAdapter
             source = "test_fake_adapter"
+        elif options.emotion_model_dir is not None:
+            model_dir = options.emotion_model_dir
+            adapter_factory = lambda: SerV5Adapter(model_dir)  # noqa: E731
+            source = "local_emotion_model"
+            # int8 model: ~0.2-0.45 s per 0.5 s step on one thread (vendor numbers); allow headroom
+            # for a busy laptop, and a cold-start load of the ONNX sessions.
+            infer_timeout_s, load_timeout_s = 2.0, 60.0
         else:
             adapter_factory = UnavailableAdapter
             source = "local_emotion_model"
@@ -100,6 +112,8 @@ class RuntimeApp:
             self._publish_emotion,
             metrics=self.metrics,
             source=source,  # type: ignore[arg-type]
+            inference_timeout_s=infer_timeout_s,
+            load_timeout_s=load_timeout_s,
         )
         self.connection: UiConnection | None = None
         self.session: LiveSession | None = None

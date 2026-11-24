@@ -59,7 +59,14 @@ def mic_frame(seq: int) -> WireAudioFrame:
 
 
 class LiveHarness:
-    def __init__(self, tmp_path: Path, server: MockRealtimeServer, *, ttl: float = 5.0) -> None:
+    def __init__(
+        self,
+        tmp_path: Path,
+        server: MockRealtimeServer,
+        *,
+        ttl: float = 5.0,
+        emotion: EmotionEngine | None = None,
+    ) -> None:
         self.server = server
         self.events: list[tuple[str, dict[str, Any], int | None]] = []
         self.audio_out: list[WireAudioFrame] = []
@@ -67,7 +74,7 @@ class LiveHarness:
         self.metrics = RuntimeMetrics()
         self.gate = InteractiveApprovalGate(self._on_approval, ttl_seconds=ttl)
         self.tools = RelayToolRuntime(repository=self.repo, approval_gate=self.gate)
-        self.emotion = EmotionEngine(UnavailableAdapter, self._on_emotion)
+        self.emotion = emotion or EmotionEngine(UnavailableAdapter, self._on_emotion)
         declarations, reverse = build_tool_declarations(self.tools.provider_tool_schemas())
         self.adapter = OpenAIRealtimeMediaAdapter(
             call_id=SESSION,

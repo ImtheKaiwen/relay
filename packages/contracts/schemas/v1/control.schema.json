@@ -20,7 +20,8 @@
           "items": { "type": "string" }
         },
         "allow_live": { "type": "boolean" },
-        "emotion_dev_preview": { "type": "boolean" }
+        "emotion_dev_preview": { "type": "boolean" },
+        "emotion_model_dir": { "type": "string", "minLength": 1, "maxLength": 1024 }
       }
     },
     {

@@ -46,6 +46,9 @@ async def run(channel: ControlChannel) -> int:
             data_dir=Path(bootstrap.data_dir),
             allow_live=bootstrap.allow_live,
             emotion_dev_preview=bootstrap.emotion_dev_preview,
+            emotion_model_dir=Path(bootstrap.emotion_model_dir)
+            if bootstrap.emotion_model_dir
+            else None,
         )
     )
     server = RuntimeWsServer(

@@ -16,6 +16,13 @@ dependencies = [
     "websockets>=15,<16",
 ]
 
+[project.optional-dependencies]
+# Local SER inference worker (separate process). Not needed when emotion is off.
+emotion = [
+    "numpy>=1.26,<3",
+    "onnxruntime>=1.20,<2",
+]
+
 [dependency-groups]
 dev = [
     "pytest==8.4.2",
@@ -23,11 +30,19 @@ dev = [
     "jsonschema==4.25.1",
     "ruff==0.14.3",
     "pyright==1.1.407",
+    "psutil>=7.2.2",
+]
+emotion = [
+    "numpy>=1.26,<3",
+    "onnxruntime>=1.20,<2",
 ]
 # Windows sidecar packaging (onedir). Build-time only; never shipped as a dependency.
 package = [
     "pyinstaller==6.16.0",
 ]
+
+[tool.uv]
+default-groups = ["dev", "emotion"]
 
 [project.scripts]
 relay-runtime = "relay_runtime.__main__:main"
@@ -51,6 +66,7 @@ markers = [
     "integration: spawns the sidecar process or opens loopback sockets",
     "security: negative security test",
     "packaged: needs the PyInstaller sidecar (RELAY_RUNTIME_EXE)",
+    "real_model: needs the local SER model folder (RELAY_EMOTION_MODEL_DIR); never runs in CI",
     "measure: loopback latency sampling (prints numbers, not a benchmark)",
 ]
 

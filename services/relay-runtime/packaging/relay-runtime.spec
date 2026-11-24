@@ -29,6 +29,9 @@ excludes = [
     "redis",
     "starlette",
     "uvicorn",
+    # Local SER worker deps: model packaging is BLOCKED_RIGHTS, so they are not bundled.
+    "numpy",
+    "onnxruntime",
 ]
 
 a = Analysis(
