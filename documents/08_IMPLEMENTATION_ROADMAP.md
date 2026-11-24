@@ -36,7 +36,7 @@ Kanıt: `CHANGES.md` WP-01 bölümü ve `documents/10_INTEGRATION_CAPABILITY_MAT
 
 | Aşama | Durum |
 |---|---|
-| M-EM0 due diligence | BLOCKED — model, lisans, model card, fixture teslim edilmedi |
+| M-EM0 due diligence | **PARTIAL (güncel)** — model sağlandı ve incelendi; lisans yalnız entegrasyon denemesi; Türkçe kanıtı yok (bkz. §0.2/§0.3) |
 | Foundation (port, manifest doğrulama, modlar, bounded engine, event şeması, UI) | DONE (deterministic TEST adapter ile) |
 | M-EM1..M-EM5 | BLOCKED / TODO (M-EM0'a bağlı) |
 | `off`/`visual_only` outbound emotion context = 0 | DONE (test kanıtı; gönderim yolu yok) |
@@ -277,3 +277,18 @@ Emotion Engine'in teknik tek kaynağı `09_EMOTION_ENGINE.md`; UI `05`, consent/
 | M-EM4 adaptive | **BLOCKED** | sağlayıcı bağlam sözleşmesi doğrulanmadı |
 | M-EM5 installer + pilot | **BLOCKED_RIGHTS** | model dağıtım izni gelene kadar modelsiz installer; "Emotion Engine dahil" denmez |
 
+## 0.3 WP-04 durumu (2026-11-24)
+
+| Madde | Durum | Not |
+|---|---|---|
+| PR #24 (SER v5 adapter) | **MERGED** | merge `efc95ce` |
+| Mikrofon/hoparlör seçimi, izin, test, kopma algılama | **DONE (fake cihaz)**; gerçek cihaz **NOT_TESTED** | `AudioDevices`, `capture.ts` |
+| Çıkış cihazı | **PARTIAL** | `setSinkId` WebView2'de mevcut; seçim akışı gerçek cihazla test edilmedi |
+| Tek akış capture → Gateway + duygu | **DONE** (gerçek Gateway, mock OpenAI) | `test_wp04_audio_flows.py` |
+| Barge-in / tur sınırı / temizlik | **DONE** (mock OpenAI) | |
+| Gerçek model dayanıklılık + toparlanma | **DONE** (15 dk) | `09` §16 |
+| Türkçe değerlendirme altyapısı | **DONE**; sonuç **NOT_TESTED** | `scripts/emotion/evaluate.py` |
+| Canlı OpenAI | **NOT_VERIFIED** | kullanıcı başlatacak |
+| Model dağıtımı | **BLOCKED_RIGHTS** (kurumsal yetki ayrıca doğrulanacak) | |
+| `adaptive` | **BLOCKED** | |
+| UI yeniden tasarımı | **TODO** (sonraki paket) | `12_UI_REDESIGN_BACKLOG.md` |

@@ -253,3 +253,13 @@ Bu `manifest` **örnektir; üretimde null/boş/PLACEHOLDER kabul edilmez**. Form
 | Kontrol kanalı (`relay-control/1`) | `bootstrap.allow_unverified_live` → `allow_live` olarak yeniden adlandırıldı. Host ve runtime aynı commit'te güncellendi. |
 
 Gateway tarafındaki provider-nötr semantik sözleşme (`SEMANTIC_CONTRACT_VERSION = "1.0"`) Relay'in UI contract'ından bağımsızdır. Provider event adları UI'ya ulaşmaz.
+
+## WP-04 ekleri: ses yakalama ve çalma sözleşmesi (2026-11-24)
+
+- **Yakalama (React):** `getUserMedia({audio:{channelCount:1, deviceId:{exact}?, echoCancellation:true, noiseSuppression, autoGainControl}})`. `rawAudio=true` gürültü bastırma ve otomatik kazancı kapatır (duygu modeli ses seviyesi/ton ipuçlarına duyarlıdır); yankı engelleme açık kalır. AudioContext 16 kHz değilse yakalama `AUDIO_FORMAT_UNSUPPORTED` ile reddedilir (yanlış etiketleme yok).
+- **Çerçeve:** 20 ms, 320 örnek PCM16 mono, `sequence` tek `CaptureClock` ile cihaz değişiminde de artar, `timestamp_ms` aynı saatten. WS `bufferedAmount` eşiği aşılırsa `sendAudio=false` döner ve çerçeve **düşer** (sayaç: `dropped`); sınırsız kuyruk yoktur.
+- **Hata kodları (UI):** `MIC_DENIED`, `MIC_UNAVAILABLE`, `MIC_DEVICE_MISSING` (seçili cihaz yok), `MIC_DISCONNECTED` (oturum sırasında cihaz kopması/izin iptali), `AUDIO_FORMAT_UNSUPPORTED`.
+- **Gözlem:** capture her çerçevede `frames`, `dropped`, `maxGapMs`, `signalSeen`, `silentMs`, `sampleRate`, `deviceLabel` tutar; UI 1 Hz okur (çerçeve başına React render yok).
+- **Çalma:** `AudioPlayback`; `setSinkId` varsa seçilen çıkış, yoksa/reddedilirse Windows varsayılanı (`outputRouting: selected|default`). En fazla ~2 s ileri zamanlama; `turn_id` daha eski çerçeveler düşer; yeni tur/flush tüm kaynakları durdurur; `close()` sonrası gelen çerçeve düşer. Underrun: akış ortasında <300 ms boşluk.
+- **Bootstrap (host → runtime), additive:** `emotion_model_dir` (isteğe bağlı mutlak yol). Şema sürümü 1.0 korunur.
+- **Geliştirici ortam değişkenleri (protokol değil):** `RELAY_EMOTION_MODEL_DIR` (yalnız debug host), `RELAY_EMOTION_HOP_MS` (500/1000/1500/2000, varsayılan 1000), `RELAY_EMOTION_THREADS` (varsayılan 1).

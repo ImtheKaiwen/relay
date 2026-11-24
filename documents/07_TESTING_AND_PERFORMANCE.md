@@ -224,3 +224,18 @@ Referans cihazın OS/build, RAM, CPU, model dosya SHA'sı, model formatı, runti
 | Emotion adapter (yerel, gerçek model) | yükleme, örnek WAV akışında etiketler manifest sınıflarında, sessizlikte etiket yok; `-m real_model` (CI'da asla) |
 | Ölçümler | bkz. `documents/09_EMOTION_ENGINE.md` §15.6 (`-m measure`, yerel) |
 | UI | `EmotionIndicator.test.tsx`: Türkçe etiket, yüzde yok, sessizlik/konuşma dışı, neden kodları, TEST adaptörü işareti |
+
+## WP-04 test sonuçları (2026-11-24)
+
+| Alan | Gerçek / mock | Sonuç |
+|---|---|---|
+| Frontend (ESLint, tsc, Vitest) | fake cihaz | 105 test (10 dosya); capture (cihaz seçimi, ihlal kodları, kopma, sıra sürekliliği, geri basınç sayacı), playback (`setSinkId`, underrun, kapanış sonrası çerçeve), cihaz listesi/tercihler, `AudioDevices` bileşeni |
+| Ses/tur akışları | **gerçek Gateway adapter + Agent**, mock OpenAI | iki ardışık tur, eski tur sesinin yeni tura sızmaması, oturum sonunda temizlik ve yeni oturum, sağlayıcı kopması (otomatik yeniden bağlanma yok), 100 çerçeve kayıpsız/sıralı |
+| Duygu fan-out | gerçek Gateway + stub worker | tek akış; pencereler Gateway çerçevelerinin dilimi; asılı worker ses hattını geciktirmez/düşürmez; oturum kapanınca worker süreci kalmaz |
+| Duygu toparlanma | stub worker | ERROR → yeni worker → gözlemler sürer; tükenince ERROR'da kalır, mod değişimi iptal eder |
+| Gerçek model (yerel) | gerçek ONNX | yükleme, örnek WAV akışı, sessizlik, 20 sn akış, 15 dk kararlılık |
+| Installer | gerçek Windows | smoke: kurulum 2,0 sn / çalışırken kaldırma 2,0 sn / yeniden kurulum 1,9 sn; uygulama + sidecar süreçleri başlıyor, kalıntı yok |
+| Paketli WebView2 (CDP ile salt-okunur yoklama) | **gerçek paketli uygulama** | origin `tauri.localhost`, `setSinkId` var, AudioContext 16 kHz (baseLatency 10 ms), **AudioWorklet CSP altında yüklendi**, mikrofon izni `prompt`, cihaz adları izinden önce gizli |
+| Gerçek mikrofon yakalama / hoparlör çalma | — | **NOT_TESTED** (WebView2 izin istemi kullanıcıya aittir; Relay'de "Mikrofonu test et" düğmesi bunu tek tıkla yapar) |
+
+Gerçek donanım: bu makinede Realtek mikrofon ve hoparlör **mevcut** (Windows uç noktaları ve gizlilik izni "Allow" görüldü), ancak izin istemini kullanıcı adına onaylamadığım için uçtan uca yakalama yapılmadı.

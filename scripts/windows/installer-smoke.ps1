@@ -69,8 +69,12 @@ Write-Host ("installed size: {0:N1} MiB" -f ($size / 1MB))
 if ($KeepRunningCheck) {
   Write-Host '== uninstall while the app is running'
   $app = Start-Process (Join-Path $installDir 'relay-desktop.exe') -PassThru
-  Start-Sleep -Seconds 8
-  Write-Host ("running processes before uninstall: {0}" -f ((Relay-Procs | ForEach-Object Name) -join ','))
+  # First launch after install can be slow (WebView2 profile creation): wait up to 40 s for BOTH processes.
+  $deadline = (Get-Date).AddSeconds(40)
+  while ((Get-Date) -lt $deadline -and @(Relay-Procs).Count -lt 2) { Start-Sleep -Milliseconds 500 }
+  $names = (Relay-Procs | ForEach-Object Name) -join ','
+  Write-Host ("running processes before uninstall: {0}" -f $names)
+  if (-not ($names -match 'relay-desktop' -and $names -match 'relay-runtime')) { Fail 'app or sidecar did not start after install' }
 }
 
 $t2 = Step 'uninstall' { $script:ec = Uninstall }

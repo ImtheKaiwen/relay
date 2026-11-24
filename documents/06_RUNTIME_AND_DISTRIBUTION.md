@@ -171,3 +171,12 @@ install-dir/
 - Kısayol: Tauri kaldırıcısı `Relay.lnk`'yi yalnız hedefi kendi `$INSTDIR`'ı ise siler. Çoklu klasör kurulumlarında kısayolun kalması olası bir nedendi (birebir yeniden üretilemedi; iki klasörlü senaryo temiz bitti); `installer-hooks.nsh` kayıtlı kurulum kalmadığında kısayolu da siler.
 - `uninstall.exe` normalde %TEMP%'e kopyalanıp hemen döner; otomasyon "bitti" demeden önce kurulum klasörünün kaybolmasını beklemelidir (smoke script bunu yapar).
 - Emotion modeli: varsayılan installer modelsiz üretilir ve "Emotion Engine dahil" diye etiketlenmez (`BLOCKED_RIGHTS`, bkz. 09).
+
+## 13. WP-04: mikrofon, çıkış cihazı ve model dağıtımı (2026-11-24)
+
+- **WebView2/Tauri:** AudioWorklet `/worklets/pcm-capture-worklet.js` yolu paketlenir (`dist/worklets`, CSP `script-src 'self'`). WebView2 mikrofon iznini kendi istemiyle sorar; Relay izin durumunu `navigator.permissions` ile okur ve reddedilmişse `MIC_DENIED` + Windows Gizlilik yönlendirmesi gösterir. Çökme yok (testli).
+- **Çıkış cihazı:** Chromium tabanlı WebView2'de `AudioContext.setSinkId` mevcuttur (Chromium 156 Claude tarayıcı bölmesinde doğrulandı; kurulu uygulamada `NOT_TESTED`). Desteklenmezse Windows varsayılan çıkışı.
+- **İki ayrı dağıtım:** (1) **modelsiz genel installer** (CI'da üretilen; "Emotion Engine dahil" denmez), (2) **kurumsal model dahil build** — yalnız model dağıtım yetkisi doğrulandıktan sonra, model klasörü `resources/models/emotion/ser_v5_runtime/` altına konup ayrıca paketlenir. Bugün (2) üretilmedi.
+- **Model çözümleme:** dev: `RELAY_EMOTION_MODEL_DIR`; paket: `<kurulum>/resources/models/emotion/ser_v5_runtime` varsa. Model yoksa/doğrulanamazsa duygu "kullanılamıyor" gösterir, ses asistanı çalışır.
+- **Donmuş sidecar sınırı:** duygu worker'ı yorumlayıcı + numpy/onnxruntime ister; PyInstaller sidecar bunları paketlemez (`MODEL_NOT_PACKAGED`). Model dahil build için worker'ın donmuş sidecar içinden (`relay-runtime.exe --emotion-worker`) başlatılması ve bağımlılıkların paketlenmesi gerekir (yapılmadı).
+- **CI artifact:** build ve duman testi sonucu ile artifact yüklemesi ayrı raporlanır; installer SHA-256 iş özetine yazılır. Hesap düzeyi depolama kotası dolarsa yükleme `FAILED` olarak görünür, build yeşili korunur ama "indirilebilir" iddiası yapılmaz. Relay deposunda saklı artifact yoktur; kota başka depo/hizmet kullanımından geliyor olabilir (kota GitHub hesap ayarlarından çözülür).

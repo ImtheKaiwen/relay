@@ -1,6 +1,6 @@
 # Relay — Realtime Voice, Tools & Local Emotion Demo
 
-**Dokümantasyon sürümü:** **0.2-draft** · **Tarih:** 23 Kasım 2026 · **Durum:** WP-02: Gateway semantik/tool köprüsü, kullanıcı başlatmalı ücretli canlı test akışı ve Windows NSIS kurulum paketi mevcut. Uçtan uca zincir mock OpenAI sunucusuyla doğrulandı; **gerçek OpenAI ile canlı doğrulama yapılmadı**. İlerleme: [CHANGES.md](CHANGES.md), [roadmap §0](documents/08_IMPLEMENTATION_ROADMAP.md).
+**Dokümantasyon sürümü:** **0.2-draft** · **Tarih:** 24 Kasım 2026 · **Durum:** WP-04: mikrofon/hoparlör seçimi ve tanılama, tek akışlı ses hattı, yerel SER v5 duygu modeli (yalnız yerel geliştirme; dağıtım izni ayrı konu) ve Windows NSIS kurulum paketi mevcut. Uçtan uca zincir mock OpenAI sunucusuyla doğrulandı; **gerçek OpenAI ile canlı doğrulama ve gerçek mikrofon/hoparlör oturumu henüz yapılmadı** (`NOT_VERIFIED` / `NOT_TESTED`). İlerleme: [CHANGES.md](CHANGES.md), [roadmap §0](documents/08_IMPLEMENTATION_ROADMAP.md).
 
 Relay, Renault'a sunulması değerlendirilen marka-nötr bir **Windows masaüstü teknoloji demosu**dur. Tek bir uygulama içinde OpenAI canlı ses görüşmesi, `kaiwen-gateway` (stream/oturum), `kaiwen-agent` (tool/policy/onay), Windows'a kontrollü erişim ve **arkadaş tarafından eğitilmiş bir duygu/ses tonu sınıflandırıcının yerel kullanımı** planlanır.
 
@@ -13,9 +13,9 @@ Relay, Renault'a sunulması değerlendirilen marka-nötr bir **Windows masaüst�
 3. **Tek tool otoritesi**: Gateway sesi, Agent tool/policy/onayları yönetir. Windows native tool çağrılarına Rust en son yetki kontrolünü uygular.
 4. **Paralel yerel emotion**: Ana mikrofon ses yolu emotion inference'ı beklemez. Duygu motoru hata verirse sesli asistan devam eder.
 5. **Consent / mahremiyet**: `off` varsayılan; `visual_only` ayrı opt-in; OpenAI'ye filtrelenmiş emotion bağlamı aktaran `adaptive` için ayrıca açık opt-in. Kullanıcının canlı sesinin OpenAI'ye gönderildiği ayrıca açıklanır.
-6. **Ölçülmüş kalite**: Tahmini etiketler duygu gerçeği değildir; modelin framework, sınıf, Türkçe başarım, lisans, CPU gecikmesi ve runtime uyumu **henüz doğrulanmadı**. Hiçbir aşamada kanıt olmadan PASS verilmez.
+6. **Ölçülmüş kalite**: Tahmini etiketler duygu gerçeği değildir; model yerelde çalıştırıldı (ONNX, 7 sınıf, CPU) ve ölçüldü; **Türkçe başarımı, kalibrasyonu ve yeniden dağıtım izni hâlâ doğrulanmadı**. Hiçbir aşamada kanıt olmadan PASS verilmez.
 
-## Dokümantasyon dizini (11 belge)
+## Dokümantasyon dizini (12 belge)
 
 | Belge | Sorumluluk |
 |---|---|
@@ -30,6 +30,7 @@ Relay, Renault'a sunulması değerlendirilen marka-nötr bir **Windows masaüst�
 | [09 — Emotion Engine](documents/09_EMOTION_ENGINE.md) | Giriş/çıkış, preprocessing, model manifest, inference ve OpenAI bridge |
 | [10 — Integration Capability Matrix](documents/10_INTEGRATION_CAPABILITY_MATRIX.md) | Pinli kütüphanelerin doğrulanmış yetenekleri ve engeller (WP-02) |
 | [11 — Live Test Guide](documents/11_LIVE_TEST_GUIDE.md) | Kendi API anahtarınızla ilk ücretli canlı testi güvenle yapma |
+| [12 — UI Redesign Backlog](documents/12_UI_REDESIGN_BACKLOG.md) | Bilinen UI sorunları ve sonraki paketin tasarım kapsamı |
 
 [AGENTS.md](AGENTS.md) kodlama ajanlarının uyması gereken çalışma kurallarını tanımlar. İlk okuyuş: **01 → 02 → 09 → 03/04 → 05/06 → 07/08**.
 
@@ -47,7 +48,7 @@ Relay, Renault'a sunulması değerlendirilen marka-nötr bir **Windows masaüst�
 - `kaiwen-gateway` semantik/tool kanalı (ADR-0008) upstream PR olarak açık; Relay onu tam commit SHA ile pinler. **Relay birleşik Gateway→Agent→tool konuşması yalnız mock OpenAI sunucusuyla doğrulandı.**
 - `kaiwen-agent` Python beta `0.8.0b1`; `DockerSandboxRunner` var, ancak Windows + Docker Desktop ortamı için doğrulama gerekli. Docker default kullanım veya emotion inference için zorunlu değil.
 - `kaiwen-design` sürüm/paket erişimi build öncesi tekrar incelenecek.
-- **Duygu modeli dosyası bu dokümantasyon paketinde yoktur.** Model sahibi ile model card, lisans, örnek inference, güvenli export ve test fixture edinilmedikçe installer'a alınamaz.
+- **Duygu modeli repoda yoktur** (yerelde `.local/models/emotion/ser_v5_runtime/`, git'e girmez). Model sağlandı ve yerelde çalıştı; installer'a alınması için kurumsal dağıtım yetkisi ayrıca doğrulanmalıdır (`BLOCKED_RIGHTS`).
 - OpenAI model yetenekleri ve fiyatları değişebilir; runtime'daki gerçek model/capability testi ve kaynak tarihli fiyat katalogu olmadan uyum/fatura iddiası yok.
 
 ## Kaynak teknik depolar

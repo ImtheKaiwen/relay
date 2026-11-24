@@ -15,7 +15,8 @@
 | U7 | Tipografi sistem fontuna bağlı, ölçek tanımsız | Profesyonel görünüm eksik | |
 | U8 | Mikro etkileşim yok (durum geçişleri anlık) | Akıcılık eksik | |
 | U9 | Klavye/ekran okuyucu akışı yalnız temel düzeyde test edildi | Erişilebilirlik | |
-| U10 | **Mikrofon/hoparlör seçici yok**: uygulama Windows varsayılan cihazlarını kullanır | Canlı test akışının 3. adımı (cihaz seçimi) karşılanmıyor | İşlevsel eksik; tasarımdan bağımsız olarak bir sonraki pakette (`enumerateDevices`, `setSinkId`) eklenmeli |
+| U10 | ~~Mikrofon/hoparlör seçici yok~~ **WP-04'te işlevsel olarak eklendi** (Ayarlar > Ses cihazları: seçim, izin durumu, 5 sn seviye testi, çıkış desteği yoksa açık uyarı) | Görsel tasarımı sade/işlevsel; yeniden tasarım kapsamında | Gerçek cihazla uçtan uca doğrulama `NOT_TESTED` |
+| U11 | Cihaz bölümü Ayarlar sayfasında; canlı oturum ekranından doğrudan erişim yok | Test akışında ekran değiştirmek gerekiyor | Tasarım paketinde orb yanına hızlı cihaz seçici |
 
 ## 2. Hedef
 

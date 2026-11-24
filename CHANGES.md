@@ -173,3 +173,32 @@ Sonuç etiketleri: `PASS` / `FAIL` / `BLOCKED` / `NOT_TESTED` / `NOT_MEASURED`.
 
 ## Doğrulanmayan / engelli
 Gerçek OpenAI görüşmesi **NOT_VERIFIED** (ücretli çağrı yapılmadı); gerçek mikrofon/hoparlör **NOT_TESTED**; mikrofon/hoparlör seçici yok (backlog U10); temiz VM ve SmartScreen **NOT_TESTED**; imzasız installer; model dahil installer **BLOCKED_RIGHTS**; `adaptive` **BLOCKED**.
+
+# WP-04 — Gerçek mikrofon altyapısı, ses hattı, duygu doğrulaması ve canlı demo hazırlığı (2026-11-24)
+
+## GitHub
+- Relay [#24](https://github.com/ImtheKaiwen/relay/pull/24) (SER v5 adapter) 7/7 kontrol yeşil, model ağırlığı/`.env` takipte yok → **MERGED**, `efc95ce1b570a33cdc0c7d8e4613e76db612ea41`; ana dal kontrolleri sonradan doğrulandı.
+- WP-04 dalı: `feat/wp04-real-audio-validation` (PR numarası: bkz. GitHub; bu belge PR açılmadan önce yazıldı).
+- Gateway/Agent'ta yeni genel hata bulunmadı; kütüphane değişikliği yok.
+
+## Yapılanlar
+- **Mikrofon:** cihaz listeleme/seçme (`deviceId exact`), izin durumu, 5 sn test + seviye çubuğu, oturum sırasında kopma algılama (`MIC_DISCONNECTED`), seçili cihaz yoksa `MIC_DEVICE_MISSING`, ortak `CaptureClock` ile cihaz değişiminde sıra/zaman sürekliliği, geri basınçta çerçeve düşürme sayacı, sessizlik/sinyal gözlemi (1 Hz satır), 16 kHz doğrulaması, "ham ses" seçeneği (gürültü bastırma + otomatik kazanç kapalı; yankı engelleme açık).
+- **Hoparlör:** `setSinkId` ile çıkış seçimi; desteklenmiyorsa/reddedilirse açık Windows varsayılanı fallback'i ve arayüzde uyarı; underrun sayacı; kapanış sonrası gelen çerçeve düşer.
+- **Gateway/Agent:** yeni gerçek-Gateway akış testleri (çoklu tur, eski ses sızıntısı, oturum sonu temizliği, kopma, kayıpsız sıralı çerçeve). Mock OpenAI'ye `push_audio_delta`/`respond` test kancaları eklendi.
+- **Duygu:** worker protokolüne stride; çalışma zamanı kadansı 1 s; ERROR'dan otomatik toparlanma; yerel Türkçe değerlendirme aracı + saf metrik modülü; profil/ölçüm betikleri; 15 dk kararlılık testi.
+- **CI:** installer smoke'u çalışıyor; build sonucu ile artifact yüklemesi ayrı raporlanır, SHA-256 iş özetinde.
+
+## Mimari kararlar
+Tek capture hattı (runtime fan-out); duygu kadansı ölçüme göre 1 s (500 ms üretici ızgarası env ile); toparlanma motor içinde sınırlı; artifact kotası başarısızlığı gizlenmez ama build'i kırmaz.
+
+## Testler (sayılar)
+Frontend 105 PASS; Python 195 PASS / 9 skip (gerçek model + ölçüm testleri CI dışı; model klasörü verilince hepsi koştu ve geçti); Rust fmt/clippy temiz; installer smoke PASS. Ayrıntı: `documents/07`.
+
+## Performans (bu makine; ayrıntı `documents/09` §16)
+15 dk: 45.000/45.000 çerçeve, 0 düşen, 898 inference, RSS düz (Python ~67 MiB, worker ağacı ~213–219 MiB), gözlem yaşı p50 614 / p95 758 ms. Adım maliyeti oturumdan oturuma 3 kata kadar değişti (215 → ~650 ms; neden tanılanmadı). hop 500'de pencereler düştü, hop 1000'de düşmedi.
+
+## Gerçek donanım
+Realtek mikrofon+hoparlör makinede mevcut, Windows gizlilik izni açık; paketli WebView2'de AudioWorklet yüklendi, 16 kHz AudioContext açıldı, `setSinkId` var. **Gerçek mikrofon yakalama ve hoparlör çalma oturumu yapılmadı: NOT_TESTED** (WebView2 izin istemi kullanıcı onayı ister).
+
+## Riskler
+Gerçek mikrofon/yankı/çapraz konuşma doğrulanmadı; tarayıcı ses işlemesinin duygu modeline etkisi ölçülmedi; hop 1 s ile doğruluk karşılaştırılmadı; Türkçe doğruluk bilinmiyor; model dağıtım yetkisi ayrı; GPT-Live'da araç çağrısı belgelenmemiş (araç testi `gpt-realtime` ile); CI artifact kotası hesap düzeyinde; canlı OpenAI doğrulanmadı.

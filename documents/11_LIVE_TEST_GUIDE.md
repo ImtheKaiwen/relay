@@ -1,14 +1,15 @@
 # 11 — Canlı OpenAI testi: kısa kullanıcı rehberi
 
-**Relay / 2026-11-24 / WP-02.** Bu rehber, Relay'i gerçek OpenAI modeliyle ilk kez **kendinizin** denemesi içindir. Geliştirme ve CI bu adımları hiçbir zaman otomatik çalıştırmaz.
+**Relay / 2026-11-24 / WP-02, WP-04 güncellemesi.** Bu rehber, Relay'i gerçek OpenAI modeliyle ilk kez **kendinizin** denemesi içindir. Geliştirme ve CI bu adımları hiçbir zaman otomatik çalıştırmaz.
 
 > Canlı yol yalnızca mock sunucuyla doğrulandı. Gerçek OpenAI ile çalıştığı henüz **doğrulanmadı**. İlk deneme bu doğrulamanın kendisidir.
 
 ## 1. Başlamadan
 
+- **Hangi model:** araç (tool) testi için doğrulanmış tek seçenek `gpt-realtime`'dır (resmi belgelerde function calling sözleşmesi var; WP-02'de mock'ta doğrulandı). GPT-Live için function calling belgelenmemiştir, bu yüzden araç testinde kullanmayın; yalnız sesli konuşma denemesi için uygundur.
 - Kulaklık takın. Hoparlörden gelen asistan sesi mikrofona geri dönüp konuşmayı kendi kendine kesebilir; tarayıcı yankı engelleme her donanımda bunu önleyemez.
 - OpenAI hesabınızda kullanım limiti (usage limit) tanımlayın. Relay'in süre sınırı yaklaşık bir korumadır, faturalandırma garantisi değildir.
-- Bakiyeniz düşükse (ör. ~1,50 USD) ilk testte 30 sn seçin.
+- Bakiyeniz düşükse (ör. ~1,50 USD) ilk testte **15 sn** seçin. Tahmini maliyet gerçek faturalandırma üst sınırı **değildir**; `gpt-realtime` için dakika başı tahmin gösterilemez (OpenAI ses-token oranını belgelemiyor).
 
 ## 2. Adımlar
 
@@ -30,12 +31,19 @@
    - Tahmini maliyeti ve 0,20 USD uyarı eşiğini okuyun.
    - "Bu testin ücretli olduğunu … anladım" kutusunu işaretleyin.
    - **Canlı testi başlat**'a basın.
-5. **Mikrofonu aç**'a basın ve Windows mikrofon iznini verin. Relay Windows'un **varsayılan** mikrofon ve hoparlörünü kullanır; uygulama içi cihaz seçici henüz yoktur (backlog U10) — test öncesi Windows ses ayarlarından doğru cihazı varsayılan yapın. İzin reddedilirse ekranda "Mikrofon izni gerekli" görünür.
+5. **Cihazları seçin ve test edin:** **Ayarlar → Ses cihazları** bölümünde
+   - mikrofonu seçin (boşsa Windows varsayılanı),
+   - hoparlörü seçin (bu çalışma ortamı çıkış seçmeyi desteklemiyorsa liste pasif görünür ve ses Windows varsayılan çıkışından çalar),
+   - **Mikrofonu test et (5 sn)** düğmesine basın ve konuşun; seviye çubuğu hareket etmeli, sonuç "Ses sinyali alındı" olmalı. İlk kez Windows/WebView2 mikrofon izni soracaktır; siz onaylarsınız.
+   - Duygu modeli açacaksanız "Ham ses" kutusunu düşünün: gürültü bastırma/otomatik kazanç tarayıcıda sinyali değiştirir; hangisinin model için daha iyi olduğu **henüz ölçülmedi**.
+6. Canlı oturum ekranında **Mikrofonu aç**'a basın. Altında "Mikrofon: sinyal alınıyor · N düşen çerçeve" satırı çıkmalı. Mikrofon çıkarılırsa ekranda "Mikrofon bağlantısı koptu" görünür ve cihaz serbest bırakılır.
+7. `gpt-realtime` ile önce kısa bir konuşma yapın (ör. "Merhaba, bugün hava nasıl olur?"). Sonraki testte şunu söyleyin: *"Yapılacaklar listeme yarın Renault sunumunu ekle."* Beklenen akış:
 6. `gpt-realtime` ile şunu söyleyin: *"Yapılacaklar listeme yarın Renault sunumunu ekle."* Beklenen akış:
    1. İzin kartı açılır.
    2. **Yalnız bu kez izin ver** derseniz görev eklenir ve asistan sesli onay verir.
    3. **Reddet** derseniz hiçbir değişiklik yapılmaz.
-7. Süre dolunca bağlantı otomatik kapanır. Erken bitirmek için **Oturumu bitir**'e basın.
+8. Asistan konuşurken araya girerseniz eski yanıt susar ve yeni tur başlar; bekleyen izin kartı geçersiz olur.
+9. Süre dolunca bağlantı otomatik kapanır. Erken bitirmek için **Oturumu bitir**'e basın; mikrofon serbest bırakılır.
 
 ## 3. Güvenlik sınırları (kod tarafından zorlanır)
 
