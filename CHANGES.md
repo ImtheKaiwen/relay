@@ -143,7 +143,7 @@ Sonuç etiketleri: `PASS` / `FAIL` / `BLOCKED` / `NOT_TESTED` / `NOT_MEASURED`.
 | Kapatma / zorla öldürme | PASS: pencere kapatılınca 293 ms'de çıkış; zorla öldürmede sidecar 107 ms'de kapandı |
 | Defender | Son 3 saatte tespit yok. Yerel build Mark-of-the-Web taşımadığı için SmartScreen davranışı test edilmedi. |
 | İmza | NotSigned |
-| Sessiz kaldırma | **NOT_VERIFIED**: `uninstall.exe /S` 120 sn içinde bitmedi, araştırılacak |
+| Sessiz kaldırma | **WP-03R ile düzeltildi/açıklandı** (bkz. WP-03 bölümü): WP-02 testi `/D=` ile farklı klasörlere kurulum yapmıştı ve Tauri kaldırıcısı kısayolu yalnız hedefi kendi `$INSTDIR`'ı ise siler (olası neden; aynı kalıntı sonradan birebir yeniden üretilemedi). Savunma olarak `installer-hooks.nsh` eklendi. Kontrollü testte (varsayılan klasör, uygulama çalışırken) kaldırma 1,8 sn, kısayol/registry/süreç kalıntısı yok. 120 sn'den uzun süre **yeniden üretilemedi**; `uninstall.exe` kendini %TEMP%'e kopyalayıp hemen döndüğü için o ölçüm yanıltıcıydı |
 | Loopback gecikme (n=20, mock) | capture→provider soketi p50 0,65 / p95 1,47 ms; onay→sonuç p50 3,55 / p95 4,72 ms; `interrupt()` p50 0,76 ms |
 | Ölçülmeyenler | Tool önerisi→onay isteği, gerçek ağ/model gecikmesi, düşen ses frame sayısı: **NOT_MEASURED** |
 | Gerçek mikrofon/hoparlör | **NOT_TESTED** |
