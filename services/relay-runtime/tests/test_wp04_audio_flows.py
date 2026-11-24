@@ -42,6 +42,10 @@ async def until(predicate, timeout: float = 5.0) -> None:  # type: ignore[no-unt
             await asyncio.sleep(0.005)
 
 
+def appended(server: MockRealtimeServer) -> int:
+    return len([e for e in server.received if e["type"] == "input_audio_buffer.append"])
+
+
 @pytest.fixture
 async def server() -> object:
     srv = MockRealtimeServer(tool=None)
@@ -70,14 +74,17 @@ async def test_two_consecutive_turns_get_distinct_turn_ids_and_audio_per_turn(
     try:
         for i in range(3):
             h.session.push_audio(frame(i))
+        await until(lambda: appended(server) >= 3)  # the provider has really heard the user
         await server.respond("resp_a")
         await until(lambda: len(h.audio_out) >= 3)
         first_turn = {f.turn_id for f in h.audio_out}
         assert len(first_turn) == 1
         await h.session.interrupt()
         before = len(h.audio_out)
+        heard = appended(server)
         for i in range(3, 6):
             h.session.push_audio(frame(i))
+        await until(lambda: appended(server) >= heard + 3)  # new turn's speech reached the provider
         await server.respond("resp_b")
         await until(lambda: len(h.audio_out) >= before + 3)
         new_frames = h.audio_out[before:]
@@ -95,6 +102,7 @@ async def test_late_audio_of_an_interrupted_response_never_reaches_the_new_turn(
     h = await _open(tmp_path, server)
     try:
         h.session.push_audio(frame(0))
+        await until(lambda: appended(server) >= 1)
         await server.respond("resp_old", frames=2)
         await until(lambda: len(h.audio_out) >= 2)
         await h.session.interrupt()
@@ -117,6 +125,7 @@ async def test_stop_clears_pending_output_and_a_new_session_starts_clean(
     h.session.port._clear_ui_output = lambda: cleared.append(1) or 0
     try:
         h.session.push_audio(frame(0))
+        await until(lambda: appended(server) >= 1)
         await server.respond("resp_a")
         await until(lambda: len(h.audio_out) >= 3)
         await h.session.stop("user")
