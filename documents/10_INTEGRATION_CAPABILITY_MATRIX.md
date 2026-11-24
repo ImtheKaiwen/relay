@@ -9,12 +9,12 @@ Bu belge, 02/03/06'daki tasarım varsayımlarının pinlenmiş sürümlerle **ge
 | Paket | Sürüm | Kaynak | Lisans | Doğrulama |
 |---|---|---|---|---|
 | `kaiwen-agent` | `0.8.0b1` | PyPI + GitHub tag `v0.8.0b1` | MIT | Kaynak incelendi; Relay testlerinde gerçek kullanım |
-| `kaiwen-gateway[openai]` | git commit `3a1d04a8e26efd44e6f1f621476679a9c1ae7fe3` (`0.1.0b2` + semantik kanal) | [ImtheKaiwen/kaiwen-gateway#82](https://github.com/ImtheKaiwen/kaiwen-gateway/pull/82), `uv.lock` ile sabit | MIT | Upstream PR; Gateway suite 1223 PASS; Relay testlerinde gerçek kullanım |
+| `kaiwen-gateway[openai]` | git commit `066440462d26c4de42c1eaab48d3200c2a4bfe03` (`0.1.0b2` + semantik kanal) | [ImtheKaiwen/kaiwen-gateway#82](https://github.com/ImtheKaiwen/kaiwen-gateway/pull/82) (main'e squash merge edildi; ağaç, daha önce pinlenen `3a1d04a` ile birebir aynı), `uv.lock` ile sabit | MIT | Upstream PR; Gateway suite 1223 PASS; Relay testlerinde gerçek kullanım |
 | `@imthekaiwen/tokens` | `0.2.0` | npm | MIT | CSS token katmanı |
 | `@imthekaiwen/ui-web` | `0.2.0` | npm | MIT | **Kullanılmadı** (M2) |
 | `pyinstaller` (yalnız build) | `6.16.0` | PyPI, `package` dependency group | GPL-2.0 + bootloader istisnası | Sidecar onedir paketleme; runtime bağımlılığı değil |
 
-Hiçbir kütüphane kaynağı Relay'e kopyalanmadı. Gateway hareketli `main` dalı değil, tam SHA ile pinlenir; PR merge edilip sürüm yayımlanınca PyPI pinine dönülecek.
+Hiçbir kütüphane kaynağı Relay'e kopyalanmadı. Gateway hareketli `main` dalı değil, tam SHA ile pinlenir; yeni bir PyPI sürümü yayımlanınca (bu iş paketinde yayımlanmadı) PyPI pinine dönülecek.
 
 ## 2. Yetenek matrisi
 
