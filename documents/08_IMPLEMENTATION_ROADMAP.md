@@ -265,3 +265,15 @@ Emotion Engine'in teknik tek kaynağı `09_EMOTION_ENGINE.md`; UI `05`, consent/
 | Installer install/uninstall/reinstall | DONE | `scripts/windows/installer-smoke.ps1` (CI'da da koşar) |
 | Gerçek mikrofon/hoparlör | NOT_TESTED | |
 | Temiz VM / SmartScreen | NOT_TESTED | |
+
+## 0.2 WP-03 durumu (2026-11-24) — Emotion Engine
+
+| Aşama | Durum | Not |
+|---|---|---|
+| M-EM0 due diligence | **PARTIAL** | Format/giriş/çıkış/etiketler belgelendi (`09` §15). Lisans: yalnız entegrasyon denemesi; yeniden dağıtım izni yok → **BLOCKED_RIGHTS**. Türkçe kanıtı yok → NOT_TESTED |
+| M-EM1 CPU inference | **DONE (yerel)** | ONNX int8, ayrı süreç; ölçümler `09` §15.6 |
+| M-EM2 bounded fan-out + worker izolasyonu | **DONE** | tek mikrofon akışı, drop-oldest kuyruk 2, çökme/timeout/bozuk yanıt testleri |
+| M-EM3 UI/consent | **PARTIAL** | gerçek sınıflar, durumlar, neden kodları; kapsamlı tasarım `12_UI_REDESIGN_BACKLOG.md` |
+| M-EM4 adaptive | **BLOCKED** | sağlayıcı bağlam sözleşmesi doğrulanmadı |
+| M-EM5 installer + pilot | **BLOCKED_RIGHTS** | model dağıtım izni gelene kadar modelsiz installer; "Emotion Engine dahil" denmez |
+

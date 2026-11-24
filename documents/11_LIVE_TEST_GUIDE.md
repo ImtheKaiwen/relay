@@ -26,11 +26,11 @@
    - `gpt-realtime` için dakika başına tahmin gösterilmez, çünkü OpenAI dakika başına ses token oranını belgelemiyor.
    - OpenAI `gpt-realtime`'ı "Deprecated" olarak işaretliyor.
 4. **Canlı oturum** ekranındaki "Canlı test (ücretli)" kartında:
-   - Süre sınırını seçin (30 / 60 / 90 / 120 sn; varsayılan 60).
+   - Süre sınırını seçin (15 / 30 / 60 / 90 / 120 sn; varsayılan 30 — ilk test için 15–30 sn önerilir).
    - Tahmini maliyeti ve 0,20 USD uyarı eşiğini okuyun.
    - "Bu testin ücretli olduğunu … anladım" kutusunu işaretleyin.
    - **Canlı testi başlat**'a basın.
-5. **Mikrofonu aç**'a basın ve Windows mikrofon iznini verin.
+5. **Mikrofonu aç**'a basın ve Windows mikrofon iznini verin. Relay Windows'un **varsayılan** mikrofon ve hoparlörünü kullanır; uygulama içi cihaz seçici henüz yoktur (backlog U10) — test öncesi Windows ses ayarlarından doğru cihazı varsayılan yapın. İzin reddedilirse ekranda "Mikrofon izni gerekli" görünür.
 6. `gpt-realtime` ile şunu söyleyin: *"Yapılacaklar listeme yarın Renault sunumunu ekle."* Beklenen akış:
    1. İzin kartı açılır.
    2. **Yalnız bu kez izin ver** derseniz görev eklenir ve asistan sesli onay verir.
@@ -57,3 +57,9 @@
 - Sonucu (başarılı/başarısız, model, süre, gözlenen hata kodu) Relay issue #1'e yazın.
 - Anahtarı, ses kaydını veya transcript'i issue'ya eklemeyin.
 - Anahtarı silmek için: **Ayarlar → Anahtarı sil**.
+
+## 5. Duygu analizi (yerel, isteğe bağlı)
+
+- Duygu analizi varsayılan **kapalıdır**. Açılırsa yalnız Relay ekranında "Tahmini ses tonu" görünür; OpenAI'ye hiçbir duygu bilgisi gönderilmez (`visual_only`).
+- Bu kurulumda model dosyası yoksa durum "Analiz kullanılamıyor: bu kurulumda duygu modeli yok" görünür; sesli görüşme etkilenmez.
+- Geliştirme makinesinde denemek için (model klasörü sizde): `RELAY_EMOTION_MODEL_DIR` ortam değişkenini model klasörüne ayarlayıp `pnpm tauri dev` ile açın. Türkçe için doğruluk kanıtı yoktur.

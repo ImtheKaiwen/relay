@@ -1,0 +1,102 @@
+{
+ "schema": 1,
+ "comment": "SHA-256 of the statically reviewed third-party SER v5 runtime files (hashes only, no content). Reviewed 2026-11-24: no pickle/torch/network/subprocess in the Python code; np.load without allow_pickle.",
+ "files": {
+  "bench.py": {
+   "bytes": 1972,
+   "sha256": "34501e2aa9ebe09a00c096b069ce9286bafa624594164fde16868713b76016ef"
+  },
+  "models/model_emb_int8.onnx": {
+   "bytes": 92675560,
+   "sha256": "b4dc0b485b9d06c4bda111ea528e73735a1219de5d9d2c50898ef928dd2f4ddf"
+  },
+  "models/silero_vad.onnx": {
+   "bytes": 2327524,
+   "sha256": "1a153a22f4509e292a94e67d6f9b85e8deb25b4988682b7e174c65279d8788e3"
+  },
+  "run_wav.py": {
+   "bytes": 2403,
+   "sha256": "276e36f4e660f55609d274b7aef9c5717b72764fbd4793f8fcbfae129332bd09"
+  },
+  "ser/__init__.py": {
+   "bytes": 0,
+   "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "ser/demo/__init__.py": {
+   "bytes": 54,
+   "sha256": "9076f0272b6b02b25e7fce020e8d4809ca6245b654debefb6d5ea370d5946bf9"
+  },
+  "ser/demo/confidence.npz": {
+   "bytes": 409064,
+   "sha256": "89faa9d27fc2fe15c53cd8e887293b4c37f0ce28936c5649ab90145be1c7f1ee"
+  },
+  "ser/demo/confidence.py": {
+   "bytes": 1306,
+   "sha256": "5e7ccd86e05bbb9bf82e5341834768dda860f2fdfbc380d1dd56b656c11eb7d9"
+  },
+  "ser/demo/emotion.py": {
+   "bytes": 2393,
+   "sha256": "b69822750a15a3e6b6f92105ffa3490af3a6cd042dfc5af7aefc95be6a8c4ab3"
+  },
+  "ser/demo/emotion_head.npz": {
+   "bytes": 3209698,
+   "sha256": "9c8895d3eab11770e29460fdecc8b07e9cf49eb31f1034eb820047ff9fe59583"
+  },
+  "ser/demo/irritation_detector.json": {
+   "bytes": 2378,
+   "sha256": "e59df5c616c60d6f65f6e6688b29466b0f16b5b0d23330f5f578c780186ec54d"
+  },
+  "ser/demo/nonspeech.py": {
+   "bytes": 1102,
+   "sha256": "8bf86270a943f352e1844103be7c67331f05ac1d9f8b578d249410b76d6f333a"
+  },
+  "ser/demo/nonspeech_reject.npz": {
+   "bytes": 804542,
+   "sha256": "487b420c00999b3e4e6ce80f8b99473cb87ad11f5f1ab31782560b0835e55d57"
+  },
+  "ser/demo/policy.py": {
+   "bytes": 9551,
+   "sha256": "b5feb47628d2f81f7101cfb98a4b6ca182c0c2ea1d8e96cadf3b42d9df790cd8"
+  },
+  "ser/demo/safety_detector.json": {
+   "bytes": 1542,
+   "sha256": "cf5c256a3324416344ee2cc3affefb6c245551b1fa200ab948d18466677b045d"
+  },
+  "ser/demo/signal.py": {
+   "bytes": 1525,
+   "sha256": "a3764c6853c7d2456d76b5e0b31b9d8b69a4d8ab95bda9157680ff4d52c3f7ef"
+  },
+  "ser/demo/speaker.py": {
+   "bytes": 2823,
+   "sha256": "a7a77b445c263f00f4c13118d535aaa35db5783a0efb26e40da5b6d6ad2ec3d1"
+  },
+  "ser/demo/speaker_check.npz": {
+   "bytes": 1850080,
+   "sha256": "745be5225dba8a16a2d9b9ce4e24a85fc9a0d67b8cd5824f5816da92c45687c1"
+  },
+  "ser/demo/stream.py": {
+   "bytes": 11352,
+   "sha256": "8389ac93bd40c2aeb9c210e1d78ba73ec40888b86c1609162b37e0d44c02a651"
+  },
+  "ser/prosody.py": {
+   "bytes": 6019,
+   "sha256": "9238af12f4c05f31dc2ab9768ac1f8277743440e1ac61cb34d250737c5d04726"
+  },
+  "ser/runtime/__init__.py": {
+   "bytes": 112,
+   "sha256": "81f2473731976cfe5d2a61a07f8ad366245fcc427fbb286b531a7d82dcbc18cf"
+  },
+  "ser/runtime/dsp.py": {
+   "bytes": 6899,
+   "sha256": "d447ef9872ba16d97fa7e20b5041b167b51af65ddf346ee3343b1650db390d6c"
+  },
+  "ser/runtime/engine.py": {
+   "bytes": 2554,
+   "sha256": "77caaec5a0abdabe6b7a7c716227dd1a73bd737061f16e250733695b2be822e9"
+  },
+  "ser/runtime/mel_filters.npz": {
+   "bytes": 2245,
+   "sha256": "c099d8b4684aefd58a1f0c0b44c1d32e4653990da6e52c953cb17b6d469dc7be"
+  }
+ }
+}

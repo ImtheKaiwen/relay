@@ -37,3 +37,15 @@ Henüz yayınlanmış bir sürüm yoktur; doğrulanmamış bir release oluşturu
 - Gerçek OpenAI ile canlı görüşme ve araç çağırma henüz doğrulanmadı (yalnız mock testleri).
 - GPT-Live modellerinde araç çağırma desteklenmiyor.
 - Kurulum paketi kod imzası taşımıyor; Windows SmartScreen uyarı verebilir.
+
+## [Unreleased] — WP-03 ekleri
+
+### Added
+- Yerel duygu modeli (SER v5 ONNX) için ayrı süreçte çalışan adapter; hash doğrulamalı, `off` modunda hiç yüklenmez.
+- Duygu göstergesi: modelin gerçek sınıfları (Türkçe adlarla), "konuşma algılanmadı", "model kullanılamıyor" nedenleri, tahmin notu.
+- Canlı test süresi: 15 sn seçeneği, varsayılan 30 sn.
+- Windows installer kurulum/kaldırma/yeniden kurulum smoke scripti (CI'da da koşar).
+
+### Fixed
+- Linux'ta sidecar kapanışında stdin okuyucu thread'inin `os._exit` fallback'ine yol açması.
+- Kaldırma sonrası Başlat menüsü kısayolunun kalma riski (NSIS hook).

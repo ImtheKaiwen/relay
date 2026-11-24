@@ -15,12 +15,15 @@ export function EmotionIndicator({ status, observation }: Props) {
   let text: string;
   if (!status || status.mode === "off") text = tr.emotion.off;
   else if (status.model_state === "loading") text = tr.emotion.loading;
-  else if (status.model_state === "unavailable") text = tr.emotion.unavailable;
+  else if (status.model_state === "unavailable")
+    text = (status.reason && tr.emotion.unavailableReasons[status.reason]) || tr.emotion.unavailable;
   else if (status.model_state === "degraded") text = tr.emotion.degraded;
   else if (status.model_state === "error") text = tr.emotion.error;
   else if (!observation) text = tr.emotion.waiting;
+  else if (observation.quality === "silence") text = tr.emotion.noSpeech;
+  else if (observation.quality === "out_of_domain") text = tr.emotion.nonSpeech;
   else if (observation.uncertain || observation.label === null) text = tr.emotion.uncertain;
-  else text = `${tr.emotion.title}: ${observation.label}`;
+  else text = `${tr.emotion.title}: ${tr.emotion.labels[observation.label] ?? observation.label}`;
 
   const isTest = status?.source === "test_fake_adapter";
   return (
@@ -32,6 +35,9 @@ export function EmotionIndicator({ status, observation }: Props) {
       <p aria-live="polite" style={{ margin: 0 }}>
         {text}
       </p>
+      {status?.mode === "visual_only" && status.model_state === "ready" && (
+        <p className="caption">{tr.emotion.estimateNote}</p>
+      )}
       {status?.mode === "adaptive" && <p className="caption">{tr.emotion.adaptiveNote}</p>}
     </section>
   );

@@ -149,3 +149,27 @@ Sonuç etiketleri: `PASS` / `FAIL` / `BLOCKED` / `NOT_TESTED` / `NOT_MEASURED`.
 | Gerçek mikrofon/hoparlör | **NOT_TESTED** |
 | Canlı OpenAI | **NOT_VERIFIED**; ücretli çağrı yapılmadı |
 | Temiz Windows VM | **NOT_TESTED** (aynı makinede, PATH'ten Python çıkarılarak denendi) |
+
+# WP-03 — Kurtarma, gerçek duygu modeli ve Windows sürüm hazırlığı (2026-11-24)
+
+## PR'lar
+| Repo | PR | Durum |
+|---|---|---|
+| kaiwen-gateway | [#82](https://github.com/ImtheKaiwen/kaiwen-gateway/pull/82) semantik/tool kanalı | **MERGED** (squash) → `066440462d26c4de42c1eaab48d3200c2a4bfe03`; ağaç, Relay'in önceki pini `3a1d04a` ile birebir aynı; main CI (Fast CI) PASS |
+| relay | [#23](https://github.com/ImtheKaiwen/relay/pull/23) WP-02 + WP-03R düzeltmeleri | **MERGED** (merge commit) → `1306dde0e618c8545635b20d73eb870bf57378e8`; 7/7 kontrol PASS (merge commit'te de) |
+| relay | [#24](https://github.com/ImtheKaiwen/relay/pull/24) SER v5 adapter | **AÇIK** — 7/7 kontrol PASS, inceleme bekliyor (merge edilmedi) |
+
+## WP-02R düzeltmeleri
+- **Linux stdin kapanışı:** POSIX'te okuyucu thread'i kaldırıldı; stdin borusu event-loop `add_reader` ile izlenir, `stop()` kaydı siler → yorumlayıcı normal kapanır, `os._exit` fallback'i tetiklenmez. Windows `CancelSynchronousIo` yolu korundu (Linux için varsayılmadı). Test atlanmadı/gevşetilmedi; Ubuntu CI'da `test_shutdown_with_open_stdin_exits_cleanly_without_fallback` PASS. Yerelde Docker motoru kapalıydı, Linux yolu yalnız CI'da doğrulandı.
+- **Windows CI:** pyright (Python 3.11) `os.set_blocking` platform daraltması düzeltildi. `package` işi artık çalışıyor (installer derleniyor + smoke). Artifact yükleme adımı hesap depolama kotası nedeniyle düşüyordu (kod hatası değil): yalnız o adım `continue-on-error`.
+- **Installer:** kontrollü kurulum/çalışırken kaldırma/yeniden kurulum scripti (`scripts/windows/installer-smoke.ps1`, CI'da da koşar). Ölçüm (yerel, 3 koşu): kurulum 2,3–3,0 sn, kaldırma 1,1–1,9 sn, yeniden kurulum 1,8–2,4 sn; kalıntı dosya/registry/kısayol/süreç yok; kullanıcı verisi korunur. WP-02'deki ">120 sn" ve kalan `Relay.lnk` **yeniden üretilemedi**: o test `/D=` ile farklı klasöre kurmuştu ve `uninstall.exe` kendini %TEMP%'e kopyalayıp hemen döndüğü için süre ölçümü yanıltıcıydı. Savunma olarak NSIS post-uninstall hook'u eklendi.
+
+## Emotion Engine (PR #24)
+- **Model:** SER v5 ONNX (int8 + Silero VAD + numpy ön işleme), CPU; format, sözleşme, etiketler ve ölçümler `documents/09` §15. Kopya `.local/models/emotion/ser_v5_runtime/` (32 dosya, 457.775.954 bayt, SHA-256/boyut/sayı doğrulandı, sembolik bağ yok), git'e girmez.
+- **Mimari kararlar:** ayrı worker süreci; commit'li SHA-256 listesiyle çalışmadan önce doğrulama; API anahtarsız izin listeli ortam; `off`'ta adapter hiç oluşmaz; `emotion_model_dir` bootstrap alanı (dev: `RELAY_EMOTION_MODEL_DIR`, paket: resource yolu); donmuş sidecar'da `MODEL_NOT_PACKAGED`.
+- **Testler:** CI'da sentetik stub worker ile 14 test (bütünlük, kötü dosya, çökme, bozuk yanıt, hang/timeout, kuyruk sınırı, `off`, adaptive blok); yerelde gerçek model ile 3 test + 2 ölçüm testi; UI 4 test. Toplam: Python 176 PASS / 8 skip (3 gerçek model, 2 paketli sidecar, 3 ölçüm — CI dışı), Frontend 92 PASS, Rust PASS.
+- **Ölçümler:** bkz. `09` §15.6 (n ve değişkenlik belirtilmiş). Özet: yükleme ~0,9 s, warm p50 ~215 ms / p95 238–542 ms, RAM ~212–220 MiB sabit, ses hattında frame kaybı 0 ve ölçülebilir gecikme artışı yok.
+- **Riskler:** Türkçe doğruluk kanıtı yok; skor kalibre değil; lisans yeniden dağıtımı yasaklıyor (`BLOCKED_RIGHTS`); repo OneDrive içinde olduğundan `.local` eşitlenebilir; warm p95 makine yüküne duyarlı; model paketlenirse numpy/onnxruntime + ~101 MB eklenir (`NOT_MEASURED`).
+
+## Doğrulanmayan / engelli
+Gerçek OpenAI görüşmesi **NOT_VERIFIED** (ücretli çağrı yapılmadı); gerçek mikrofon/hoparlör **NOT_TESTED**; mikrofon/hoparlör seçici yok (backlog U10); temiz VM ve SmartScreen **NOT_TESTED**; imzasız installer; model dahil installer **BLOCKED_RIGHTS**; `adaptive` **BLOCKED**.

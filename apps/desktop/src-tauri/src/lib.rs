@@ -51,6 +51,7 @@ fn launch_config(data_dir: PathBuf) -> SidecarLaunch {
             allowed_origins,
             allow_live,
             emotion_dev_preview,
+            emotion_model_dir: std::env::var_os("RELAY_EMOTION_MODEL_DIR").map(PathBuf::from),
         };
     }
 
@@ -71,7 +72,19 @@ fn launch_config(data_dir: PathBuf) -> SidecarLaunch {
         allowed_origins,
         allow_live,
         emotion_dev_preview: false,
+        emotion_model_dir: packaged_emotion_model_dir(&exe_dir),
     }
+}
+
+/// Emotion model bundled as an installer resource (only present in builds whose model rights
+/// are cleared; the default installer ships without it and emotion stays "unavailable").
+fn packaged_emotion_model_dir(exe_dir: &std::path::Path) -> Option<PathBuf> {
+    let dir = exe_dir
+        .join("resources")
+        .join("models")
+        .join("emotion")
+        .join("ser_v5_runtime");
+    dir.is_dir().then_some(dir)
 }
 
 /// Expected location of the packaged sidecar relative to the host executable.

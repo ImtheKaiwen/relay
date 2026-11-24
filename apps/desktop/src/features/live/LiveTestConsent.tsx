@@ -9,7 +9,7 @@ interface Props {
   onStart: (consent: LiveConsent) => void;
 }
 
-const DURATIONS = [30, 60, 90, 120] as const;
+const DURATIONS = [15, 30, 60, 90, 120] as const;
 
 export function estimateUsd(pricing: ModelPricing | undefined, seconds: number): number | null {
   if (!pricing || pricing.estimate_usd_per_minute === null) return null;

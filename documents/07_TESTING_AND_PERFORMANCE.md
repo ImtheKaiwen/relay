@@ -213,3 +213,14 @@ Referans cihazın OS/build, RAM, CPU, model dosya SHA'sı, model formatı, runti
 | Canlı OpenAI | — | — | **NOT_VERIFIED** (ücretli, kullanıcı başlatır) |
 
 Ölçüm notu: tek makinede az örnekli ölçümler benchmark sayılmaz. p50/p95 yalnız yeterli örnek olduğunda raporlanır.
+
+## WP-03 test sonuçları (2026-11-24)
+
+| Alan | Sonuç |
+|---|---|
+| Linux shutdown | `ControlChannel` POSIX'te event-loop fd okuyucu (thread yok); Ubuntu CI PASS; birim testleri (`test_control_channel.py`) |
+| Installer smoke | `scripts/windows/installer-smoke.ps1`: kurulum 2,3 sn, kaldırma (uygulama çalışırken) 1,1 sn, yeniden kurulum 2,1 sn, kalıntı yok, kullanıcı verisi korunur; CI `package` işinde de koşar |
+| Emotion adapter (CI, stub worker) | bütünlük kapısı (eksik/bozuk/yabancı kod/sembolik bağlantı/`__pycache__`), worker çökmesi, bozuk yanıt, hang→timeout, sınırlı kuyruk, `off` worker açmaz, `adaptive` bloklu |
+| Emotion adapter (yerel, gerçek model) | yükleme, örnek WAV akışında etiketler manifest sınıflarında, sessizlikte etiket yok; `-m real_model` (CI'da asla) |
+| Ölçümler | bkz. `documents/09_EMOTION_ENGINE.md` §15.6 (`-m measure`, yerel) |
+| UI | `EmotionIndicator.test.tsx`: Türkçe etiket, yüzde yok, sessizlik/konuşma dışı, neden kodları, TEST adaptörü işareti |

@@ -8,7 +8,8 @@ Rust -> runtime (one JSON object per line)::
 
     {"type":"bootstrap","protocol":"relay-control/1","ws_token":"<hex>",
      "data_dir":"...","allowed_origins":["http://tauri.localhost"],
-     "allow_live":false,"emotion_dev_preview":false}
+     "allow_live":false,"emotion_dev_preview":false,
+     "emotion_model_dir":"<optional absolute path>"}
     {"type":"health","id":1}
     {"type":"credential.set","id":2,"provider":"openai","secret":"..."}
     {"type":"credential.clear","id":3}
@@ -52,6 +53,7 @@ class Bootstrap(BaseModel):
     allowed_origins: Annotated[list[str], Field(min_length=1, max_length=8)]
     allow_live: bool = False
     emotion_dev_preview: bool = False
+    emotion_model_dir: Annotated[str, Field(min_length=1, max_length=1024)] | None = None
 
 
 class ControlCommand(BaseModel):
