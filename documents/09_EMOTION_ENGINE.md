@@ -71,23 +71,26 @@ Ses modeli olduğunu **varsaymıyoruz**. Arkadaşın modelinin gerçek girişini
 from typing import Protocol
 from dataclasses import dataclass
 
+
 @dataclass(frozen=True)
 class AudioWindow:
     session_id: str
     turn_id: str
     start_mono_ms: int
     end_mono_ms: int
-    pcm_mono: bytes       # doğrulanmış format; mutable buffer referansı tutulmaz
+    pcm_mono: bytes  # doğrulanmış format; mutable buffer referansı tutulmaz
+
 
 @dataclass(frozen=True)
 class EmotionObservation:
     session_id: str
     turn_id: str
-    label: str | None     # None: unknown/unreliable
-    score: float | None   # 0..1; kalibrasyon kanıtı olmadan gerçek olasılık değildir
+    label: str | None  # None: unknown/unreliable
+    score: float | None  # 0..1; kalibrasyon kanıtı olmadan gerçek olasılık değildir
     quality: str
     model_version: str
     capture_end_mono_ms: int
+
 
 class EmotionInferencePort(Protocol):
     async def infer(self, window: AudioWindow) -> EmotionObservation: ...

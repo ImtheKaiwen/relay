@@ -35,6 +35,7 @@ pytestmark = [
     ),
 ]
 SR = 16000
+HOP_MS = int(os.environ.get("RELAY_EMOTION_HOP_MS", "1000"))
 FRAME_SAMPLES = SR * 20 // 1000  # 20 ms
 VISUAL = ModeRequest(EmotionMode.VISUAL_ONLY, CONSENT_VERSION, True, False)
 
@@ -74,13 +75,13 @@ class _Tree:
 async def test_adapter_latency_cpu_ram_and_long_run_stability() -> None:
     assert MODEL_DIR is not None
     started = time.perf_counter()
-    adapter = SerV5Adapter(Path(MODEL_DIR))
+    adapter = SerV5Adapter(Path(MODEL_DIR), hop_ms=HOP_MS)
     await adapter.load()
     load_total_ms = (time.perf_counter() - started) * 1000
     worker = _Tree(adapter)
     rss_loaded = worker.rss_mib()
     audio = _audio()
-    window_bytes, hop_bytes = 3 * SR * 2, SR // 2 * 2
+    window_bytes, hop_bytes = 3 * SR * 2, HOP_MS * SR * 2 // 1000
     cpu0 = worker.cpu_s()
     wall0 = time.perf_counter()
     latencies: list[float] = []
@@ -106,7 +107,7 @@ async def test_adapter_latency_cpu_ram_and_long_run_stability() -> None:
     print(f"first inference: {latencies[0]:.0f} ms")
     print(
         f"warm inference: n={len(warm)} p50={statistics.median(warm):.0f} "
-        f"p95={_pct(warm, 0.95):.0f} max={max(warm):.0f} ms (hop budget 500 ms)"
+        f"p95={_pct(warm, 0.95):.0f} max={max(warm):.0f} ms (hop budget {HOP_MS} ms)"
     )
     print(
         f"worker RSS: loaded={rss_loaded:.0f} MiB; every 50 steps={[round(x) for x in rss_samples]}"
@@ -128,7 +129,7 @@ async def _stream(tmp_path: Path, with_emotion: bool, seconds: int = 20) -> dict
             return None
 
         engine = EmotionEngine(
-            lambda: SerV5Adapter(model_dir),
+            lambda: SerV5Adapter(model_dir, hop_ms=HOP_MS),
             sink,
             source="local_emotion_model",
             inference_timeout_s=2.0,

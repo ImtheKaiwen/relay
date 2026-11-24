@@ -36,6 +36,7 @@ class MockRealtimeServer:
     _server: Any = None
     url: str = ""
     _tool_sent: bool = False
+    sockets: list[Any] = field(default_factory=list)
 
     async def start(self) -> None:
         self._server = await websockets.serve(self._handle, "127.0.0.1", 0)
@@ -82,6 +83,7 @@ class MockRealtimeServer:
 
     async def _handle(self, ws: Any) -> None:
         self.connections += 1
+        self.sockets.append(ws)
         request = getattr(ws, "request", None)
         headers = dict(getattr(request, "headers", {}) or {})
         self.auth_headers.append(headers.get("Authorization", headers.get("authorization", "")))
@@ -108,6 +110,37 @@ class MockRealtimeServer:
                     await self._continue(ws)
         except websockets.ConnectionClosed:
             return
+
+    async def push_audio_delta(self, response_id: str, samples: int = 960) -> None:
+        """Test hook: the provider keeps streaming audio of ``response_id`` (after a barge-in)."""
+        payload = json.dumps(
+            {
+                "type": "response.output_audio.delta",
+                "response_id": response_id,
+                "delta": base64.b64encode(b"\x10\x00" * samples).decode("ascii"),
+            }
+        )
+        for ws in list(self.sockets):
+            try:
+                await ws.send(payload)
+            except websockets.ConnectionClosed:
+                continue  # the client already closed this socket (session ended)
+
+    async def respond(self, response_id: str = "resp_n", frames: int = 3) -> None:
+        """Test hook: a complete spoken response (audio + transcript + done) on every socket."""
+        for ws in list(self.sockets):
+            await ws.send(json.dumps({"type": "response.created", "response": {"id": response_id}}))
+        for _ in range(frames):
+            await self.push_audio_delta(response_id)
+        for ws in list(self.sockets):
+            await ws.send(
+                json.dumps(
+                    {
+                        "type": "response.done",
+                        "response": {"id": response_id, "status": "completed"},
+                    }
+                )
+            )
 
     async def _continue(self, ws: Any) -> None:
         resp = "resp_cont"

@@ -33,7 +33,9 @@ def sha256(path: Path) -> str:
 
 def is_link(path: Path) -> bool:
     st = path.lstat()
-    reparse = getattr(st, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+    reparse = getattr(st, "st_file_attributes", 0) & getattr(
+        stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400
+    )
     return path.is_symlink() or bool(reparse)
 
 
@@ -75,7 +77,9 @@ def main() -> int:
     copied = scan(dest)
     problems = [r for r in files if r not in copied]
     problems += [
-        r for r, p in copied.items() if r not in src_info or (p.stat().st_size, sha256(p)) != src_info[r]
+        r
+        for r, p in copied.items()
+        if r not in src_info or (p.stat().st_size, sha256(p)) != src_info[r]
     ]
     if problems or len(copied) != len(files):
         raise SystemExit(f"verification FAILED: {problems[:5]}")
@@ -84,7 +88,9 @@ def main() -> int:
         "source_name": src.name,
         "file_count": len(files),
         "total_bytes": sum(s for s, _ in src_info.values()),
-        "files": {r: {"bytes": s, "sha256": h} for r, (s, h) in sorted(src_info.items())},
+        "files": {
+            r: {"bytes": s, "sha256": h} for r, (s, h) in sorted(src_info.items())
+        },
     }
     (dest / MANIFEST).write_text(json.dumps(manifest, indent=1), encoding="utf-8")
     print(f"OK {len(files)} files, {manifest['total_bytes']} bytes -> {dest}")

@@ -83,6 +83,7 @@ class EmotionEngine:
         load_timeout_s: float = 10.0,
         max_consecutive_failures: int = 3,
         ui_min_interval_s: float = 0.25,
+        recovery_delays_s: tuple[float, ...] = (5.0, 15.0, 45.0),
     ) -> None:
         if queue_size < 1:
             raise ValueError("queue_size must be >= 1")
@@ -96,6 +97,9 @@ class EmotionEngine:
         self._load_timeout = load_timeout_s
         self._max_failures = max_consecutive_failures
         self._ui_interval = ui_min_interval_s
+        self._recovery_delays = recovery_delays_s
+        self._recovery: asyncio.Task[None] | None = None
+        self.recoveries = 0
         self._mode = EmotionMode.OFF
         self._state = ModelState.OFF
         self._reason: str | None = None
@@ -203,6 +207,11 @@ class EmotionEngine:
         self._mode = EmotionMode.OFF
         self._epoch += 1
         self._drop_queue()
+        recovery, self._recovery = self._recovery, None
+        if recovery is not None:
+            recovery.cancel()
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await recovery
         worker, self._worker = self._worker, None
         if worker is not None:
             worker.cancel()
@@ -278,6 +287,51 @@ class EmotionEngine:
         state = ModelState.ERROR if self._failures >= self._max_failures else ModelState.DEGRADED
         self._set_state(state, "INFERENCE_FAILED")
         await self._emit_status()
+        if state is ModelState.ERROR and self._recovery_delays and self._recovery is None:
+            self._recovery = asyncio.create_task(
+                self._recover(epoch), name="relay-emotion-recovery"
+            )
+
+    def _superseded(self, epoch: int) -> bool:
+        return epoch != self._epoch or self._mode is EmotionMode.OFF
+
+    async def _recover(self, epoch: int) -> None:
+        """Bounded self-healing after ERROR: rebuild the adapter with growing back-off.
+
+        Voice is never involved. A user switching the mode (epoch change) cancels recovery; after
+        the last attempt the engine stays in ERROR until the mode is toggled again.
+        """
+        try:
+            for delay in self._recovery_delays:
+                await asyncio.sleep(delay)
+                if self._superseded(epoch):
+                    return
+                old, self._adapter = self._adapter, None
+                if old is not None:
+                    with contextlib.suppress(Exception):
+                        await old.close()
+                adapter = self._adapter_factory()
+                try:
+                    await asyncio.wait_for(adapter.load(), self._load_timeout)
+                except Exception:
+                    with contextlib.suppress(Exception):
+                        await adapter.close()
+                    logger.info("emotion recovery attempt failed")
+                    continue
+                if self._superseded(epoch):
+                    await adapter.close()
+                    return
+                self._adapter = adapter
+                self._failures = 0
+                self.recoveries += 1
+                self._set_state(ModelState.READY, None)
+                self._worker = asyncio.create_task(self._run(epoch), name="relay-emotion-worker")
+                self._recovery = None
+                await self._emit_status()
+                return
+        finally:
+            if epoch == self._epoch and self._state is not ModelState.READY:
+                self._recovery = None  # exhausted: stays in ERROR until the mode is toggled
 
     def _normalize(
         self,

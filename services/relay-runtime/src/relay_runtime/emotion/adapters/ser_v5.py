@@ -26,7 +26,7 @@ import sys
 from pathlib import Path
 from typing import Any, Final
 
-from relay_runtime.emotion.adapters.ser_v5_worker import FLAG_GAP, HEADER, MAGIC
+from relay_runtime.emotion.adapters.ser_v5_worker import FLAG_GAP, HEADER, MAGIC, STRIDE_SHIFT
 from relay_runtime.emotion.contract import (
     AudioWindow,
     ManifestArtifact,
@@ -54,6 +54,12 @@ LABELS: Final[tuple[str, ...]] = (
 )
 WINDOW_MS: Final[int] = 3000
 HOP_MS: Final[int] = 500
+# Decision cadence knob: 0.5 s is the vendor-measured grid; larger strides cut CPU proportionally.
+# Runtime default: the measured step cost on a typical laptop (~0.4-0.7 s at one thread) exceeds a
+# 0.5 s budget, so scoring every second keeps the cadence regular and halves CPU. Override with
+# RELAY_EMOTION_HOP_MS=500 for the vendor grid.
+DEFAULT_RUNTIME_HOP_MS: Final[int] = 1000
+ALLOWED_HOPS_MS: Final[frozenset[int]] = frozenset({500, 1000, 1500, 2000})
 # Relay UI heuristic, NOT a calibrated threshold: 7 classes -> uniform is 0.143.
 UNCERTAIN_THRESHOLD: Final[float] = 0.30
 EXECUTABLE_SUFFIXES: Final[frozenset[str]] = frozenset(
@@ -112,7 +118,9 @@ def verify_model_dir(model_dir: Path, reviewed: dict[str, dict[str, Any]] | None
     return root
 
 
-def build_manifest(reviewed: dict[str, dict[str, Any]] | None = None) -> ModelManifest:
+def build_manifest(
+    reviewed: dict[str, dict[str, Any]] | None = None, hop_ms: int = HOP_MS
+) -> ModelManifest:
     reviewed = reviewed if reviewed is not None else load_reviewed()
     artifact = reviewed[ARTIFACT_PATH]
     return ModelManifest(
@@ -136,7 +144,7 @@ def build_manifest(reviewed: dict[str, dict[str, Any]] | None = None) -> ModelMa
             sample_rate_hz=16000,
             channels=1,
             window_ms=WINDOW_MS,
-            hop_ms=HOP_MS,
+            hop_ms=hop_ms,
         ),
         preprocessing_version="whisper-log-mel80+silero-vad-v5+prosody/ser_v5_runtime",
         output=ManifestOutput(
@@ -166,6 +174,7 @@ class SerV5Adapter:
         model_dir: Path,
         *,
         threads: int = 1,
+        hop_ms: int = HOP_MS,
         worker_argv: list[str] | None = None,
         verify: bool = True,
     ) -> None:
@@ -174,7 +183,10 @@ class SerV5Adapter:
         self._worker_argv = worker_argv
         self._verify = verify
         self._reviewed = load_reviewed()
-        self._manifest = build_manifest(self._reviewed)
+        if hop_ms not in ALLOWED_HOPS_MS:
+            raise ValueError("hop_ms must be a multiple of 500 ms between 500 and 2000")
+        self._hop_ms = hop_ms
+        self._manifest = build_manifest(self._reviewed, hop_ms)
         self._proc: asyncio.subprocess.Process | None = None
         self._lock = asyncio.Lock()
         self._next_id = 0
@@ -278,13 +290,16 @@ class SerV5Adapter:
         if self._outstanding >= MAX_OUTSTANDING:
             raise EmotionModelUnavailableError("INFERENCE_BUSY")
         contiguous = (
-            self._last_start_ms is not None and window.start_mono_ms - self._last_start_ms == HOP_MS
+            self._last_start_ms is not None
+            and window.start_mono_ms - self._last_start_ms == self._hop_ms
         )
         self._last_start_ms = window.start_mono_ms
         self._next_id = (self._next_id + 1) & 0xFFFFFFFF
         request_id = self._next_id
         samples = len(window.pcm_mono) // 2
-        header = HEADER.pack(MAGIC, request_id, samples, 0 if contiguous else FLAG_GAP)
+        stride = self._hop_ms * 16  # new samples since the previous window (16 kHz)
+        flags = (stride << STRIDE_SHIFT) | (0 if contiguous else FLAG_GAP)
+        header = HEADER.pack(MAGIC, request_id, samples, flags)
         writing = True
         try:
             async with self._lock:
