@@ -75,11 +75,13 @@ async def test_two_consecutive_turns_get_distinct_turn_ids_and_audio_per_turn(
         for i in range(3):
             h.session.push_audio(frame(i))
         await until(lambda: appended(server) >= 3)  # the provider has really heard the user
-        await server.respond("resp_a")
+        await server.respond("resp_a", done=False)  # assistant is still speaking: a real barge-in
         await until(lambda: len(h.audio_out) >= 3)
         first_turn = {f.turn_id for f in h.audio_out}
         assert len(first_turn) == 1
         await h.session.interrupt()
+        await until(lambda: bool(server.of("response.cancel")))
+        await until(lambda: server.active_response is None)  # provider acknowledged the cancel
         before = len(h.audio_out)
         heard = appended(server)
         for i in range(3, 6):

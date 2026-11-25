@@ -37,6 +37,7 @@ class MockRealtimeServer:
     url: str = ""
     _tool_sent: bool = False
     sockets: list[Any] = field(default_factory=list)
+    active_response: str | None = None  # a response still streaming (no response.done yet)
 
     async def start(self) -> None:
         self._server = await websockets.serve(self._handle, "127.0.0.1", 0)
@@ -108,6 +109,17 @@ class MockRealtimeServer:
                         return
                 elif etype == "response.create":
                     await self._continue(ws)
+                elif etype == "response.cancel" and self.active_response:
+                    # Like OpenAI: a cancelled in-flight response ends with done(cancelled).
+                    rid, self.active_response = self.active_response, None
+                    await ws.send(
+                        json.dumps(
+                            {
+                                "type": "response.done",
+                                "response": {"id": rid, "status": "cancelled"},
+                            }
+                        )
+                    )
         except websockets.ConnectionClosed:
             return
 
@@ -126,13 +138,16 @@ class MockRealtimeServer:
             except websockets.ConnectionClosed:
                 continue  # the client already closed this socket (session ended)
 
-    async def respond(self, response_id: str = "resp_n", frames: int = 3) -> None:
+    async def respond(
+        self, response_id: str = "resp_n", frames: int = 3, *, done: bool = True
+    ) -> None:
         """Test hook: a complete spoken response (audio + transcript + done) on every socket."""
         for ws in list(self.sockets):
             await ws.send(json.dumps({"type": "response.created", "response": {"id": response_id}}))
         for _ in range(frames):
             await self.push_audio_delta(response_id)
-        for ws in list(self.sockets):
+        self.active_response = None if done else response_id
+        for ws in list(self.sockets if done else []):
             await ws.send(
                 json.dumps(
                     {
