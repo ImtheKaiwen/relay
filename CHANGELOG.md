@@ -71,3 +71,12 @@ Henüz yayınlanmış bir sürüm yoktur; doğrulanmamış bir release oluşturu
 
 ### Added
 - Ayarlar > Yerel duygu modeli: model klasörü ve Python seçimi (yerel OS diyaloğu), doğrulama, kalıcı ayar.
+
+## [Unreleased] — WP-04.2
+
+### Changed
+- Duygu analizi kullanılamıyorsa gösterge nedenini ve nerede düzeltileceğini söyler (Ayarlar > Yerel duygu modeli) ve ayarları açan düğme sunar.
+- Son "Yalnız göster (yerel)" tercihi kaydedilir ve çalışma ortamı yeniden başladıktan sonra yeniden uygulanır.
+
+### Fixed
+- Installer smoke betiğindeki kaldırma yarışı (CI'da aralıklı `shortcut remains` hatası).

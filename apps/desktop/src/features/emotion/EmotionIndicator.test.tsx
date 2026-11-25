@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
 import type { EmotionObservation, EmotionStatus } from "../../shared/api/contracts";
 import { EmotionIndicator } from "./EmotionIndicator";
 
@@ -72,5 +73,32 @@ describe("EmotionIndicator (real model states)", () => {
     );
     expect(screen.getByText(/TEST ADAPTÖRÜ/)).toBeTruthy();
     expect(screen.getByText("Tahmini ses tonu: test_class_a")).toBeTruthy();
+  });
+
+  it("tells the user where to fix a missing model folder and offers to open Settings", async () => {
+    const open = vi.fn();
+    render(
+      <EmotionIndicator
+        status={{ ...ready, model_state: "unavailable", reason: "MODEL_NOT_PROVIDED" }}
+        observation={null}
+        onOpenSettings={open}
+      />,
+    );
+    expect(screen.getByText(/model klasörü seçilmedi \(Ayarlar > Yerel duygu modeli\)/)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Yerel duygu modeli ayarlarını aç" }));
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows no settings shortcut while the model works or analysis is off", () => {
+    const { rerender } = render(<EmotionIndicator status={ready} observation={null} onOpenSettings={vi.fn()} />);
+    expect(screen.queryByRole("button")).toBeNull();
+    rerender(
+      <EmotionIndicator
+        status={{ ...ready, mode: "off", model_state: "off" }}
+        observation={null}
+        onOpenSettings={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });

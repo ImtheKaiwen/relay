@@ -19,6 +19,8 @@ interface Props {
   model: { providerId: string; modelId: string } | null;
   modelIssue: string | null;
   onRestartRuntime: () => void;
+  /** Remember the last local-analysis choice so a restart can re-apply it. */
+  onEmotionMode: (mode: "off" | "visual_only") => void;
 }
 
 /** S6 — appearance, OpenAI key, emotion/privacy, diagnostics, about. */
@@ -31,6 +33,7 @@ export function Settings({
   model,
   modelIssue,
   onRestartRuntime,
+  onEmotionMode,
 }: Props) {
   const { state, getClient, runtimeStatus, reconnect } = runtime;
   const [emotionError, setEmotionError] = useState<string | null>(null);
@@ -53,6 +56,7 @@ export function Settings({
       .catch(() => null);
     if (!result) setEmotionError("RUNTIME_UNAVAILABLE");
     else if (!result.ok) setEmotionError(result.error_code ?? "default");
+    else if (next !== "adaptive") onEmotionMode(next);
   };
 
   const restart = async () => {

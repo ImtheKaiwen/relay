@@ -4,6 +4,8 @@ import { tr } from "../../shared/i18n/tr";
 interface Props {
   status: EmotionStatus | null;
   observation: EmotionObservation | null;
+  /** Opens Settings (Yerel duygu modeli) when the model cannot be used. */
+  onOpenSettings?: (() => void) | undefined;
 }
 
 /**
@@ -11,7 +13,7 @@ interface Props {
  * labels are shown only as the model's own identifiers, and the TEST adapter is
  * always visibly marked as not being an emotion model.
  */
-export function EmotionIndicator({ status, observation }: Props) {
+export function EmotionIndicator({ status, observation, onOpenSettings }: Props) {
   let text: string;
   if (!status || status.mode === "off") text = tr.emotion.off;
   else if (status.model_state === "loading") text = tr.emotion.loading;
@@ -35,6 +37,13 @@ export function EmotionIndicator({ status, observation }: Props) {
       <p aria-live="polite" style={{ margin: 0 }}>
         {text}
       </p>
+      {status?.mode !== "off" && status?.model_state === "unavailable" && onOpenSettings && (
+        <div>
+          <button type="button" className="btn" onClick={onOpenSettings}>
+            {tr.emotion.openSettings}
+          </button>
+        </div>
+      )}
       {status?.mode === "visual_only" && status.model_state === "ready" && (
         <p className="caption">{tr.emotion.estimateNote}</p>
       )}

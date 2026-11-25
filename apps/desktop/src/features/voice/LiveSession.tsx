@@ -24,10 +24,11 @@ import { VoiceOrb } from "./VoiceOrb";
 interface Props {
   runtime: RuntimeController;
   model: { providerId: string; modelId: string } | null;
+  onOpenSettings?: () => void;
 }
 
 /** S4 — live screen: orb, transcript, tool activity, approvals, tasks, emotion. */
-export function LiveSession({ runtime, model }: Props) {
+export function LiveSession({ runtime, model, onOpenSettings }: Props) {
   const { state, dispatch, getClient, setAudioHandler } = runtime;
   const micLevel = useRef<number>(0) as LevelRef;
   const outputLevel = useRef<number>(0) as LevelRef;
@@ -300,7 +301,11 @@ export function LiveSession({ runtime, model }: Props) {
               ))}
             </section>
             <TasksPanel tasks={state.tasks} />
-            <EmotionIndicator status={state.emotionStatus} observation={state.emotionObservation} />
+            <EmotionIndicator
+              status={state.emotionStatus}
+              observation={state.emotionObservation}
+              onOpenSettings={onOpenSettings}
+            />
           </aside>
         </div>
       </div>

@@ -48,6 +48,16 @@ function Uninstall() {
   Fail "uninstall did not finish within $StepTimeoutSec s"
   return -1
 }
+# The NSIS uninstaller removes the install dir BEFORE it removes shortcuts and registry keys, so
+# "dir gone" is not "uninstall finished": poll the remaining artefacts instead of racing them.
+function Wait-Gone([scriptblock]$StillThere, [int]$Seconds = 20) {
+  $deadline = (Get-Date).AddSeconds($Seconds)
+  while ((Get-Date) -lt $deadline) {
+    if (-not (& $StillThere)) { return $true }
+    Start-Sleep -Milliseconds 300
+  }
+  return -not (& $StillThere)
+}
 function Relay-Procs() { Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Name -in 'relay-desktop','relay-runtime' } }
 
 Write-Host "== precondition: remove any previous install"
@@ -79,7 +89,7 @@ if ($KeepRunningCheck) {
 
 $t2 = Step 'uninstall' { $script:ec = Uninstall }
 if ($ec -ne 0) { Fail "uninstall exit=$ec" }
-Start-Sleep -Seconds 2
+$null = Wait-Gone { (Test-Path $lnk) -or (Test-Path $uninstKey) }
 if (Test-Path $installDir) {
   $left = (Get-ChildItem $installDir -Recurse -Force -ErrorAction SilentlyContinue | Measure-Object).Count
   if ($left -gt 0) { Fail "install dir has $left leftover entries" }
@@ -96,7 +106,7 @@ if (-not (Test-Path (Join-Path $installDir 'relay-desktop.exe'))) { Fail 'reinst
 $null = Uninstall
 Remove-Item $installDir -Recurse -Force -ErrorAction SilentlyContinue
 Remove-Item (Join-Path $dataDir 'user-data-canary.txt') -ErrorAction SilentlyContinue
-if (Test-Path $lnk) { Fail 'shortcut remains after final uninstall' }
+if (-not (Wait-Gone { Test-Path $lnk })) { Fail 'shortcut remains after final uninstall' }
 
 Write-Host ("SUMMARY install={0:N1}s uninstall={1:N1}s reinstall={2:N1}s failures={3}" -f $t1, $t2, $t3, $failures.Count)
 if ($failures.Count -gt 0) { exit 1 }
