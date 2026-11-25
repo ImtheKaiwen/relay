@@ -49,3 +49,15 @@ Henüz yayınlanmış bir sürüm yoktur; doğrulanmamış bir release oluşturu
 ### Fixed
 - Linux'ta sidecar kapanışında stdin okuyucu thread'inin `os._exit` fallback'ine yol açması.
 - Kaldırma sonrası Başlat menüsü kısayolunun kalma riski (NSIS hook).
+
+## [Unreleased] — WP-04 ekleri
+
+### Added
+- Ayarlar > Ses cihazları: mikrofon/hoparlör seçimi, izin durumu, 5 sn mikrofon testi ve seviye göstergesi, "ham ses" seçeneği.
+- Canlı oturumda mikrofon sağlık satırı (sinyal/sessiz, düşen çerçeve); mikrofon çıkarılınca açık hata ve serbest bırakma.
+- Duygu motoru için otomatik toparlanma; çalışma zamanı kadansı ve iş parçacığı için geliştirici ayarları.
+- Yerel Türkçe duygu değerlendirme aracı (etiket yoksa metrik üretmez).
+
+### Changed
+- Duygu karar adımı varsayılanı 1 sn (ölçüme dayalı).
+- CI: build ve artifact yükleme sonucu ayrı raporlanır.

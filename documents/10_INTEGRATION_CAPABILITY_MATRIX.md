@@ -66,3 +66,16 @@ Mock olan tek parça OpenAI sunucusudur (loopback, anahtar yok, ücret yok). Gat
 | Türkçe doğruluğu | **NOT_TESTED** | — |
 | Installer'a model dahil etme | **BLOCKED_RIGHTS** | `KULLANIM.md`: yeniden dağıtım yok |
 | Adaptive (sağlayıcı bağlamı) | **BLOCKED** | sağlayıcı sözleşmesi doğrulanmadı |
+
+## 6. Ses cihazları ve hat (WP-04)
+
+| Yetenek | Durum | Kanıt |
+|---|---|---|
+| Mikrofon listeleme/seçme, izin durumu, kopma algılama | **MOCK_VERIFIED** (fake `getUserMedia`/`enumerateDevices`); gerçek cihaz **NOT_TESTED** | `audioPipeline.test.ts`, `AudioDevices.test.tsx` |
+| Çıkış cihazı (`setSinkId`) | Destek var (Chromium 156 tarayıcı bölmesinde); **WebView2'de NOT_TESTED**; yoksa açık varsayılan çıkış fallback'i | testler: destekli/reddedilen/desteksiz |
+| Tek capture → Gateway + duygu kuyruğu | **Gerçek Gateway + stub/gerçek worker ile doğrulandı** (mock OpenAI) | `test_wp04_audio_flows.py` |
+| Barge-in, eski ses/onay iptali, oturum sonu temizliği | **Gerçek Gateway ile doğrulandı** (mock OpenAI) | aynı dosya + `test_gateway_live_integration.py` |
+| Duygu worker çökme/timeout/toparlanma | **DONE** (stub ve gerçek model) | `test_emotion_ser_v5.py` |
+| Gerçek mikrofonla uçtan uca oturum | **NOT_TESTED** | kullanıcı cihazında |
+| GPT-Live function calling | **Desteklenmiyor / belgelenmemiş** | ADR-0008 |
+

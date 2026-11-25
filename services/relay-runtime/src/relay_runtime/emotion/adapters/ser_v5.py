@@ -26,7 +26,7 @@ import sys
 from pathlib import Path
 from typing import Any, Final
 
-from relay_runtime.emotion.adapters.ser_v5_worker import FLAG_GAP, HEADER, MAGIC
+from relay_runtime.emotion.adapters.ser_v5_worker import FLAG_GAP, HEADER, MAGIC, STRIDE_SHIFT
 from relay_runtime.emotion.contract import (
     AudioWindow,
     ManifestArtifact,
@@ -54,6 +54,12 @@ LABELS: Final[tuple[str, ...]] = (
 )
 WINDOW_MS: Final[int] = 3000
 HOP_MS: Final[int] = 500
+# Decision cadence knob: 0.5 s is the vendor-measured grid; larger strides cut CPU proportionally.
+# Runtime default: the measured step cost on a typical laptop (~0.4-0.7 s at one thread) exceeds a
+# 0.5 s budget, so scoring every second keeps the cadence regular and halves CPU. Override with
+# RELAY_EMOTION_HOP_MS=500 for the vendor grid.
+DEFAULT_RUNTIME_HOP_MS: Final[int] = 1000
+ALLOWED_HOPS_MS: Final[frozenset[int]] = frozenset({500, 1000, 1500, 2000})
 # Relay UI heuristic, NOT a calibrated threshold: 7 classes -> uniform is 0.143.
 UNCERTAIN_THRESHOLD: Final[float] = 0.30
 EXECUTABLE_SUFFIXES: Final[frozenset[str]] = frozenset(
@@ -112,7 +118,9 @@ def verify_model_dir(model_dir: Path, reviewed: dict[str, dict[str, Any]] | None
     return root
 
 
-def build_manifest(reviewed: dict[str, dict[str, Any]] | None = None) -> ModelManifest:
+def build_manifest(
+    reviewed: dict[str, dict[str, Any]] | None = None, hop_ms: int = HOP_MS
+) -> ModelManifest:
     reviewed = reviewed if reviewed is not None else load_reviewed()
     artifact = reviewed[ARTIFACT_PATH]
     return ModelManifest(
@@ -136,7 +144,7 @@ def build_manifest(reviewed: dict[str, dict[str, Any]] | None = None) -> ModelMa
             sample_rate_hz=16000,
             channels=1,
             window_ms=WINDOW_MS,
-            hop_ms=HOP_MS,
+            hop_ms=hop_ms,
         ),
         preprocessing_version="whisper-log-mel80+silero-vad-v5+prosody/ser_v5_runtime",
         output=ManifestOutput(
@@ -147,6 +155,25 @@ def build_manifest(reviewed: dict[str, dict[str, Any]] | None = None) -> ModelMa
         ),
         runtime="onnxruntime-cpu",
     )
+
+
+def worker_python() -> str:
+    """Interpreter that runs the worker.
+
+    Dev: the sidecar's own interpreter. Installed (frozen) build: no interpreter and no numpy /
+    onnxruntime are bundled (model packaging is BLOCKED_RIGHTS), so an in-house tester may point
+    ``RELAY_EMOTION_PYTHON`` at an existing venv python that has relay-runtime, numpy and
+    onnxruntime installed (e.g. the repo's ``services/relay-runtime/.venv``). The model folder is
+    still hash-gated; the interpreter choice is the user's own local configuration.
+    """
+    if not getattr(sys, "frozen", False):
+        return sys.executable
+    configured = os.environ.get("RELAY_EMOTION_PYTHON", "")
+    if not configured:
+        raise EmotionModelUnavailableError("MODEL_NOT_PACKAGED")
+    if not Path(configured).is_file():
+        raise EmotionModelUnavailableError("EMOTION_PYTHON_MISSING")
+    return configured
 
 
 def _worker_env() -> dict[str, str]:
@@ -166,6 +193,7 @@ class SerV5Adapter:
         model_dir: Path,
         *,
         threads: int = 1,
+        hop_ms: int = HOP_MS,
         worker_argv: list[str] | None = None,
         verify: bool = True,
     ) -> None:
@@ -174,7 +202,10 @@ class SerV5Adapter:
         self._worker_argv = worker_argv
         self._verify = verify
         self._reviewed = load_reviewed()
-        self._manifest = build_manifest(self._reviewed)
+        if hop_ms not in ALLOWED_HOPS_MS:
+            raise ValueError("hop_ms must be a multiple of 500 ms between 500 and 2000")
+        self._hop_ms = hop_ms
+        self._manifest = build_manifest(self._reviewed, hop_ms)
         self._proc: asyncio.subprocess.Process | None = None
         self._lock = asyncio.Lock()
         self._next_id = 0
@@ -190,17 +221,15 @@ class SerV5Adapter:
 
     # ------------------------------------------------------------------ lifecycle
     async def load(self) -> None:
-        if getattr(sys, "frozen", False) and self._worker_argv is None:
-            # The PyInstaller sidecar has no interpreter to start the worker with and does not
-            # bundle numpy/onnxruntime (model packaging is BLOCKED_RIGHTS).
-            raise EmotionModelUnavailableError("MODEL_NOT_PACKAGED")
+        if self._worker_argv is None:
+            worker_python()  # fail fast with a clear code when no interpreter is available
         if self._verify:
             await asyncio.to_thread(verify_model_dir, self._dir, self._reviewed)
         await self._spawn()
 
     async def _spawn(self) -> None:
         argv = self._worker_argv or [
-            sys.executable,
+            worker_python(),
             "-I",
             "-B",
             "-m",
@@ -278,13 +307,16 @@ class SerV5Adapter:
         if self._outstanding >= MAX_OUTSTANDING:
             raise EmotionModelUnavailableError("INFERENCE_BUSY")
         contiguous = (
-            self._last_start_ms is not None and window.start_mono_ms - self._last_start_ms == HOP_MS
+            self._last_start_ms is not None
+            and window.start_mono_ms - self._last_start_ms == self._hop_ms
         )
         self._last_start_ms = window.start_mono_ms
         self._next_id = (self._next_id + 1) & 0xFFFFFFFF
         request_id = self._next_id
         samples = len(window.pcm_mono) // 2
-        header = HEADER.pack(MAGIC, request_id, samples, 0 if contiguous else FLAG_GAP)
+        stride = self._hop_ms * 16  # new samples since the previous window (16 kHz)
+        flags = (stride << STRIDE_SHIFT) | (0 if contiguous else FLAG_GAP)
+        header = HEADER.pack(MAGIC, request_id, samples, flags)
         writing = True
         try:
             async with self._lock:

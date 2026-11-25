@@ -7,6 +7,7 @@ is created here from trusted runtime state, never from UI or model text.
 from __future__ import annotations
 
 import logging
+import os
 import secrets
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -27,7 +28,11 @@ from relay_runtime.contracts.envelope import (
     SessionStartPayload,
 )
 from relay_runtime.emotion.adapters.fake import FakeEmotionAdapter
-from relay_runtime.emotion.adapters.ser_v5 import SerV5Adapter
+from relay_runtime.emotion.adapters.ser_v5 import (
+    ALLOWED_HOPS_MS,
+    DEFAULT_RUNTIME_HOP_MS,
+    SerV5Adapter,
+)
 from relay_runtime.emotion.contract import EmotionMode
 from relay_runtime.emotion.engine import EmotionEngine, EmotionEvent, ModeRequest
 from relay_runtime.emotion.inference import EmotionModelAdapter, UnavailableAdapter
@@ -60,6 +65,14 @@ class SecretHolder:
 
     def openai_key(self) -> str | None:
         return self._openai_key
+
+
+def _env_int(name: str, default: int) -> int:
+    """Developer tuning knob; invalid values fall back to the default instead of failing."""
+    try:
+        return int(os.environ.get(name, default))
+    except ValueError:
+        return default
 
 
 @dataclass(frozen=True, slots=True)
@@ -99,7 +112,13 @@ class RuntimeApp:
             source = "test_fake_adapter"
         elif options.emotion_model_dir is not None:
             model_dir = options.emotion_model_dir
-            adapter_factory = lambda: SerV5Adapter(model_dir)  # noqa: E731
+            hop_ms = _env_int("RELAY_EMOTION_HOP_MS", DEFAULT_RUNTIME_HOP_MS)
+            if hop_ms not in ALLOWED_HOPS_MS:
+                hop_ms = DEFAULT_RUNTIME_HOP_MS
+            threads = _env_int("RELAY_EMOTION_THREADS", 1)
+            adapter_factory = lambda: SerV5Adapter(  # noqa: E731
+                model_dir, hop_ms=hop_ms, threads=threads
+            )
             source = "local_emotion_model"
             # int8 model: ~0.2-0.45 s per 0.5 s step on one thread (vendor numbers); allow headroom
             # for a busy laptop, and a cold-start load of the ONNX sessions.

@@ -5,6 +5,7 @@ import type { DesktopHostClient } from "../../shared/api/hostClient";
 import { errorText, tr } from "../../shared/i18n/tr";
 import type { ThemePreference } from "../../shared/state/preferences";
 import { ApiKeySetup } from "../credentials/ApiKeySetup";
+import { AudioDevices } from "./AudioDevices";
 
 export const EMOTION_CONSENT_VERSION = "emotion-consent-v1";
 
@@ -79,6 +80,8 @@ export function Settings({ host, runtime, theme, onTheme, onChangeModel }: Props
             </button>
           </div>
         </section>
+
+        <AudioDevices />
 
         <section className="card stack" aria-labelledby="s-emotion">
           <h2 id="s-emotion">{tr.settings.emotion}</h2>

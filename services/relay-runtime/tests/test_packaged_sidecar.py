@@ -159,3 +159,57 @@ def test_packaged_sidecar_cold_start_samples(tmp_path: Path) -> None:
         "packaged sidecar spawn->ready ms (n=5, this machine; not a benchmark): "
         f"min={min(samples):.0f} median={statistics.median(samples):.0f} max={max(samples):.0f}"
     )
+
+
+@skip_unless_exe
+async def test_packaged_sidecar_reports_emotion_unavailable_not_a_crash(tmp_path: Path) -> None:
+    """Regression: the hash list must be bundled; a missing interpreter is a clean state."""
+    token = secrets.token_hex(32)
+    proc = _spawn(tmp_path)
+    try:
+        bootstrap = _bootstrap(tmp_path, token) | {"emotion_model_dir": str(tmp_path / "no-model")}
+        _send(proc, bootstrap)
+        ready = _recv(proc)
+        assert ready["type"] == "ready"
+        async with connect(f"ws://127.0.0.1:{ready['port']}/", origin=ORIGIN) as ws:  # type: ignore[arg-type]
+            await ws.send(
+                json.dumps(
+                    {
+                        "schema_version": "1.0",
+                        "request_id": "a",
+                        "type": "auth",
+                        "payload": {"token": token},
+                    }
+                )
+            )
+            assert json.loads(await ws.recv())["type"] == "auth.ok"
+            await ws.send(
+                json.dumps(
+                    {
+                        "schema_version": "1.0",
+                        "request_id": "m",
+                        "type": "emotion.set_mode",
+                        "payload": {
+                            "mode": "visual_only",
+                            "consent_version": "emotion-consent-v1",
+                            "local_analysis_consent": True,
+                            "share_with_provider_consent": False,
+                        },
+                    }
+                )
+            )
+            states: list[tuple[str, str | None]] = []
+            for _ in range(40):
+                message = json.loads(await ws.recv())
+                if message["type"] == "emotion.status":
+                    payload = message["payload"]
+                    states.append((payload["model_state"], payload["reason"]))
+                    if payload["model_state"] in {"unavailable", "error", "ready"}:
+                        break
+            assert states[-1] == ("unavailable", "MODEL_NOT_PACKAGED"), states
+        _send(proc, {"type": "shutdown", "id": 2})
+        assert _recv(proc)["ok"] is True
+        assert proc.wait(timeout=15) == 0
+    finally:
+        if proc.poll() is None:
+            proc.kill()

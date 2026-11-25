@@ -26,6 +26,7 @@ from typing import Any
 HEADER = struct.Struct("<4sIII")
 MAGIC = b"RQ01"
 FLAG_GAP = 1
+STRIDE_SHIFT = 8  # flags >> 8 = number of NEW samples since the previous window
 SAMPLE_RATE = 16000
 MAX_SAMPLES = SAMPLE_RATE * 10  # hard cap per request (model window is 3 s)
 
@@ -133,7 +134,8 @@ def main() -> int:
             refill = first or bool(flags & FLAG_GAP) or n_samples <= hop
             # Contiguous window: only the newest hop is new audio. Otherwise (first window or
             # windows were dropped) refill the 3 s buffer in a single step.
-            out = processor.push(wav if refill else wav[-hop:])
+            stride = (flags >> STRIDE_SHIFT) or hop
+            out = processor.push(wav if refill else wav[-stride:])
             if refill:
                 processor.since = 0
             first = False

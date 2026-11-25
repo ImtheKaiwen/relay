@@ -1,0 +1,7 @@
+*.wav
+*.mp3
+*.flac
+labels.csv
+reports/
+!.gitignore
+!README.md

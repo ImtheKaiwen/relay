@@ -4,6 +4,8 @@
 
 > **Merkez ilke:** Yerel model **ses tonundan bir sınıflandırma tahmini** üretir. Bu sonuç gerçek duygu, psikolojik durum veya niyetin kesin ispatı değildir. Duygu motoru sesli görüşmeden bağımsız çalışır; çalışmazsa Relay konuşmaya devam eder.
 
+> **Güncel durum (WP-04, 2026-11-24):** Model sağlandı ve yerelde çalıştırıldı; aşağıdaki §1 "bilinmeyenler" listesi tarihsel tasarım notudur — gerçek sözleşme §15–§16'dadır. Hâlâ bilinmeyenler: Türkçe doğruluk, kalibrasyon, yeniden dağıtım izni, gerçek mikrofonla davranış.
+
 ## 1. Amaç ve doğrulanması gereken önkoşullar
 
 Amaç üç parçadır: (1) arkadaşın eğitimini yaptığı modelin sürümü sabitlenmiş ve **yetkili kullanım hakkı olan** bir kopyasını Windows installer ile yerel çalıştırmak; (2) mikrofon konuşmasının ses tonu tahminini Relay UI'da güvenilir, erişilebilir bir biçimde göstermek; (3) ancak açık izin ve kalite yeterliliği varsa bu tahminleri, asistanın yanıt üslubunu değiştirmek için OpenAI'ye kısıtlı bağlam olarak aktarmak.
@@ -71,23 +73,26 @@ Ses modeli olduğunu **varsaymıyoruz**. Arkadaşın modelinin gerçek girişini
 from typing import Protocol
 from dataclasses import dataclass
 
+
 @dataclass(frozen=True)
 class AudioWindow:
     session_id: str
     turn_id: str
     start_mono_ms: int
     end_mono_ms: int
-    pcm_mono: bytes       # doğrulanmış format; mutable buffer referansı tutulmaz
+    pcm_mono: bytes  # doğrulanmış format; mutable buffer referansı tutulmaz
+
 
 @dataclass(frozen=True)
 class EmotionObservation:
     session_id: str
     turn_id: str
-    label: str | None     # None: unknown/unreliable
-    score: float | None   # 0..1; kalibrasyon kanıtı olmadan gerçek olasılık değildir
+    label: str | None  # None: unknown/unreliable
+    score: float | None  # 0..1; kalibrasyon kanıtı olmadan gerçek olasılık değildir
     quality: str
     model_version: str
     capture_end_mono_ms: int
+
 
 class EmotionInferencePort(Protocol):
     async def infer(self, window: AudioWindow) -> EmotionObservation: ...
@@ -288,3 +293,41 @@ Hepsi yerel; sayılar bu makineye ve belirtilen örnek sayısına aittir, benchm
 | Gerçek mikrofonla duygu | **NOT_TESTED** |
 | Installer'a model ekleme | **BLOCKED_RIGHTS** |
 | `adaptive` | **BLOCKED** |
+
+## 16. WP-04: gerçek ses hattında doğrulama, kadans ve dayanıklılık (2026-11-24)
+
+### 16.1 Değişiklikler
+- **Karar adımı (hop):** çalışma zamanı varsayılanı **1000 ms** (`RELAY_EMOTION_HOP_MS`, 500/1000/1500/2000). Pencere hâlâ 3 s ve modelin kendisi değişmedi; yalnız kaç adımda bir puanlanacağı. Gerekçe: bu makinede adım maliyeti bugün ~0,4–0,7 s (aşağıda) ve 0,5 s bütçeyi aşıyor; 500 ms'de pencereler düşüyor. 500 üreticinin ölçüm ızgarasıdır; yumuşatma (EMA/2 adım bekleme) ve ısınma (8 pencere) adım sayısıyla tanımlı olduğundan 1 s kadansta zaman sabitleri 2 katına çıkar. 500 ile 1000 arasında **doğruluk karşılaştırması yapılmadı** (`NOT_TESTED`; yalnız gecikme/CPU ölçüldü).
+- **Worker protokolü** yeni örnek sayısını (stride) taşır; kesintili pencerede tampon tek adımda yeniden doldurulur.
+- **Otomatik toparlanma:** ERROR'a düşen motor, ses hattına dokunmadan 5/15/45 s geri çekilmeyle worker'ı yeniden kurar (en fazla 3 deneme); mod değişimi iptal eder. 10 dakikalık bir koşuda (başka CPU yükü varken) motor ~40. sn'de ERROR'a düşüp kalmıştı; bu davranış toparlanma eklenerek düzeltildi.
+- **Değerlendirme/ölçüm araçları:** `scripts/emotion/evaluate.py` (yerel Türkçe değerlendirme), `measure_adapter.py`, `profile_steps.py`; uzun koşu: `tests/test_emotion_stability.py`.
+
+### 16.2 Ölçümler (i5-12450H, prizde, "High performance"; int8; bu makine ve bu oturum)
+Aynı makinede **oturumlar arası 3 kata varan fark** gözlendi (WP-03'te tek iş parçacığı p50 215 ms, bugün ~650 ms). Termal/arka plan yükü olduğu düşünülüyor, kök neden **tanılanmadı**. Bu yüzden her sayı koşul belirtilerek verilir.
+
+| Ölçüm | Sonuç |
+|---|---|
+| Adım maliyeti dökümü (1 iş parçacığı, n=237) | toplam p50 702 / p95 1449 ms; model 604 / 1226; VAD 45 / 101; prosodi 66 / 139. VAD her adımda 3 s'lik tamponun tamamını yeniden tarar (üretici tasarımı). 2 iş parçacığı: toplam p50 545 / p95 638 ms |
+| Hop × iş parçacığı (n=119, 2 koşu) | hop 500, 1 it.: p50 652–653, p95 706–903 ms, ~%100 çekirdek/ses-sn; hop 500, 2 it.: p50 427–466 ms, ~%190; **hop 1000, 1 it.: p50 655–657, p95 696–794 ms, ~%51**; hop 1000, 2 it.: p50 430–436 ms, ~%91–96 |
+| Gerçek model + Gateway akışı, hop 1000 (20 sn, 18 pencere) | warm p50 591 / p95 680 / max 1086 ms (n=399, ayrı test); pencere kaybı 0 |
+| Aynı, hop 500 (20 sn, 35 pencere) | p50 661 / p95 892 ms; **7 pencere taşma ile düştü** (27 inference) |
+| Ses hattı gecikmesi (mock OpenAI, 1000 frame) | duygu KAPALI p50 1,5–2,0 / p95 3,3–4,9 / max 17,7–23,0 ms; AÇIK p50 1,9–2,0 / p95 3,1–3,8 / max 30,8–32,3 ms; düşen çerçeve 0 (iki hop ayarında) |
+| **15 dk kararlılık (hop 1000)** | 45.000/45.000 çerçeve sağlayıcıya ulaştı, 0 düşen; 898 pencere → 898 inference → 898 gözlem, taşma 0, kuyruk ≤1, durum hep `ready`; gözlem yaşı (pencere sonu → olay) p50 614 / p95 758 / max 1232 ms; Python süreci RSS 66,9 → 68,3 MiB (düz), worker ağacı 213–219 MiB (düz) |
+| Besleyici zamanlama sapması (test donanımı) | 20 ms nominal; p50 29,8 / p95 47,8 / max 76,7 ms — olası neden Windows asyncio uyku çözünürlüğü (~15,6 ms, doğrulanmadı); **gerçek yakalama jitter'ı ölçülmedi** |
+| Loopback hat (mock, n=20) | capture→provider soketi p50 0,48 / p95 0,52 ms; onay→araç sonucu p50 3,21 / p95 4,33 ms; `interrupt()` p50 0,56 / p95 0,66 ms |
+
+Geçersiz sayılar: hop 500 koşusunda bir inference "8,6 Ms" ve CPU "%2" görünüyordu — bilgisayar o sırada uykuya geçmişti (toplam süre 2,5 saat), bu iki değer **atıldı**.
+
+### 16.3 Mikrofon/ses senaryoları
+| Senaryo | Durum |
+|---|---|
+| Hiç konuşmuyor / sessizlik | `silence`, etiket yok (gerçek model, sentetik sessizlik) |
+| Kısa/uzun konuşma, 3 s'den uzun | model örnek WAV'larında (İngilizce/Fransızca) çalıştı; gerçek mikrofon **NOT_TESTED** |
+| Arka plan gürültüsü / hoparlörden asistan sesi (çapraz konuşma) | **NOT_TESTED** (yankı engelleme açık; kulaklık önerilir) |
+| Mikrofon kapanması / cihaz değişimi | arayüz: kopma algılama + sıra numarası sürekliliği (sahte cihazla testli); gerçek cihaz **NOT_TESTED** |
+| Mod `off` / `visual_only` | `off`: adapter hiç oluşmaz; `visual_only`: sağlayıcıya duygu verisi gitmez |
+| Worker yavaşlıyor / çöküyor / yeniden başlıyor / oturum kapanıyor | stub ve gerçek modelle testli (ses çerçevesi gecikmesi/kaybı yok, süreç temizlenir) |
+| Tek akış | emotion pencereleri, Gateway'e giden aynı çerçevelerin birebir dilimleridir (`test_single_stream_emotion_windows_are_exact_slices_of_what_gateway_received`) |
+
+### 16.4 Türkçe değerlendirme
+Altyapı hazır (`evaluate.py`, `tests/manual/emotion-tr/`): dosya başına süre, örnekleme hızı, beklenen/tahmin, VAD/kalite sayıları, inference süresi, hata; **etiket yoksa veya <2 sınıf varsa metrik yok**. Elde etiketli Türkçe kayıt ve kullanım izni olmadığı için sonuç **`NOT_TESTED`**. Araç model örnek klasöründe (İngilizce/Fransızca, etiketsiz) çalıştırıldı: dosya düzeyi etiket (pencere çoğunluğu) üç dosyada da `neutral` çıktı; bu karışık "sakin→sinirli" kayıtlar için çoğunluk etiketi uygun bir özet değildir ve doğruluk iddiası değildir.

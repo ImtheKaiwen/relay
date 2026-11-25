@@ -73,3 +73,11 @@ Kod/test komutları README "Geliştirici kurulumu" bölümündedir; çalıştır
 - **Model kodu:** üçüncü taraf model Python kodu yalnız `ser_v5_reviewed.json` hash'leriyle bire bir eşleşiyorsa, ayrı süreçte, API anahtarı olmayan ortamla çalıştırılır. Yeni model/sürüm = yeniden statik inceleme + yeni hash listesi.
 - **Duygu UI:** yalnız modelin gerçek sınıfları gösterilir; "tahmin" dili, kalibre edilmemiş skor yüzde olarak gösterilmez; TEST adaptörü her zaman işaretlenir.
 - **Ücretli çağrı:** `.env` içinde anahtar bulunsa da ajanlar ücretli OpenAI çağrısı yapmaz; canlı test kullanıcı tarafından uygulama içinden başlatılır.
+
+## WP-04 ekleri
+
+- **Tek yakalama hattı:** mikrofon yalnız bir `startMicrophoneCapture` ile açılır; aynı çerçeveler runtime'da hem Gateway'e hem duygu kuyruğuna gider. İkinci bir `getUserMedia`/capture eklenmez. Cihaz değişiminde sıra numarası/zaman damgası `CaptureClock` ile sürer.
+- **Cihaz dürüstlüğü:** gerçek mikrofon/hoparlör oturumu yapılmadıkça `NOT_TESTED` yazılır; sahte `getUserMedia` testi gerçek donanım testi sayılmaz. Çıkış cihazı seçimi desteklenmiyorsa (`setSinkId` yok) arayüz bunu açıkça söyler ve Windows varsayılanına düşer.
+- **Duygu kadansı:** çalışma zamanı varsayılanı karar adımı 1 s'dir (`RELAY_EMOTION_HOP_MS`, 500 üreticinin ölçüm ızgarasıdır); ölçülmeden değiştirilmez. Duygu hatası ses hattını etkilemez; ERROR'dan sınırlı otomatik toparlanma vardır.
+- **Artifact ve build ayrı raporlanır:** CI'da installer derlenip duman testinden geçmesi ile artifact'ın indirilebilir olması aynı şey değildir; kota yüzünden yükleme düşerse bu görünür biçimde belirtilir.
+- **Yerel Türkçe değerlendirme:** ses kayıtları `tests/manual/emotion-tr/` altında kalır ve git'e girmez; etiket yoksa metrik üretilmez (`NOT_TESTED`).

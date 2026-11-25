@@ -72,7 +72,12 @@ fn launch_config(data_dir: PathBuf) -> SidecarLaunch {
         allowed_origins,
         allow_live,
         emotion_dev_preview: false,
-        emotion_model_dir: packaged_emotion_model_dir(&exe_dir),
+        // In-house/local testing: RELAY_EMOTION_MODEL_DIR may point at an external model folder.
+        // The runtime still verifies every file against reviewed SHA-256 hashes before use, and
+        // nothing is bundled or uploaded. Without it, the bundled resource folder (if any) is used.
+        emotion_model_dir: std::env::var_os("RELAY_EMOTION_MODEL_DIR")
+            .map(PathBuf::from)
+            .or_else(|| packaged_emotion_model_dir(&exe_dir)),
     }
 }
 

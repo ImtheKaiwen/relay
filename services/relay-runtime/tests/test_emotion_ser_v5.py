@@ -26,6 +26,7 @@ from relay_runtime.emotion.adapters.ser_v5 import (
     build_manifest,
     load_reviewed,
     verify_model_dir,
+    worker_python,
 )
 from relay_runtime.emotion.contract import AudioWindow, EmotionMode, ModelState
 from relay_runtime.emotion.engine import CONSENT_VERSION, EmotionEngine, EmotionEvent, ModeRequest
@@ -309,3 +310,114 @@ async def test_real_model_silence_is_not_an_emotion() -> None:
             assert result.label is None and result.quality in {"silence", "out_of_domain"}
     finally:
         await adapter.close()
+
+
+async def test_hop_stride_is_sent_to_the_worker_and_validated() -> None:
+    """The worker must know how many NEW samples a contiguous window carries (flags >> 8)."""
+    echo = (
+        "import struct,sys,json\n"
+        "H=struct.Struct('<4sIII')\n"
+        "print(json.dumps({'type':'ready','labels':['angry','disgust','fear','happy','neutral',"
+        "'sad','surprise'],'load_ms':1}),flush=True)\n"
+        "i=sys.stdin.buffer\n"
+        "while True:\n"
+        " h=i.read(H.size)\n"
+        " if len(h)<H.size: break\n"
+        " _,rid,n,f=H.unpack(h); i.read(n*2)\n"
+        " print(json.dumps({'id':rid,'ok':True,'label':'neutral','score':(f>>8)/100000,"
+        "'quality':'usable'}),flush=True)\n"
+    )
+    adapter = SerV5Adapter(
+        Path("."), hop_ms=1000, worker_argv=[sys.executable, "-c", echo], verify=False
+    )
+    assert adapter.manifest.input.hop_ms == 1000
+    await adapter.load()
+    try:
+        first = await adapter.infer(AudioWindow("s", 1, 0, 3000, pcm(3000)))
+        second = await adapter.infer(AudioWindow("s", 1, 1000, 4000, pcm(3000)))
+        assert first.score == pytest.approx(0.16)  # 1000 ms * 16 samples/ms = 16000 -> 0.16
+        assert second.score == pytest.approx(0.16)
+    finally:
+        await adapter.close()
+    with pytest.raises(ValueError, match="hop_ms"):
+        SerV5Adapter(Path("."), hop_ms=700)
+
+
+async def test_engine_recovers_from_error_with_a_fresh_worker_and_audio_resumes() -> None:
+    modes = iter(["hang_forever", "ok"])
+    sink = Sink()
+    engine = EmotionEngine(
+        lambda: stub_adapter(next(modes, "ok")),
+        sink,
+        source="local_emotion_model",
+        inference_timeout_s=0.15,
+        max_consecutive_failures=2,
+        recovery_delays_s=(0.1, 0.1),
+        ui_min_interval_s=0.0,
+    )
+    await engine.set_mode(VISUAL)
+    engine.bind_session("s1", 1)
+    for i in range(3):
+        engine.submit(win(i))
+        await asyncio.sleep(0.2)
+    deadline = asyncio.get_running_loop().time() + 5
+    while engine.recoveries == 0 and asyncio.get_running_loop().time() < deadline:
+        engine.submit(win(9))
+        await asyncio.sleep(0.05)
+    assert engine.recoveries == 1 and engine.model_state is ModelState.READY
+    seen = len([e for e in sink.events if e.kind == "emotion.observation"])
+    engine.submit(win(10))
+    await asyncio.sleep(0.4)
+    assert len([e for e in sink.events if e.kind == "emotion.observation"]) > seen
+    states = [e.payload["model_state"] for e in sink.events if e.kind == "emotion.status"]
+    assert "error" in states and states[-1] == "ready"
+    await engine.close()
+
+
+async def test_recovery_gives_up_and_toggling_the_mode_cancels_it() -> None:
+    engine = EmotionEngine(
+        lambda: stub_adapter("hang_forever"),
+        Sink(),
+        source="local_emotion_model",
+        inference_timeout_s=0.1,
+        max_consecutive_failures=1,
+        recovery_delays_s=(0.05,),
+    )
+    await engine.set_mode(VISUAL)
+    engine.bind_session("s1", 1)
+    engine.submit(win(0))
+    await asyncio.sleep(0.9)
+    assert engine.model_state is ModelState.ERROR and engine.recoveries == 0  # stays in ERROR
+    await engine.set_mode(OFF)
+    assert engine.model_state is ModelState.OFF
+    await engine.close()
+
+
+def test_worker_python_resolution_for_dev_and_installed_builds(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.delattr(sys, "frozen", raising=False)
+    assert worker_python() == sys.executable
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.delenv("RELAY_EMOTION_PYTHON", raising=False)
+    with pytest.raises(EmotionModelUnavailableError, match="MODEL_NOT_PACKAGED"):
+        worker_python()
+    monkeypatch.setenv("RELAY_EMOTION_PYTHON", str(tmp_path / "missing.exe"))
+    with pytest.raises(EmotionModelUnavailableError, match="EMOTION_PYTHON_MISSING"):
+        worker_python()
+    fake = tmp_path / "python.exe"
+    fake.write_bytes(b"")
+    monkeypatch.setenv("RELAY_EMOTION_PYTHON", str(fake))
+    assert worker_python() == str(fake)
+
+
+async def test_adapter_factory_failure_marks_emotion_unavailable_without_raising() -> None:
+    def broken() -> SerV5Adapter:
+        raise FileNotFoundError("reviewed hash list missing")
+
+    sink = Sink()
+    engine = EmotionEngine(broken, sink, source="local_emotion_model")
+    result = await engine.set_mode(VISUAL)  # must not raise into the WebSocket handler
+    assert result.ok is True
+    assert engine.model_state is ModelState.UNAVAILABLE
+    await engine.close()

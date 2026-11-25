@@ -48,3 +48,40 @@ export function savePreferences(prefs: Preferences): void {
     /* storage unavailable: preferences simply do not persist */
   }
 }
+
+
+/** Audio device choices (ids only; never audio). Separate key so theme/model prefs are untouched. */
+export interface AudioPrefs {
+  /** null = system default device. */
+  micDeviceId: string | null;
+  speakerDeviceId: string | null;
+  /** true: noise suppression and auto gain off (echo cancellation stays on). */
+  rawAudio: boolean;
+}
+
+const AUDIO_KEY = "relay.audio.v1";
+const AUDIO_DEFAULTS: AudioPrefs = { micDeviceId: null, speakerDeviceId: null, rawAudio: false };
+
+export function loadAudioPrefs(): AudioPrefs {
+  try {
+    const raw = window.localStorage.getItem(AUDIO_KEY);
+    if (!raw) return AUDIO_DEFAULTS;
+    const value = JSON.parse(raw) as Record<string, unknown>;
+    const id = (v: unknown): string | null => (typeof v === "string" && v ? v.slice(0, 256) : null);
+    return {
+      micDeviceId: id(value.micDeviceId),
+      speakerDeviceId: id(value.speakerDeviceId),
+      rawAudio: value.rawAudio === true,
+    };
+  } catch {
+    return AUDIO_DEFAULTS;
+  }
+}
+
+export function saveAudioPrefs(prefs: AudioPrefs): void {
+  try {
+    window.localStorage.setItem(AUDIO_KEY, JSON.stringify(prefs));
+  } catch {
+    /* storage unavailable: choices only last for this run */
+  }
+}
