@@ -15,6 +15,11 @@ hiddenimports = (
     + collect_submodules("kaiwen_agent")
     + collect_submodules("websockets")
     + collect_submodules("relay_runtime")
+    # Emotion worker (this exe re-launched with --emotion-worker): numpy + onnxruntime are bundled.
+    # The vendor 'ser' package is NOT bundled: it is imported from the hash-verified model folder,
+    # so the stdlib modules it uses are listed explicitly.
+    + collect_submodules("onnxruntime")
+    + ["numpy", "dataclasses", "json", "math", "pathlib", "wave", "struct"]
 )
 
 excludes = [
@@ -29,9 +34,6 @@ excludes = [
     "redis",
     "starlette",
     "uvicorn",
-    # Local SER worker deps: model packaging is BLOCKED_RIGHTS, so they are not bundled.
-    "numpy",
-    "onnxruntime",
 ]
 
 a = Analysis(

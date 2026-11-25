@@ -157,23 +157,30 @@ def build_manifest(
     )
 
 
-def worker_python(configured: str | None = None) -> str:
-    """Interpreter that runs the worker.
+WORKER_MODULE: Final[str] = "relay_runtime.emotion.adapters.ser_v5_worker"
+#: First argument that turns the frozen sidecar executable into the emotion worker.
+WORKER_FLAG: Final[str] = "--emotion-worker"
 
-    Dev: the sidecar's own interpreter. Installed (frozen) build: no interpreter and no numpy /
-    onnxruntime are bundled (model packaging is BLOCKED_RIGHTS), so an in-house tester may point
-    ``RELAY_EMOTION_PYTHON`` at an existing venv python that has relay-runtime, numpy and
-    onnxruntime installed (e.g. the repo's ``services/relay-runtime/.venv``). The model folder is
-    still hash-gated; the interpreter choice is the user's own local configuration.
+
+def worker_command(model_dir: Path, threads: int, configured: str | None = None) -> list[str]:
+    """argv of the isolated worker process.
+
+    * Installed (frozen) build, normal case: the sidecar executable itself is started again with
+      ``--emotion-worker`` (numpy/onnxruntime are bundled; no Python install, venv or path needed).
+    * Development: ``python -I -B -m <worker module>`` with the sidecar's own interpreter.
+    * Developer override: an explicit interpreter (Settings in developer mode, or
+      ``RELAY_EMOTION_PYTHON`` for a frozen build); it must exist.
+    The model folder is hash-gated in every case and the worker gets an allow-list environment.
     """
-    if configured is None and not getattr(sys, "frozen", False):
-        return sys.executable
-    configured = configured or os.environ.get("RELAY_EMOTION_PYTHON", "")
-    if not configured:
-        raise EmotionModelUnavailableError("MODEL_NOT_PACKAGED")
-    if not Path(configured).is_file():
-        raise EmotionModelUnavailableError("EMOTION_PYTHON_MISSING")
-    return configured
+    frozen = bool(getattr(sys, "frozen", False))
+    explicit = configured or (os.environ.get("RELAY_EMOTION_PYTHON") if frozen else None)
+    if explicit:
+        if not Path(explicit).is_file():
+            raise EmotionModelUnavailableError("EMOTION_PYTHON_MISSING")
+        return [explicit, "-I", "-B", "-m", WORKER_MODULE, str(model_dir), str(threads)]
+    if frozen:
+        return [sys.executable, WORKER_FLAG, str(model_dir), str(threads)]
+    return [sys.executable, "-I", "-B", "-m", WORKER_MODULE, str(model_dir), str(threads)]
 
 
 def _worker_env() -> dict[str, str]:
@@ -224,23 +231,13 @@ class SerV5Adapter:
     # ------------------------------------------------------------------ lifecycle
     async def load(self) -> None:
         if self._worker_argv is None:
-            worker_python(
-                self._python
-            )  # fail fast with a clear code when no interpreter is available
+            worker_command(self._dir, self._threads, self._python)  # fail fast on a bad override
         if self._verify:
             await asyncio.to_thread(verify_model_dir, self._dir, self._reviewed)
         await self._spawn()
 
     async def _spawn(self) -> None:
-        argv = self._worker_argv or [
-            worker_python(self._python),
-            "-I",
-            "-B",
-            "-m",
-            "relay_runtime.emotion.adapters.ser_v5_worker",
-            str(self._dir),
-            str(self._threads),
-        ]
+        argv = self._worker_argv or worker_command(self._dir, self._threads, self._python)
         kwargs: dict[str, Any] = {}
         if sys.platform == "win32":
             kwargs["creationflags"] = 0x08000000  # CREATE_NO_WINDOW

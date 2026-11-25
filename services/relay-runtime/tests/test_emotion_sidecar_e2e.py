@@ -7,7 +7,7 @@ English/French sample recording, so this proves the plumbing and that labels are
 classes; it says NOTHING about Turkish accuracy and is NOT a real-microphone test.
 
 Runs against ``python -m relay_runtime`` and, when RELAY_RUNTIME_EXE is set, the frozen sidecar too
-(then the worker uses RELAY_EMOTION_PYTHON / the repo venv interpreter).
+(the worker is then the same executable re-launched with --emotion-worker: no Python anywhere).
 """
 
 from __future__ import annotations
@@ -43,7 +43,15 @@ FRAME = 320
 
 
 def _spawn(tmp_path: Path, frozen: bool) -> subprocess.Popen[bytes]:
-    env = {k: v for k, v in os.environ.items() if not k.upper().startswith(("OPENAI", "PYTHON"))}
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if not k.upper().startswith(("OPENAI", "PYTHON", "RELAY_EMOTION", "VIRTUAL_ENV", "UV_"))
+    }
+    if frozen:  # an installed app must work with no Python reachable at all
+        env["PATH"] = os.pathsep.join(
+            part for part in env.get("PATH", "").split(os.pathsep) if "python" not in part.lower()
+        )
     argv = [EXE] if frozen and EXE else [sys.executable, "-m", "relay_runtime"]
     return subprocess.Popen(
         argv,
@@ -61,8 +69,9 @@ def _line(proc: subprocess.Popen[bytes]) -> dict[str, Any]:
 
 
 def _wav_pcm(seconds: float) -> bytes:
-    assert MODEL_DIR is not None
-    path = Path(MODEL_DIR) / "ser/demo/samples/en_calm_then_angry_car.wav"
+    # The installed model has no sample audio (it is not shipped); use the developer copy's samples.
+    base = Path(os.environ.get("RELAY_EMOTION_SAMPLE_DIR") or MODEL_DIR or "")
+    path = base / "ser/demo/samples/en_calm_then_angry_car.wav"
     with wave.open(str(path)) as handle:
         return handle.readframes(int(handle.getframerate() * seconds))
 
@@ -105,9 +114,6 @@ def test_real_model_produces_observations_over_the_real_ws(tmp_path: Path, froze
         "allowed_origins": [ORIGIN],
         "emotion_model_dir": MODEL_DIR,
     }
-    if frozen:
-        python = Path(__file__).resolve().parents[1] / ".venv" / "Scripts" / "python.exe"
-        bootstrap["emotion_python"] = str(python)
     events: list[dict[str, Any]] = []
     try:
         assert proc.stdin is not None
@@ -161,7 +167,9 @@ def test_real_model_produces_observations_over_the_real_ws(tmp_path: Path, froze
 
             seq = _pump(ws, _wav_pcm(14.0), 0, events)  # ~14 s of real speech audio
             silence_from = len(events)
-            _pump(ws, struct.pack("<h", 0) * (FRAME * 250), seq, events)  # 5 s of digital silence
+            _pump(
+                ws, struct.pack("<h", 0) * (FRAME * 450), seq, events
+            )  # 9 s of digital silence (slow machines lag a few windows)
             observations = [e for e in events if e["type"] == "emotion.observation"]
             late = [e for e in events[silence_from:] if e["type"] == "emotion.observation"]
     finally:
@@ -173,6 +181,13 @@ def test_real_model_produces_observations_over_the_real_ws(tmp_path: Path, froze
         except subprocess.TimeoutExpired:
             proc.kill()
 
+    lat = sorted(o["payload"]["latency_ms"] for o in observations)
+    n_usable = len([o for o in observations if o["payload"]["label"]])
+    p50, p95 = lat[len(lat) // 2], lat[int(0.95 * (len(lat) - 1))]
+    print(
+        f"\nOBS n={len(observations)} usable={n_usable} "
+        f"latency_ms p50={p50:.0f} p95={p95:.0f} max={lat[-1]:.0f}"
+    )
     assert observations, "no emotion.observation reached the UI side of the WebSocket"
     usable = [o["payload"] for o in observations if o["payload"]["label"]]
     assert usable, [o["payload"] for o in observations][:3]

@@ -53,3 +53,7 @@ Thumbs.db
 
 # Local assistant/IDE config
 .claude/
+
+# Staged third-party model files and internal installers (never commit, never upload)
+apps/desktop/src-tauri/resources-staging/
+installers-internal/

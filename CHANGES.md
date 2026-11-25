@@ -277,3 +277,47 @@ Python 209 PASS (gerçek model dahil, ölçüm hariç), 5 skip; frontend 137 PAS
 
 ## Yapılmayanlar / açık
 Gerçek mikrofonla duygu gözlemi ve gerçek ücretli Agent testi kullanıcıda; Türkçe doğruluk bilinmiyor; model pakete dahil değil (`BLOCKED_RIGHTS`); `adaptive` kapalı.
+
+# P0 — Self-contained Emotion Engine paketleme (2026-11-25)
+
+## PR #27 kapanışı
+PR #27 (son commit `c9d6749`, 7/7 yeşil) merge edildi: `d2eb7e0e50c064061a07a09cf90f00591dfb7600`. Branch: `feat/self-contained-emotion-packaging`.
+
+## Neden kullanıcı Python ve model seçiyordu?
+Donmuş (PyInstaller) sidecar'da worker için yorumlayıcı yoktu ve numpy/onnxruntime paketlenmemişti; model de lisans nedeniyle (o zamanki karar) installer'a girmiyordu. Çözüm olarak WP-04.1'de harici klasör + `python.exe` seçici eklenmişti: geliştirici için uygun, son kullanıcı için yanlış bir deneyim.
+
+## Bağımlılık nasıl kaldırıldı?
+1. **Worker = sidecar'ın kendisi:** `relay-runtime.exe --emotion-worker <model> <threads>`; `entry.py` bu bayrağı görünce yalnız worker döngüsünü çalıştırır. Ayrı süreç, izin listeli ortam, hash-gated klasör (izolasyon korunur).
+2. **numpy + onnxruntime paketlendi** (spec `excludes`'tan çıkarıldı, `onnxruntime` alt modülleri toplandı). Vendor `ser` kodu paketlenmez; doğrulanmış model klasöründen yüklenir.
+3. **Model installer'a dahil:** `stage_emotion_model.py` yalnız `ser_v5_reviewed.json`'daki 24 dosyayı hash doğrulayarak hazırlar; `tauri.internal-model.conf.json` ile `<kurulum>\models\emotion\ser_v5_runtime`.
+4. **Arayüz:** model klasörü/python seçici ve yol girişi normal kullanıcıdan kaldırıldı (yalnız geliştirici modunda); "Duygu analizi" kartı durum + "Onar / Yeniden dene" gösterir. Kaydedilmiş harici seçim son kullanıcı sürümünde yok sayılır (dahil modeli ezemez).
+
+**Yaklaşım seçimi:** gömme (internetsiz çalışır). İndirme alternatifi seçilmedi: erişim kontrollü kurum sunucusu yok; ilk açılışta ağ/kimlik doğrulama/yarım indirme yüzeyi eklerdi; model ~97 MiB.
+
+## Boyut ve performans (bu makine)
+| | |
+|---|---|
+| Kurum içi installer | **89,84 MiB** (önceki modelsiz 12,91 MiB) |
+| Model (doğrulanmış 24 dosya) | 96,6 MiB (tam klasör 437 MiB; fp32/WAV/belgeler paketlenmedi) |
+| Runtime + bağımlılıklar | 103 MiB (önceden 30; onnxruntime 45, numpy+libs 27) |
+| Kurulu toplam | 203 MiB; kurulum 11,7–12,1 sn; kaldırma 2,5 sn |
+| İlk açılış | pencere/WebView ~0,9 sn; hatırlanan opt-in ile worker ~2 sn içinde |
+| Model yükleme | Kapalı→Hazır **853 ms** (arayüzde gözlenen; süreç başlatma + hash + ONNX) |
+| RAM | worker ~168 MiB, sidecar ~51, uygulama ~27 MiB; mod kapalıyken worker yok (0 süreç) |
+| CPU | boşta worker %0; çıkarım sırasında hop 1 s ile ~%50 çekirdek (ölçüm `09` §16) |
+| Inference gecikmesi (kurulu sidecar+kurulu model, WS, n=16) | p50 596 / p95 621 ms (başka koşuda 575/817); makine durumuna duyarlı |
+
+## Temiz kurulum doğrulaması — NE YAPILDI, NE YAPILAMADI
+Windows Sandbox/VM bu makinede yok (Home sürüm, Hyper-V yok): **gerçek temiz VM = NOT_TESTED**. Bunun yerine en yakın emülasyon: önceki kurulum kaldırıldı; yalnız yeni installer kuruldu; uygulama PYTHON*/RELAY_*/VIRTUAL_ENV/UV_* ortam değişkenleri ve PATH'ten python girdileri temizlenmiş ortamda, repo'dan bağımsız (kurulu `relay-desktop.exe`) başlatıldı; `RELAY_EMOTION_MODEL_DIR` ve `RELAY_EMOTION_PYTHON` yok.
+1. Açılıyor ✔ 2. Sidecar çalışıyor ✔ (`relay-runtime`) 3. Model kendiliğinden bulundu (`source: resource`, `bundled: true`) ✔ 4. Ayrı Python gerekmedi: süreç ağacı `relay-desktop → relay-runtime → relay-runtime --emotion-worker <kurulu model>`, kurulum klasöründe `python.exe` yok ✔ 5. Hash doğrulaması geçti ✔ 6. `visual_only` → **Hazır** ✔ (kullanıcının eski geliştirici ayarı yok sayıldı) 7. **Gerçek ONNX inference** ✔ (kurulu sidecar + kurulu model, WebSocket, gerçek örnek ses; etiketler modelin 7 sınıfından, kaynak `local_emotion_model`, sessizlikte etiket yok) 8. UI'a ulaşma: olaylar WS'de, React bileşen/reducer testleri ✔; **kurulu uygulamada mikrofondan uçtan uca = NOT_TESTED** 9. Mikrofon/OpenAI ses akışı: kod dokunulmadı, ilgili testler PASS; gerçek ücretli oturum yapılmadı 10. Yeniden başlatma: kapat-aç → worker 2 sn içinde, durum Hazır ✔ 11. Kaldırma: yönetilen model dosyaları silindi, kullanıcı verisi (ayar, veritabanı) korundu (smoke betiği doğrular) ✔.
+
+Not: tahmin gerçek mikrofon yerine modelin kendi İngilizce/Fransızca örnek kaydıyla üretildi; Türkçe doğruluk **NOT_TESTED**.
+
+## Testler
+Python 212 (gerçek model + donmuş sidecar dahil, ölçüm hariç) PASS; frontend 139 PASS; Rust 22 PASS + clippy/fmt; installer smoke (modelli ve modelsiz kontrolleri) failures=0. CI modelsiz kalır.
+
+## Açık
+Gerçek temiz VM, gerçek mikrofonla duygu gözlemi, ücretli OpenAI/Agent testi, Türkçe doğruluk; kamuya açık yeniden dağıtım yetkisi (`BLOCKED_RIGHTS` public için).
+
+**Aralıklı yavaş kaldırma (açık sorun):** son modelli installer'ın smoke koşularında 4 koşudan 1'inde kaldırma 181 sn sürüp zaman aşımına uğradı (`failures=3`); aynı installer ile hemen sonraki 2 koşu 2,4–2,5 sn'de temiz bitti. Neden **tanılanmadı** (şüphe: installer kopyalama/derleme hemen sonrası Windows Defender gerçek zamanlı taraması veya disk yarışı); WP-02'de görülen ">120 sn" ile aynı belirti olabilir. Ürün davranışı yanlış değil (dosyalar sonunda siliniyor), ama güvence verilmiyor.
+

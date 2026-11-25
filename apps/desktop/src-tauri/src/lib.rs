@@ -84,15 +84,21 @@ fn launch_config(data_dir: PathBuf) -> SidecarLaunch {
     }
 }
 
-/// Emotion model bundled as an installer resource (only present in builds whose model rights
-/// are cleared; the default installer ships without it and emotion stays "unavailable").
-fn packaged_emotion_model_dir(exe_dir: &std::path::Path) -> Option<PathBuf> {
+/// Emotion model bundled as an installer resource (`<install dir>/models/emotion/ser_v5_runtime`).
+/// Only the in-house "internal" installer contains it; the default (CI) installer ships without it.
+/// The runtime verifies every file against reviewed SHA-256 hashes before the folder is used.
+pub(crate) fn packaged_emotion_model_dir(exe_dir: &std::path::Path) -> Option<PathBuf> {
     let dir = exe_dir
-        .join("resources")
         .join("models")
         .join("emotion")
         .join("ser_v5_runtime");
     dir.is_dir().then_some(dir)
+}
+
+/// The bundled model folder next to the running executable, if this installer carries one.
+pub(crate) fn bundled_emotion_model_dir() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    packaged_emotion_model_dir(exe.parent()?)
 }
 
 /// Expected location of the packaged sidecar relative to the host executable.
