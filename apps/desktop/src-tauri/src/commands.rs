@@ -142,13 +142,31 @@ pub async fn credential_delete(state: State<'_, AppState>) -> Result<CredentialS
     .map_err(|_| "CREDENTIAL_STORE_UNAVAILABLE".to_owned())?
 }
 
-/// What the sidecar should use right now: saved choice > developer env > bundled resource.
+/// Developer-only controls (external model folder / interpreter) are hidden from normal users.
+/// Debug builds always have them; a release build only with `RELAY_DEVELOPER_UI=1`.
+pub fn developer_mode() -> bool {
+    cfg!(debug_assertions) || std::env::var("RELAY_DEVELOPER_UI").is_ok_and(|v| v == "1")
+}
+
+/// A saved external choice is honoured in developer mode only, so a stale developer setting can
+/// never override the model that ships with the installer.
+pub fn honoured_config(developer: bool, saved: &EmotionConfig) -> EmotionConfig {
+    if developer {
+        saved.clone()
+    } else {
+        EmotionConfig::default()
+    }
+}
+
+/// What the sidecar should use right now. Normal users: the bundled model (zero configuration).
+/// Developers: saved choice > `RELAY_EMOTION_MODEL_DIR` > bundled model.
 pub fn resolve_emotion_launch(saved: &EmotionConfig, launch: &SidecarLaunch) -> EmotionLaunch {
+    let saved = honoured_config(developer_mode(), saved);
     let (model_dir, _) =
-        emotion_config::effective_model_dir(saved, launch.emotion_model_dir.clone(), None);
+        emotion_config::effective_model_dir(&saved, launch.emotion_model_dir.clone(), None);
     EmotionLaunch {
         model_dir,
-        python: emotion_config::effective_python(saved, launch.emotion_python.clone()),
+        python: emotion_config::effective_python(&saved, launch.emotion_python.clone()),
     }
 }
 
@@ -160,17 +178,26 @@ pub struct EmotionConfigView {
     /// Where the folder the runtime will use comes from.
     source: Source,
     effective_model_dir: Option<String>,
+    /// The installer carries the model (internal build): nothing for the user to configure.
+    bundled: bool,
+    /// Show the developer-only external model controls.
+    developer_mode: bool,
 }
 
 fn view(state: &AppState) -> EmotionConfigView {
+    let developer = developer_mode();
     let saved = emotion_config::load(&state.data_dir);
     let env = std::env::var_os("RELAY_EMOTION_MODEL_DIR").map(PathBuf::from);
-    let (effective, source) = emotion_config::effective_model_dir(&saved, env, None);
+    let bundled = crate::bundled_emotion_model_dir();
+    let honoured = honoured_config(developer, &saved);
+    let (effective, source) = emotion_config::effective_model_dir(&honoured, env, bundled.clone());
     EmotionConfigView {
-        model_dir: saved.model_dir,
-        python: saved.python,
+        model_dir: if developer { saved.model_dir } else { None },
+        python: if developer { saved.python } else { None },
         source,
         effective_model_dir: effective.map(|p| p.to_string_lossy().into_owned()),
+        bundled: bundled.is_some(),
+        developer_mode: developer,
     }
 }
 
@@ -182,6 +209,9 @@ pub fn emotion_config_get(state: State<'_, AppState>) -> EmotionConfigView {
 /// Native folder dialog. Returns the chosen path only; nothing is saved or run.
 #[tauri::command]
 pub async fn emotion_config_pick_model_dir() -> Result<Option<String>, String> {
+    if !developer_mode() {
+        return Err("EMOTION_DEV_ONLY".to_owned());
+    }
     tauri::async_runtime::spawn_blocking(|| {
         rfd::FileDialog::new()
             .set_title("SER v5 model klasörünü seçin")
@@ -194,6 +224,9 @@ pub async fn emotion_config_pick_model_dir() -> Result<Option<String>, String> {
 
 #[tauri::command]
 pub async fn emotion_config_pick_python() -> Result<Option<String>, String> {
+    if !developer_mode() {
+        return Err("EMOTION_DEV_ONLY".to_owned());
+    }
     tauri::async_runtime::spawn_blocking(|| {
         rfd::FileDialog::new()
             .set_title("python.exe seçin (numpy, onnxruntime ve relay-runtime kurulu)")
@@ -212,6 +245,9 @@ pub async fn emotion_config_save(
     model_dir: Option<String>,
     python: Option<String>,
 ) -> Result<EmotionConfigView, String> {
+    if !developer_mode() {
+        return Err("EMOTION_DEV_ONLY".to_owned());
+    }
     let model = match model_dir.as_deref().filter(|s| !s.trim().is_empty()) {
         Some(raw) => {
             Some(emotion_config::validate_model_dir(raw).map_err(|e| e.code().to_owned())?)
@@ -248,7 +284,7 @@ pub async fn emotion_config_save(
 
 #[cfg(test)]
 mod tests {
-    use super::{runtime_sync, RuntimeSync};
+    use super::{honoured_config, runtime_sync, EmotionConfig, RuntimeSync};
 
     #[test]
     fn acknowledged_handover_is_synced() {
@@ -284,5 +320,15 @@ mod tests {
         })
         .unwrap();
         assert_eq!(json, r#"{"configured":true,"runtime":"failed"}"#);
+    }
+
+    #[test]
+    fn normal_users_ignore_a_saved_external_model_so_it_cannot_override_the_bundled_one() {
+        let saved = EmotionConfig {
+            model_dir: Some("C:/dev/model".into()),
+            python: Some("C:/dev/python.exe".into()),
+        };
+        assert_eq!(honoured_config(false, &saved), EmotionConfig::default());
+        assert_eq!(honoured_config(true, &saved), saved);
     }
 }

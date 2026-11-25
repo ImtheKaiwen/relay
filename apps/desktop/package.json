@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "tauri": "tauri",
     "build:installer": "tauri build --bundles nsis --config src-tauri/tauri.release.conf.json",
+    "build:installer:internal": "tauri build --bundles nsis --config src-tauri/tauri.release.conf.json --config src-tauri/tauri.internal-model.conf.json",
     "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",

@@ -32,6 +32,10 @@ export interface EmotionConfigView {
   python: string | null;
   source: "saved" | "env" | "resource" | "none";
   effective_model_dir: string | null;
+  /** This installer carries the emotion model (internal build): nothing to configure. */
+  bundled: boolean;
+  /** Developer-only external model controls are available. */
+  developer_mode: boolean;
 }
 
 export interface AppInfo {
@@ -147,7 +151,14 @@ export class MockHostClient implements DesktopHostClient {
     return Promise.resolve({ configured: false });
   }
   emotionConfig(): Promise<EmotionConfigView> {
-    return Promise.resolve({ model_dir: null, python: null, source: "none", effective_model_dir: null });
+    return Promise.resolve({
+      model_dir: null,
+      python: null,
+      source: "none",
+      effective_model_dir: null,
+      bundled: false,
+      developer_mode: false,
+    });
   }
   pickEmotionModelDir(): Promise<string | null> {
     return Promise.resolve(null);

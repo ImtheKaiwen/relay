@@ -59,6 +59,22 @@ export function Settings({
     else if (next !== "adaptive") onEmotionMode(next);
   };
 
+  // "Onar / Yeniden dene": stop the engine and start it again in the user's current mode.
+  const repairEmotion = async () => {
+    const client = getClient();
+    const current = state.emotionStatus?.mode ?? "off";
+    if (!client || current === "off") return;
+    const request = (mode: EmotionModeName) =>
+      client.request("emotion.set_mode", {
+        mode,
+        consent_version: EMOTION_CONSENT_VERSION,
+        local_analysis_consent: mode !== "off",
+        share_with_provider_consent: false,
+      });
+    await request("off").catch(() => null);
+    await request(current).catch(() => null);
+  };
+
   const restart = async () => {
     await host.restartRuntime().catch(() => undefined);
     reconnect();
@@ -152,6 +168,7 @@ export function Settings({
           onApplied={() => {
             reconnect();
           }}
+          onRepair={repairEmotion}
         />
 
         <section className="card stack" aria-labelledby="s-privacy">

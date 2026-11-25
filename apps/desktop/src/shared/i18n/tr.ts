@@ -255,9 +255,20 @@ export const tr = {
     micStarting: "Mikrofon açılıyor — izin penceresini kontrol edin…",
   },
   emotionModel: {
-    title: "Yerel duygu modeli",
+    title: "Duygu analizi",
     intro:
-      "Model bu kuruluma dahil değildir ve hiçbir yere yüklenmez. Kendi bilgisayarınızdaki SER v5 klasörünü seçersiniz; Relay her dosyayı gömülü SHA-256 listesiyle doğrular, uyuşmazsa kullanmaz.",
+      "Duygu modeli Relay ile birlikte gelir; Relay onu kendiliğinden bulur, doğrular ve başlatır. Kurulum, klasör veya Python seçmeniz gerekmez. Analiz yalnız bu bilgisayarda çalışır; açıp kapatmak aşağıdaki Gizlilik ve Duygu Analizi bölümündedir.",
+    stateReady: "Hazır",
+    stateLoading: "Yükleniyor",
+    stateOff: "Kapalı (açıldığında yüklenir)",
+    stateUnavailable: "Kullanılamıyor",
+    bundled: "Model: kuruluma dahil.",
+    notBundled:
+      "Model: bu kurulumda yok (modelsiz derleme). Duygu analizi kullanılamaz; sesli görüşme etkilenmez.",
+    repair: "Onar / Yeniden dene",
+    developerTitle: "Geliştirici: harici model (yalnız geliştirme)",
+    developerNote:
+      "Bu bölüm yalnız geliştirici modunda görünür. Son kullanıcının yapılandırma yapması gerekmez.",
     modelDir: "Model klasörü",
     python: "Python (numpy + onnxruntime + relay-runtime kurulu)",
     notSet: "Seçilmedi",
@@ -286,6 +297,7 @@ export const tr = {
         "Bu klasör SER v5 modeline benzemiyor (models/model_emb_int8.onnx, models/silero_vad.onnx, ser/runtime/engine.py bekleniyor).",
       EMOTION_CONFIG_WRITE_FAILED: "Ayar dosyası yazılamadı.",
       EMOTION_PICKER_FAILED: "Klasör seçici açılamadı.",
+      EMOTION_DEV_ONLY: "Bu işlem yalnız geliştirici modunda kullanılabilir.",
       RUNTIME_RESTART_FAILED: "Çalışma ortamı yeniden başlatılamadı.",
     } as Record<string, string>,
   },
