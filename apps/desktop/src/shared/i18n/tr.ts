@@ -175,7 +175,8 @@ export const tr = {
     degraded: "Analiz geçici olarak kullanılamıyor — görüşme devam eder",
     unavailable: "Analiz kullanılamıyor: model kurulu değil",
     unavailableReasons: {
-      MODEL_NOT_PROVIDED: "Analiz kullanılamıyor: bu kurulumda duygu modeli yok",
+      MODEL_NOT_PROVIDED:
+        "Analiz kullanılamıyor: model klasörü seçilmedi (Ayarlar > Yerel duygu modeli)",
       MODEL_DIR_MISSING: "Analiz kullanılamıyor: model klasörü bulunamadı",
       MODEL_FILE_MISSING: "Analiz kullanılamıyor: model dosyaları eksik",
       MODEL_INTEGRITY_FAILED: "Analiz kullanılamıyor: model dosyası doğrulanamadı (hash uyuşmuyor)",
@@ -191,6 +192,7 @@ export const tr = {
         "Analiz kullanılamıyor: bu paket duygu modeli çalışma ortamını içermiyor (yerel test için RELAY_EMOTION_PYTHON ayarlanabilir)",
       EMOTION_PYTHON_MISSING: "Analiz kullanılamıyor: RELAY_EMOTION_PYTHON ile belirtilen Python bulunamadı",
     } as Record<string, string>,
+    openSettings: "Yerel duygu modeli ayarlarını aç",
     noSpeech: "Konuşma algılanmadı",
     nonSpeech: "Konuşma dışı ses — tahmin yapılmadı",
     estimateNote:

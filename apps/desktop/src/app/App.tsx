@@ -39,7 +39,9 @@ export function App({ host: injectedHost }: { host?: DesktopHostClient }) {
     else setRoute("live");
   }, []);
 
-  // Apply an onboarding emotion opt-in once the runtime connection is open.
+  // Apply the user's emotion opt-in (onboarding, or the last Settings choice) whenever the runtime
+  // connection opens - a runtime restart resets the engine to `off`, which must not silently drop
+  // an opt-in the user already gave. Local analysis only; nothing is sent to the provider.
   const { connection } = runtime.state;
   const { getClient, refreshCatalog } = runtime;
   const catalogReady = connection === "open" && runtime.state.catalog.length > 0;
@@ -52,7 +54,9 @@ export function App({ host: injectedHost }: { host?: DesktopHostClient }) {
   useEffect(() => {
     const consent = pendingEmotion.current;
     const client = getClient();
-    if (connection !== "open" || !consent?.localAnalysis || !client) return;
+    const remembered = loadPreferences().emotionMode === "visual_only";
+    if (connection !== "open" || !client || !(consent?.localAnalysis || remembered)) return;
+    if (consent?.localAnalysis) updatePrefs({ emotionMode: "visual_only" });
     pendingEmotion.current = null;
     void client
       .request("emotion.set_mode", {
@@ -62,7 +66,7 @@ export function App({ host: injectedHost }: { host?: DesktopHostClient }) {
         share_with_provider_consent: false,
       })
       .catch(() => undefined);
-  }, [connection, getClient]);
+  }, [connection, getClient, updatePrefs]);
 
   const restartRuntime = () => {
     void host.restartRuntime().catch(() => undefined);
@@ -152,7 +156,9 @@ export function App({ host: injectedHost }: { host?: DesktopHostClient }) {
           />
         </div>
       )}
-      {route === "live" && <LiveSession runtime={runtime} model={prefs.model} />}
+      {route === "live" && (
+        <LiveSession runtime={runtime} model={prefs.model} onOpenSettings={() => setRoute("settings")} />
+      )}
       {route === "settings" && (
         <Settings
           host={host}
@@ -163,6 +169,7 @@ export function App({ host: injectedHost }: { host?: DesktopHostClient }) {
           model={prefs.model}
           modelIssue={issue}
           onRestartRuntime={restartRuntime}
+          onEmotionMode={(mode) => updatePrefs({ emotionMode: mode })}
         />
       )}
     </div>

@@ -138,6 +138,15 @@ class MockRealtimeServer:
             except websockets.ConnectionClosed:
                 continue  # the client already closed this socket (session ended)
 
+    async def send_event(self, event: dict[str, Any]) -> None:
+        """Test hook: push any provider event to every connected socket."""
+        payload = json.dumps(event)
+        for ws in list(self.sockets):
+            try:
+                await ws.send(payload)
+            except websockets.ConnectionClosed:
+                continue
+
     async def respond(
         self, response_id: str = "resp_n", frames: int = 3, *, done: bool = True
     ) -> None:

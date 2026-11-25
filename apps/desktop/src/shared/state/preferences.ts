@@ -9,10 +9,17 @@ export interface Preferences {
   theme: ThemePreference;
   onboardingCompleted: boolean;
   model: { providerId: string; modelId: string } | null;
+  /** Last local-analysis choice the user made (re-applied after a runtime restart). */
+  emotionMode: "off" | "visual_only";
 }
 
 const KEY = "relay.preferences.v1";
-const DEFAULTS: Preferences = { theme: "system", onboardingCompleted: false, model: null };
+const DEFAULTS: Preferences = {
+  theme: "system",
+  onboardingCompleted: false,
+  model: null,
+  emotionMode: "off",
+};
 
 function sanitize(value: unknown): Preferences {
   if (typeof value !== "object" || value === null) return DEFAULTS;
@@ -25,6 +32,7 @@ function sanitize(value: unknown): Preferences {
   return {
     theme,
     onboardingCompleted: raw.onboardingCompleted === true,
+    emotionMode: raw.emotionMode === "visual_only" ? "visual_only" : "off",
     model:
       model && typeof model.providerId === "string" && typeof model.modelId === "string"
         ? { providerId: model.providerId.slice(0, 128), modelId: model.modelId.slice(0, 128) }
