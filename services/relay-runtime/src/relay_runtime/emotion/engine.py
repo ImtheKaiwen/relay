@@ -182,14 +182,16 @@ class EmotionEngine:
         epoch = self._epoch
         self._set_state(ModelState.LOADING, None)
         await self._emit_status()
-        adapter = self._adapter_factory()
+        adapter: EmotionModelAdapter | None = None
         try:
+            adapter = self._adapter_factory()  # construction can fail too (missing data file)
             await asyncio.wait_for(adapter.load(), self._load_timeout)
         except Exception as error:
             reason = str(error) if str(error).isupper() else "MODEL_LOAD_FAILED"
             logger.info("emotion model unavailable: %s", reason)
-            with contextlib.suppress(Exception):
-                await adapter.close()
+            if adapter is not None:
+                with contextlib.suppress(Exception):
+                    await adapter.close()
             if epoch == self._epoch:
                 self._set_state(ModelState.UNAVAILABLE, reason)
                 await self._emit_status()
@@ -310,12 +312,14 @@ class EmotionEngine:
                 if old is not None:
                     with contextlib.suppress(Exception):
                         await old.close()
-                adapter = self._adapter_factory()
+                adapter = None
                 try:
+                    adapter = self._adapter_factory()
                     await asyncio.wait_for(adapter.load(), self._load_timeout)
                 except Exception:
-                    with contextlib.suppress(Exception):
-                        await adapter.close()
+                    if adapter is not None:
+                        with contextlib.suppress(Exception):
+                            await adapter.close()
                     logger.info("emotion recovery attempt failed")
                     continue
                 if self._superseded(epoch):

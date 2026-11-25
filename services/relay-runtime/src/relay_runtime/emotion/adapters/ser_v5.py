@@ -157,6 +157,25 @@ def build_manifest(
     )
 
 
+def worker_python() -> str:
+    """Interpreter that runs the worker.
+
+    Dev: the sidecar's own interpreter. Installed (frozen) build: no interpreter and no numpy /
+    onnxruntime are bundled (model packaging is BLOCKED_RIGHTS), so an in-house tester may point
+    ``RELAY_EMOTION_PYTHON`` at an existing venv python that has relay-runtime, numpy and
+    onnxruntime installed (e.g. the repo's ``services/relay-runtime/.venv``). The model folder is
+    still hash-gated; the interpreter choice is the user's own local configuration.
+    """
+    if not getattr(sys, "frozen", False):
+        return sys.executable
+    configured = os.environ.get("RELAY_EMOTION_PYTHON", "")
+    if not configured:
+        raise EmotionModelUnavailableError("MODEL_NOT_PACKAGED")
+    if not Path(configured).is_file():
+        raise EmotionModelUnavailableError("EMOTION_PYTHON_MISSING")
+    return configured
+
+
 def _worker_env() -> dict[str, str]:
     """Allow-list environment: the worker never sees API keys or any other secret."""
     keep = ("SYSTEMROOT", "WINDIR", "PATH", "TEMP", "TMP", "LANG", "LC_ALL")
@@ -202,17 +221,15 @@ class SerV5Adapter:
 
     # ------------------------------------------------------------------ lifecycle
     async def load(self) -> None:
-        if getattr(sys, "frozen", False) and self._worker_argv is None:
-            # The PyInstaller sidecar has no interpreter to start the worker with and does not
-            # bundle numpy/onnxruntime (model packaging is BLOCKED_RIGHTS).
-            raise EmotionModelUnavailableError("MODEL_NOT_PACKAGED")
+        if self._worker_argv is None:
+            worker_python()  # fail fast with a clear code when no interpreter is available
         if self._verify:
             await asyncio.to_thread(verify_model_dir, self._dir, self._reviewed)
         await self._spawn()
 
     async def _spawn(self) -> None:
         argv = self._worker_argv or [
-            sys.executable,
+            worker_python(),
             "-I",
             "-B",
             "-m",

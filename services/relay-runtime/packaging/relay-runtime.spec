@@ -38,7 +38,13 @@ a = Analysis(
     ["entry.py"],
     pathex=["../src"],
     binaries=[],
-    datas=[],
+    # Hash list of the reviewed emotion model files (hashes only; no model content).
+    datas=[
+        (
+            "../src/relay_runtime/emotion/adapters/ser_v5_reviewed.json",
+            "relay_runtime/emotion/adapters",
+        )
+    ],
     hiddenimports=hiddenimports,
     hookspath=[],
     runtime_hooks=[],

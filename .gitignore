@@ -50,3 +50,6 @@ Thumbs.db
 
 # --- Local third-party assets (never commit; rights not cleared for redistribution) ---
 .local/
+
+# Local assistant/IDE config
+.claude/

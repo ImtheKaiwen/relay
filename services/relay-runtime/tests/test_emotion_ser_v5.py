@@ -26,6 +26,7 @@ from relay_runtime.emotion.adapters.ser_v5 import (
     build_manifest,
     load_reviewed,
     verify_model_dir,
+    worker_python,
 )
 from relay_runtime.emotion.contract import AudioWindow, EmotionMode, ModelState
 from relay_runtime.emotion.engine import CONSENT_VERSION, EmotionEngine, EmotionEvent, ModeRequest
@@ -389,4 +390,34 @@ async def test_recovery_gives_up_and_toggling_the_mode_cancels_it() -> None:
     assert engine.model_state is ModelState.ERROR and engine.recoveries == 0  # stays in ERROR
     await engine.set_mode(OFF)
     assert engine.model_state is ModelState.OFF
+    await engine.close()
+
+
+def test_worker_python_resolution_for_dev_and_installed_builds(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.delattr(sys, "frozen", raising=False)
+    assert worker_python() == sys.executable
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.delenv("RELAY_EMOTION_PYTHON", raising=False)
+    with pytest.raises(EmotionModelUnavailableError, match="MODEL_NOT_PACKAGED"):
+        worker_python()
+    monkeypatch.setenv("RELAY_EMOTION_PYTHON", str(tmp_path / "missing.exe"))
+    with pytest.raises(EmotionModelUnavailableError, match="EMOTION_PYTHON_MISSING"):
+        worker_python()
+    fake = tmp_path / "python.exe"
+    fake.write_bytes(b"")
+    monkeypatch.setenv("RELAY_EMOTION_PYTHON", str(fake))
+    assert worker_python() == str(fake)
+
+
+async def test_adapter_factory_failure_marks_emotion_unavailable_without_raising() -> None:
+    def broken() -> SerV5Adapter:
+        raise FileNotFoundError("reviewed hash list missing")
+
+    sink = Sink()
+    engine = EmotionEngine(broken, sink, source="local_emotion_model")
+    result = await engine.set_mode(VISUAL)  # must not raise into the WebSocket handler
+    assert result.ok is True
+    assert engine.model_state is ModelState.UNAVAILABLE
     await engine.close()

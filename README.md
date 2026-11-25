@@ -15,7 +15,7 @@ Relay, Renault'a sunulması değerlendirilen marka-nötr bir **Windows masaüst�
 5. **Consent / mahremiyet**: `off` varsayılan; `visual_only` ayrı opt-in; OpenAI'ye filtrelenmiş emotion bağlamı aktaran `adaptive` için ayrıca açık opt-in. Kullanıcının canlı sesinin OpenAI'ye gönderildiği ayrıca açıklanır.
 6. **Ölçülmüş kalite**: Tahmini etiketler duygu gerçeği değildir; model yerelde çalıştırıldı (ONNX, 7 sınıf, CPU) ve ölçüldü; **Türkçe başarımı, kalibrasyonu ve yeniden dağıtım izni hâlâ doğrulanmadı**. Hiçbir aşamada kanıt olmadan PASS verilmez.
 
-## Dokümantasyon dizini (12 belge)
+## Dokümantasyon dizini (13 belge)
 
 | Belge | Sorumluluk |
 |---|---|
@@ -31,6 +31,7 @@ Relay, Renault'a sunulması değerlendirilen marka-nötr bir **Windows masaüst�
 | [10 — Integration Capability Matrix](documents/10_INTEGRATION_CAPABILITY_MATRIX.md) | Pinli kütüphanelerin doğrulanmış yetenekleri ve engeller (WP-02) |
 | [11 — Live Test Guide](documents/11_LIVE_TEST_GUIDE.md) | Kendi API anahtarınızla ilk ücretli canlı testi güvenle yapma |
 | [12 — UI Redesign Backlog](documents/12_UI_REDESIGN_BACKLOG.md) | Bilinen UI sorunları ve sonraki paketin tasarım kapsamı |
+| [13 — Real Device Test Guide](documents/13_REAL_DEVICE_TEST_GUIDE.md) | Mikrofon, hoparlör, canlı görüşme ve yerel duygu testi — adım adım |
 
 [AGENTS.md](AGENTS.md) kodlama ajanlarının uyması gereken çalışma kurallarını tanımlar. İlk okuyuş: **01 → 02 → 09 → 03/04 → 05/06 → 07/08**.
 

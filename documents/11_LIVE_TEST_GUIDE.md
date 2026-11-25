@@ -4,6 +4,8 @@
 
 > Canlı yol yalnızca mock sunucuyla doğrulandı. Gerçek OpenAI ile çalıştığı henüz **doğrulanmadı**. İlk deneme bu doğrulamanın kendisidir.
 
+> Cihaz (mikrofon/hoparlör) ve yerel duygu testlerini adım adım anlatan güncel rehber: [13 — Real Device Test Guide](13_REAL_DEVICE_TEST_GUIDE.md).
+
 ## 1. Başlamadan
 
 - **Hangi model:** araç (tool) testi için doğrulanmış tek seçenek `gpt-realtime`'dır (resmi belgelerde function calling sözleşmesi var; WP-02'de mock'ta doğrulandı). GPT-Live için function calling belgelenmemiştir, bu yüzden araç testinde kullanmayın; yalnız sesli konuşma denemesi için uygundur.

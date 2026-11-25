@@ -169,7 +169,9 @@ export const tr = {
       MODEL_PATH_ESCAPE: "Analiz kullanılamıyor: model yolu klasör dışına çıkıyor",
       MODEL_LOAD_FAILED: "Analiz kullanılamıyor: model yüklenemedi",
       MODEL_LABELS_MISMATCH: "Analiz kullanılamıyor: model etiketleri beklenenle uyuşmuyor",
-      MODEL_NOT_PACKAGED: "Analiz kullanılamıyor: bu paket duygu modeli çalışma ortamını içermiyor",
+      MODEL_NOT_PACKAGED:
+        "Analiz kullanılamıyor: bu paket duygu modeli çalışma ortamını içermiyor (yerel test için RELAY_EMOTION_PYTHON ayarlanabilir)",
+      EMOTION_PYTHON_MISSING: "Analiz kullanılamıyor: RELAY_EMOTION_PYTHON ile belirtilen Python bulunamadı",
     } as Record<string, string>,
     noSpeech: "Konuşma algılanmadı",
     nonSpeech: "Konuşma dışı ses — tahmin yapılmadı",

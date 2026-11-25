@@ -178,7 +178,7 @@ Gerçek OpenAI görüşmesi **NOT_VERIFIED** (ücretli çağrı yapılmadı); ge
 
 ## GitHub
 - Relay [#24](https://github.com/ImtheKaiwen/relay/pull/24) (SER v5 adapter) 7/7 kontrol yeşil, model ağırlığı/`.env` takipte yok → **MERGED**, `efc95ce1b570a33cdc0c7d8e4613e76db612ea41`; ana dal kontrolleri sonradan doğrulandı.
-- WP-04 dalı: `feat/wp04-real-audio-validation` (PR numarası: bkz. GitHub; bu belge PR açılmadan önce yazıldı).
+- WP-04 PR: [#25](https://github.com/ImtheKaiwen/relay/pull/25) (`feat/wp04-real-audio-validation`). Merge SHA'sı ve main kontrolleri bu bölümün sonundaki "Kapanış" notundadır.
 - Gateway/Agent'ta yeni genel hata bulunmadı; kütüphane değişikliği yok.
 
 ## Yapılanlar
@@ -202,3 +202,15 @@ Realtek mikrofon+hoparlör makinede mevcut, Windows gizlilik izni açık; paketl
 
 ## Riskler
 Gerçek mikrofon/yankı/çapraz konuşma doğrulanmadı; tarayıcı ses işlemesinin duygu modeline etkisi ölçülmedi; hop 1 s ile doğruluk karşılaştırılmadı; Türkçe doğruluk bilinmiyor; model dağıtım yetkisi ayrı; GPT-Live'da araç çağrısı belgelenmemiş (araç testi `gpt-realtime` ile); CI artifact kotası hesap düzeyinde; canlı OpenAI doğrulanmadı.
+
+## Kapanış (PR #25) ve gerçek durum tablosu
+| Konu | Durum |
+|---|---|
+| CI (7 kontrol) | PASS (Frontend, Rust, Python ubuntu + windows, gitleaks, dependency audit, Windows package) |
+| **Artifact upload** | **BAŞARISIZ**: `Failed to CreateArtifact: Artifact storage quota has been hit` (GitHub hesap düzeyi kota; Relay deposunda saklı artifact yok). Job yeşil çünkü yükleme adımı bilerek `continue-on-error`; build + smoke ayrı adımlarda geçti, installer SHA-256 iş özetinde ve uyarı olarak "indirilemez" yazıldı. **CI'daki installer indirilemez; yerelde üretilir.** Kota yenilenene veya hesap ayarlarından çözülene kadar böyle |
+| Gerçek mikrofon yakalama / hoparlör çalma | **NOT_TESTED** (kullanıcı izin verip test edecek) |
+| Canlı OpenAI | **NOT_VERIFIED** (ücretli çağrı yapılmadı) |
+| Paketli WebView2 | AudioWorklet yükleniyor, 16 kHz AudioContext, `setSinkId` var (CDP ile salt-okunur) |
+| Duygu modeli installer'da | **YOK** (BLOCKED_RIGHTS); modelsiz installer |
+| Yerel model ile kurulu uygulama | `RELAY_EMOTION_MODEL_DIR` + `RELAY_EMOTION_PYTHON` ile desteklenir: donmuş sidecar + dış Python + dış model klasörü → `ready` (gerçek paketli sidecar ile doğrulandı); ayarlanmazsa `MODEL_NOT_PACKAGED` |
+| Kapanışta bulunan/düzeltilen hatalar | (1) `ser_v5_reviewed.json` PyInstaller paketine girmiyordu → paketli sidecar'da adapter oluşturulamıyordu; datas'a eklendi. (2) Adapter fabrikası hata fırlatırsa WebSocket işleyicisine sızıyordu; artık `unavailable` durumu. (3) `.claude/launch.json` yanlışlıkla commit'lenmişti; kaldırıldı ve `.claude/` ignore edildi. Regresyon testleri eklendi (paketli sidecar testi dahil) |
