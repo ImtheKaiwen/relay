@@ -254,6 +254,13 @@ Bu `manifest` **örnektir; üretimde null/boş/PLACEHOLDER kabul edilmez**. Form
 
 Gateway tarafındaki provider-nötr semantik sözleşme (`SEMANTIC_CONTRACT_VERSION = "1.0"`) Relay'in UI contract'ından bağımsızdır. Provider event adları UI'ya ulaşmaz.
 
+## WP-04.1 ekleri (2026-11-25)
+
+- **Katalog yenileme:** runtime her `credential.set`/`credential.clear` kontrol komutundan sonra, ack'in ardından `catalog.snapshot` olayını bağlı UI'ya iter (bağlı UI yoksa düşer; sonraki `catalog.get` güncel olur).
+- **Host komutları (Tauri):** `credential_save`/`credential_delete` artık `{configured, runtime: synced|pending_start|failed}` döner (`runtime` sidecar'ın ack'ini yansıtır). Yeni ACL'li komutlar: `emotion_config_get`, `emotion_config_pick_model_dir`, `emotion_config_pick_python`, `emotion_config_save` (doğrular, kaydeder, runtime'ı yeniden başlatır). Seçiciler yerel OS diyaloğudur; yol WebView'den serbest metinle gelse de `save` yeniden doğrular.
+- **Bootstrap (additive):** `emotion_python` (isteğe bağlı mutlak yol). Hata kodları: `EMOTION_PATH_*`, `EMOTION_PYTHON_INVALID`, `EMOTION_MODEL_FILES_MISSING`, `EMOTION_CONFIG_WRITE_FAILED`; runtime durum nedenleri: `RUNTIME_DEPS_MISSING`, `EMOTION_PYTHON_MISSING`.
+- **Capture hata kodları (ek):** `MIC_PERMISSION_PENDING`, `AUDIO_SUSPENDED`.
+
 ## WP-04 ekleri: ses yakalama ve çalma sözleşmesi (2026-11-24)
 
 - **Yakalama (React):** `getUserMedia({audio:{channelCount:1, deviceId:{exact}?, echoCancellation:true, noiseSuppression, autoGainControl}})`. `rawAudio=true` gürültü bastırma ve otomatik kazancı kapatır (duygu modeli ses seviyesi/ton ipuçlarına duyarlıdır); yankı engelleme açık kalır. AudioContext 16 kHz değilse yakalama `AUDIO_FORMAT_UNSUPPORTED` ile reddedilir (yanlış etiketleme yok).

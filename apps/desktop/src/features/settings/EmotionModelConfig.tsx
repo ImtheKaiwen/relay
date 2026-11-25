@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { type DesktopHostClient, type EmotionConfigView, HostError } from "../../shared/api/hostClient";
 import type { EmotionStatus } from "../../shared/api/contracts";
 import { tr } from "../../shared/i18n/tr";
@@ -22,7 +22,11 @@ export function EmotionModelConfig({ host, status, onApplied }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const touched = useRef(false); // an unsaved pick must not be overwritten by a refresh
 
+  // Load on mount and whenever the runtime's emotion state changes (restart, mode switch), so the
+  // section never shows a stale choice next to a live model state.
+  const modelState = status?.model_state;
   useEffect(() => {
     let alive = true;
     host
@@ -30,14 +34,16 @@ export function EmotionModelConfig({ host, status, onApplied }: Props) {
       .then((value) => {
         if (!alive) return;
         setView(value);
-        setModelDir(value.model_dir);
-        setPython(value.python);
+        if (!touched.current) {
+          setModelDir(value.model_dir);
+          setPython(value.python);
+        }
       })
       .catch(() => undefined);
     return () => {
       alive = false;
     };
-  }, [host]);
+  }, [host, modelState]);
 
   const fail = (caught: unknown) => {
     setError(caught instanceof HostError ? caught.code : "EMOTION_PICKER_FAILED");
@@ -49,6 +55,7 @@ export function EmotionModelConfig({ host, status, onApplied }: Props) {
     try {
       const chosen = kind === "dir" ? await host.pickEmotionModelDir() : await host.pickEmotionPython();
       if (chosen === null) return; // dialog cancelled
+      touched.current = true;
       if (kind === "dir") setModelDir(chosen);
       else setPython(chosen);
     } catch (caught) {
@@ -62,6 +69,7 @@ export function EmotionModelConfig({ host, status, onApplied }: Props) {
     setDone(false);
     try {
       const saved = await host.saveEmotionConfig(nextModel, nextPython);
+      touched.current = false;
       setView(saved);
       setModelDir(saved.model_dir);
       setPython(saved.python);

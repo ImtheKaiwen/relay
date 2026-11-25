@@ -61,3 +61,13 @@ Henüz yayınlanmış bir sürüm yoktur; doğrulanmamış bir release oluşturu
 ### Changed
 - Duygu karar adımı varsayılanı 1 sn (ölçüme dayalı).
 - CI: build ve artifact yükleme sonucu ayrı raporlanır.
+
+## [Unreleased] — WP-04.1
+
+### Fixed
+- Anahtar kaydedildikten/değiştirildikten/silindikten sonra model listesi artık yenileniyor; devre dışı modellerin nedeni gösteriliyor; Ayarlar'dan model değiştirme çalışıyor ve geçersiz kayıtlı seçim uyarılıyor.
+- Anahtar çalışan runtime'a aktarılamazsa "etkin" gösterilmiyor; neden ve yeniden başlatma düğmesi var.
+- Mikrofon testi: canlı seviye çubuğu, izin bekleme aşaması ve zaman aşımı, kalıcı sonuç, askıda ses bağlamı hatası; mikrofonsuz öz-test.
+
+### Added
+- Ayarlar > Yerel duygu modeli: model klasörü ve Python seçimi (yerel OS diyaloğu), doğrulama, kalıcı ayar.

@@ -292,3 +292,13 @@ Emotion Engine'in teknik tek kaynağı `09_EMOTION_ENGINE.md`; UI `05`, consent/
 | Model dağıtımı | **BLOCKED_RIGHTS** (kurumsal yetki ayrıca doğrulanacak) | |
 | `adaptive` | **BLOCKED** | |
 | UI yeniden tasarımı | **TODO** (sonraki paket) | `12_UI_REDESIGN_BACKLOG.md` |
+
+## 0.4 WP-04.1 durumu (2026-11-25)
+
+| Madde | Durum | Not |
+|---|---|---|
+| Anahtar → katalog → model seçimi | **DONE** | gerçek sidecar testleri + kurulu uygulamada gözlem |
+| Ayarlardan model değiştirme | **DONE** | kurulu uygulamada doğrulandı |
+| Yerel duygu modeli ayarı (klasör/Python) | **DONE** (kurulu uygulamada `ready`); OS diyaloğu elle **NOT_TESTED** | `EmotionModelConfig` |
+| Mikrofon seviye çubuğu + test aşamaları + öz-test | **DONE** (sentetik ton ile gerçek WebView2'de); gerçek mikrofon **NOT_TESTED** | |
+| Canlı OpenAI | **NOT_VERIFIED** | |

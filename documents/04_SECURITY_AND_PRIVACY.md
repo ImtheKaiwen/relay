@@ -177,3 +177,8 @@ Kullanıcı için iki farklı anahtar: (a) `Duygu analizini etkinleştir`, (b) `
 - **`.env` ve API anahtarı:** `.env` depo kökündedir, `.gitignore`'dadır, hiçbir zaman commit'lenmedi (`git log --all -- .env` boş; anahtar değeri geçmişte ve çalışma ağacında aranınca 0 eşleşme). Runtime `.env` okumaz; Vite yalnız `VITE_*` değişkenlerini açığa çıkarır ve `OPENAI_API_KEY` bu önekte değildir; üretilmiş bundle'da `sk-` desenli dize yok. Üretimde anahtar yalnız Windows Kimlik Bilgisi Yöneticisi'nde tutulur; sidecar'a stdin üzerinden verilir. Ücretli çağrı anahtar bulundu diye başlamaz (`live-cost-v1` onayı gerekir). Gitleaks CI'da çalışır.
 - **Sızıntı canary'leri:** test kodundaki `sk-...` dizeleri bilinçli sahte canary'dir (Rust/Python testleri), gerçek anahtar değildir.
 - **Lisans kısıtlı varlık:** `.local/` ignore edilir; model ağırlıkları GitHub'a gönderilmez; installer'a eklenmez (`BLOCKED_RIGHTS`).
+
+## WP-04.1 ekleri (2026-11-25)
+- **Seçici komutlar:** model klasörü/Python yalnız yerel OS diyaloğuyla seçilir; `emotion_config_save` mutlak yol, `..` yokluğu, klasör yapısı ve `python.exe` dosya adını yeniden doğrular, hiçbir şeyi çalıştırmaz. Yapılandırma dosyası yalnız yol içerir (gizli veri yok). Çalışma zamanında klasör yine SHA-256 listesiyle doğrulanır; worker'a API anahtarı verilmez.
+- **Anahtar durumu:** "kayıtlı" ile "etkin" ayrıdır; sidecar aktarımı başarısızsa kullanıcıya doğru durum gösterilir. Anahtar hiçbir yeni olay/log/hata metninde yoktur (testlerde sahte anahtar kanaryası).
+- **İzin onayı:** otomasyon WebView2 izin istemini onaylamaz; izin otomatik onaylayan tarayıcı bayrakları kullanılmaz.

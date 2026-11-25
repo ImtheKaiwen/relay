@@ -8,6 +8,8 @@
 3. Windows: **Ayarlar → Gizlilik → Mikrofon** açık olsun.
 
 ## 1. Mikrofon testi (ücretsiz)
+Önce (isteğe bağlı) **Ses hattı kendi kendine testi (mikrofonsuz)**: Ayarlar → Ses cihazları → alttaki açılır bölüm. Sentetik ton aynı yakalama hattından geçer; seviye çubuğu hareket edip çerçeve sayısı artıyorsa uygulama tarafı çalışıyordur, sorun mikrofonda/izindedir.
+
 1. **Ayarlar → Ses cihazları**.
 2. Mikrofonu listeden seçin (boş = Windows varsayılanı).
 3. **Mikrofonu test et (5 sn)** → Windows/WebView2 izin istemi çıkar → **İzin ver** (siz onaylarsınız).
@@ -41,7 +43,9 @@ Bakiye ~1,50 USD için kısa tutun. Maliyet tahmini gerçek fatura üst sınır�
 ## 5. Gerçek mikrofonla Emotion Engine (yerel model, ücretsiz)
 Model installer'da **yok** ve GitHub'a/pakete **konmaz**. Yerel klasörünüzü kullanırsınız; her dosya gömülü SHA-256 listesiyle doğrulanır (uyuşmazsa "model dosyası doğrulanamadı" görürsünüz).
 
-**Kurulu uygulama ile** (PowerShell; aynı oturumda başlatın):
+**En kolay yol (WP-04.1):** Ayarlar → **Yerel duygu modeli** → *Klasör seç…* ile `...\\.local\\models\\emotion\\ser_v5_runtime` klasörünü, *python.exe seç…* ile `...\\services\\relay-runtime\\.venv\\Scripts\\python.exe` dosyasını seçin → **Kaydet ve uygula**. Çalışma ortamı yeniden başlar; ayar kalıcıdır. Sonra "Gizlilik ve Duygu Analizi" → "Yalnız göster (yerel)". Durum satırı "ready" olmalı; olmazsa nedeni yazar (ör. model dosyası doğrulanamadı, Python'da paket yok). Aşağıdaki ortam değişkenleri yalnız alternatiftir.
+
+**Alternatif — ortam değişkenleriyle** (PowerShell; aynı oturumda başlatın):
 ```powershell
 $repo = "C:\Users\kaiwe\OneDrive\Desktop\relay"
 $env:RELAY_EMOTION_MODEL_DIR = "$repo\.local\models\emotion\ser_v5_runtime"
