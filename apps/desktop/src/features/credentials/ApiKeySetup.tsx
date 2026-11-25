@@ -1,12 +1,21 @@
 import { type SyntheticEvent, useEffect, useRef, useState } from "react";
-import { type DesktopHostClient, HostError, isPlausibleOpenAiKey } from "../../shared/api/hostClient";
+import {
+  type CredentialStatus,
+  type DesktopHostClient,
+  HostError,
+  isPlausibleOpenAiKey,
+} from "../../shared/api/hostClient";
 import { errorText, tr } from "../../shared/i18n/tr";
 
 interface Props {
   host: DesktopHostClient;
-  onDone: () => void;
+  /** Called after a save/delete with the host's answer (vault + runtime hand-over). */
+  onDone: (status: CredentialStatus) => void;
   onSkip?: () => void;
   compact?: boolean;
+  /** Runtime-confirmed key state from the latest catalog (null = not known yet). */
+  runtimeActive?: boolean | null;
+  onRestartRuntime?: () => void;
 }
 
 /**
@@ -14,12 +23,21 @@ interface Props {
  * Rust host; the field is cleared immediately afterwards and the key is never
  * placed in React state, storage, logs or error messages (04 §3).
  */
-export function ApiKeySetup({ host, onDone, onSkip, compact = false }: Props) {
+export function ApiKeySetup({
+  host,
+  onDone,
+  onSkip,
+  compact = false,
+  runtimeActive = null,
+  onRestartRuntime,
+}: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [visible, setVisible] = useState(false);
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [syncFailed, setSyncFailed] = useState<"save" | "delete" | null>(null);
+  const [pendingStart, setPendingStart] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -50,9 +68,11 @@ export function ApiKeySetup({ host, onDone, onSkip, compact = false }: Props) {
     try {
       const status = await host.saveCredential(secret);
       setConfigured(status.configured);
+      setSyncFailed(status.runtime === "failed" ? "save" : null);
+      setPendingStart(status.runtime === "pending_start");
       input.value = "";
       setVisible(false);
-      onDone();
+      onDone(status);
     } catch (caught) {
       setError(caught instanceof HostError ? caught.code : "CREDENTIAL_STORE_UNAVAILABLE");
     } finally {
@@ -64,7 +84,11 @@ export function ApiKeySetup({ host, onDone, onSkip, compact = false }: Props) {
   const remove = async () => {
     setBusy(true);
     try {
-      setConfigured((await host.deleteCredential()).configured);
+      const status = await host.deleteCredential();
+      setConfigured(status.configured);
+      setSyncFailed(status.runtime === "failed" ? "delete" : null);
+      setPendingStart(false);
+      onDone(status);
     } catch {
       setError("CREDENTIAL_STORE_UNAVAILABLE");
     } finally {
@@ -77,9 +101,35 @@ export function ApiKeySetup({ host, onDone, onSkip, compact = false }: Props) {
       <h2 id="api-key-title">{tr.apiKey.title}</h2>
       <p className="muted">{tr.apiKey.body}</p>
       <p className="caption">{tr.apiKey.privacy}</p>
-      <p role="status">
-        {configured === null ? "…" : configured ? tr.apiKey.configured : tr.apiKey.notConfigured}
+      <p role="status" data-testid="key-status">
+        {configured === null
+          ? "…"
+          : !configured
+            ? tr.apiKey.notConfigured
+            : syncFailed === "save"
+              ? tr.apiKey.syncFailed
+              : runtimeActive === true
+                ? tr.apiKey.active
+                : pendingStart
+                  ? tr.apiKey.pendingStart
+                  : runtimeActive === false
+                    ? tr.apiKey.notActiveYet
+                    : tr.apiKey.configured}
       </p>
+      {syncFailed && (
+        <div className="stack">
+          <p className="alert-error" role="alert">
+            {syncFailed === "delete" ? tr.apiKey.removedSyncFailed : tr.apiKey.syncFailed}
+          </p>
+          {onRestartRuntime && (
+            <div>
+              <button type="button" className="btn" onClick={onRestartRuntime}>
+                {tr.apiKey.restartRuntime}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
       <form className="stack" onSubmit={(e) => void submit(e)}>
         <div className="row" style={{ flexWrap: "nowrap" }}>
           <input

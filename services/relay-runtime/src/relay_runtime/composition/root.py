@@ -137,6 +137,14 @@ class RuntimeApp:
         self.connection: UiConnection | None = None
         self.session: LiveSession | None = None
 
+    def on_credentials_changed(self) -> None:
+        """Key added/changed/removed through the control channel: push a fresh catalog.
+
+        Model selectability depends on the key. Without this push the UI keeps the stale
+        ``KEY_MISSING`` snapshot it fetched at connect time (WP-04.1 root cause).
+        """
+        self._send("catalog.snapshot", self.catalog.snapshot())
+
     # ------------------------------------------------------------------ outbound
     def _send(
         self,

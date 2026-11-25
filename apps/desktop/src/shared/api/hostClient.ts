@@ -18,8 +18,12 @@ export interface RuntimeConnection {
   token: string;
 }
 
+/** Vault state and runtime state are separate: stored never implies active. */
+export type RuntimeSyncState = "synced" | "pending_start" | "failed";
+
 export interface CredentialStatus {
   configured: boolean;
+  runtime?: RuntimeSyncState;
 }
 
 export interface AppInfo {
@@ -110,7 +114,7 @@ export class MockHostClient implements DesktopHostClient {
   saveCredential(secret: string): Promise<CredentialStatus> {
     if (!isPlausibleOpenAiKey(secret)) return Promise.reject(new HostError("KEY_FORMAT_INVALID"));
     this.configured = true;
-    return Promise.resolve({ configured: true });
+    return Promise.resolve({ configured: true, runtime: "pending_start" });
   }
   deleteCredential(): Promise<CredentialStatus> {
     this.configured = false;

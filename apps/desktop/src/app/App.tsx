@@ -10,6 +10,7 @@ import { LiveSession } from "../features/voice/LiveSession";
 import { createHostClient, type DesktopHostClient } from "../shared/api/hostClient";
 import { tr } from "../shared/i18n/tr";
 import { loadPreferences, type Preferences, savePreferences } from "../shared/state/preferences";
+import { selectionIssue } from "../shared/state/selection";
 import { useRuntime } from "./useRuntime";
 import { useTheme } from "./useTheme";
 
@@ -40,7 +41,14 @@ export function App({ host: injectedHost }: { host?: DesktopHostClient }) {
 
   // Apply an onboarding emotion opt-in once the runtime connection is open.
   const { connection } = runtime.state;
-  const { getClient } = runtime;
+  const { getClient, refreshCatalog } = runtime;
+  const catalogReady = connection === "open" && runtime.state.catalog.length > 0;
+  const issue = selectionIssue(prefs.model, runtime.state.catalog, catalogReady);
+
+  // Entering the model screen always asks for a fresh catalog (the key may have changed).
+  useEffect(() => {
+    if (route === "model" || route === "settings") refreshCatalog();
+  }, [route, refreshCatalog]);
   useEffect(() => {
     const consent = pendingEmotion.current;
     const client = getClient();
@@ -55,6 +63,11 @@ export function App({ host: injectedHost }: { host?: DesktopHostClient }) {
       })
       .catch(() => undefined);
   }, [connection, getClient]);
+
+  const restartRuntime = () => {
+    void host.restartRuntime().catch(() => undefined);
+    runtime.reconnect();
+  };
 
   if (route === "splash") return <Splash onDone={afterSplash} />;
 
@@ -112,7 +125,13 @@ export function App({ host: injectedHost }: { host?: DesktopHostClient }) {
         <div className="page">
           <ApiKeySetup
             host={host}
-            onDone={() => setRoute("model")}
+            runtimeActive={runtime.state.connection === "open" ? runtime.state.apiKeyConfigured : null}
+            onRestartRuntime={restartRuntime}
+            onDone={(status) => {
+              refreshCatalog();
+              // A failed runtime hand-over stays on this screen so the user sees why.
+              if (status.runtime !== "failed") setRoute("model");
+            }}
             onSkip={() => setRoute("model")}
           />
         </div>
@@ -123,6 +142,9 @@ export function App({ host: injectedHost }: { host?: DesktopHostClient }) {
             providers={runtime.state.catalog}
             selected={prefs.model}
             runtimeAvailable={runtime.state.connection === "open"}
+            issue={issue}
+            onAddKey={() => setRoute("apiKey")}
+            onRefresh={refreshCatalog}
             onSelect={(choice) => {
               updatePrefs({ model: choice, onboardingCompleted: true });
               setRoute("live");
@@ -138,6 +160,9 @@ export function App({ host: injectedHost }: { host?: DesktopHostClient }) {
           theme={prefs.theme}
           onTheme={(theme) => updatePrefs({ theme })}
           onChangeModel={() => setRoute("model")}
+          model={prefs.model}
+          modelIssue={issue}
+          onRestartRuntime={restartRuntime}
         />
       )}
     </div>
