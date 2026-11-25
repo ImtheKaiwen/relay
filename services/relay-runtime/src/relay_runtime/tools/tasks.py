@@ -62,7 +62,12 @@ def _owner(context: AgentContext) -> str:
 
 @tool(
     name="tasks.add",
-    description="Add a task to the user's local to-do list.",
+    description=(
+        "Add one task to the user's local to-do list. Call this whenever the user asks, in any "
+        "language, to add, create, note or remember something on their to-do/tasks list "
+        "(Turkish: 'yapılacaklar', 'görevler'). The user is asked to approve every call. "
+        "title: the short task name in the user's language, without the request wording."
+    ),
     input_model=TasksAddInput,
     permissions={PERMISSION_WRITE},
     side_effect="reversible",
@@ -87,7 +92,10 @@ async def tasks_add(context: AgentContext, arguments: BaseModel) -> dict[str, An
 
 @tool(
     name="tasks.list",
-    description="List the user's local tasks.",
+    description=(
+        "List the user's local tasks (Turkish: 'yapılacaklarımı göster'). "
+        "Optional status filter: open or done."
+    ),
     input_model=TasksListInput,
     permissions={PERMISSION_READ},
     side_effect="none",

@@ -66,6 +66,22 @@ describe("liveReducer", () => {
     expect(state.tools[0]).toMatchObject({ status: "denied", approvalStatus: "expired", errorCode: "TOOL_DENIED" });
   });
 
+  it("records the runtime's pipeline stages per call and applies the pushed task snapshot", () => {
+    let state: LiveState = { ...open, sessionId: "ses-a", sessionState: "listening" };
+    for (const stage of ["received", "executed_succeeded", "tasks_snapshot_sent", "result_sent"] as const) {
+      state = run(state, ev("tool.stage", { call_id: "call-1", tool_name: "tasks.add", stage }));
+    }
+    expect(state.tools).toHaveLength(1);
+    expect(state.tools[0]?.stages).toEqual(["received", "executed_succeeded", "tasks_snapshot_sent", "result_sent"]);
+    state = run(
+      state,
+      ev("tasks.snapshot", {
+        tasks: [{ task_id: "t1", title: "Su içmek", notes: null, due_at: null, status: "open", created_at: "2026-11-25T10:00:00Z" }],
+      }),
+    );
+    expect(state.tasks.map((t) => t.title)).toEqual(["Su içmek"]);
+  });
+
   it("clears approvals when the session stops or the connection drops", () => {
     let state = run({ ...open, sessionId: "ses-a", sessionState: "listening" }, ev("approval.requested", approval));
     state = run(state, ev("session.state", { state: "stopped", reason: "user_stop" }));

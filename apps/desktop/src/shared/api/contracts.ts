@@ -39,6 +39,21 @@ export interface ToolCompleted {
   public_result: Record<string, unknown>;
 }
 
+export type ToolStageName =
+  | "received"
+  | "executed_succeeded"
+  | "executed_denied"
+  | "executed_failed"
+  | "tasks_snapshot_sent"
+  | "result_sent"
+  | "result_not_delivered";
+
+export interface ToolStage {
+  call_id: string;
+  tool_name: string;
+  stage: ToolStageName;
+}
+
 export interface TaskItem {
   task_id: string;
   title: string;
@@ -152,6 +167,7 @@ export interface EventPayloads {
     status: "approved" | "denied" | "expired" | "cancelled";
   };
   "tool.completed": ToolCompleted;
+  "tool.stage": ToolStage;
   "runtime.health": {
     component: string;
     status: "healthy" | "degraded" | "unavailable";
@@ -220,6 +236,7 @@ const EVENT_TYPES: ReadonlySet<string> = new Set<EventType>([
   "approval.requested",
   "approval.resolved",
   "tool.completed",
+  "tool.stage",
   "runtime.health",
   "error.public",
   "emotion.status",
@@ -289,6 +306,21 @@ const PAYLOAD_CHECKS: Partial<Record<EventType, { keys: readonly string[]; check
       oneOf(p.outcome, ["succeeded", "denied", "failed"]) &&
       isNullableStr(p.error_code) &&
       isRecord(p.public_result),
+  },
+  "tool.stage": {
+    keys: ["call_id", "tool_name", "stage"],
+    check: (p) =>
+      isStr(p.call_id) &&
+      isStr(p.tool_name) &&
+      oneOf(p.stage, [
+        "received",
+        "executed_succeeded",
+        "executed_denied",
+        "executed_failed",
+        "tasks_snapshot_sent",
+        "result_sent",
+        "result_not_delivered",
+      ]),
   },
   "session.state": {
     keys: ["state", "reason", "capabilities"],

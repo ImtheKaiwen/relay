@@ -153,6 +153,17 @@ export const tr = {
       denied: "Reddedildi — işlem yapılmadı",
       failed: "Başarısız — işlem yapılmadı",
     },
+    toolStage: {
+      received: "Model aracı çağırdı",
+      executed_succeeded: "Kaydedildi",
+      executed_denied: "İzin verilmedi",
+      executed_failed: "Hata",
+      tasks_snapshot_sent: "Görev listesi güncellendi",
+      result_sent: "Sonuç modele iletildi",
+      result_not_delivered: "Sonuç modele iletilemedi",
+    } as Record<string, string>,
+    noToolsNotice:
+      "Bu model (GPT-Live) görev ekleme/listeleme araçlarını desteklemiyor. Asistan “eklendi” dese bile hiçbir görev kaydedilmez. Görev için oturumu durdurup gpt-realtime modelini seçin.",
   },
   approval: {
     title: "İzin isteği",

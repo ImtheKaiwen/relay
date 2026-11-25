@@ -32,6 +32,7 @@
         "approval.requested",
         "approval.resolved",
         "tool.completed",
+        "tool.stage",
         "runtime.health",
         "error.public",
         "emotion.status",
@@ -52,6 +53,7 @@
     { "$ref": "#/$defs/route/approval.requested" },
     { "$ref": "#/$defs/route/approval.resolved" },
     { "$ref": "#/$defs/route/tool.completed" },
+    { "$ref": "#/$defs/route/tool.stage" },
     { "$ref": "#/$defs/route/runtime.health" },
     { "$ref": "#/$defs/route/error.public" },
     { "$ref": "#/$defs/route/emotion.status" },
@@ -96,6 +98,10 @@
       "tool.completed": {
         "if": { "properties": { "type": { "const": "tool.completed" } } },
         "then": { "properties": { "payload": { "$ref": "#/$defs/tool_completed" } } }
+      },
+      "tool.stage": {
+        "if": { "properties": { "type": { "const": "tool.stage" } } },
+        "then": { "properties": { "payload": { "$ref": "#/$defs/tool_stage" } } }
       },
       "runtime.health": {
         "if": { "properties": { "type": { "const": "runtime.health" } } },
@@ -244,6 +250,26 @@
         "outcome": { "enum": ["succeeded", "denied", "failed"] },
         "error_code": { "$ref": "#/$defs/nullable_error_code" },
         "public_result": { "type": "object" }
+      }
+    },
+    "tool_stage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["call_id", "tool_name", "stage"],
+      "properties": {
+        "call_id": { "type": "string" },
+        "tool_name": { "type": "string", "maxLength": 64 },
+        "stage": {
+          "enum": [
+            "received",
+            "executed_succeeded",
+            "executed_denied",
+            "executed_failed",
+            "tasks_snapshot_sent",
+            "result_sent",
+            "result_not_delivered"
+          ]
+        }
       }
     },
     "runtime_health": {

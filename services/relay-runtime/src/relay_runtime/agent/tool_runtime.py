@@ -91,6 +91,11 @@ class RelayToolRuntime:
     def tool_names(self) -> tuple[str, ...]:
         return tuple(d.name for d in self._registry.definitions())
 
+    async def tasks_snapshot(self) -> list[dict[str, Any]]:
+        """Current persisted tasks for the trusted local owner (what the Tasks panel shows)."""
+        tasks = await self._repository.list(LOCAL_USER)
+        return [t.public() for t in tasks]
+
     def provider_tool_schemas(self) -> list[dict[str, Any]]:
         """Provider-neutral function declarations for the allowlisted tools."""
         return [

@@ -321,3 +321,19 @@ Gerçek temiz VM, gerçek mikrofonla duygu gözlemi, ücretli OpenAI/Agent testi
 
 **Aralıklı yavaş kaldırma (açık sorun):** son modelli installer'ın smoke koşularında 4 koşudan 1'inde kaldırma 181 sn sürüp zaman aşımına uğradı (`failures=3`); aynı installer ile hemen sonraki 2 koşu 2,4–2,5 sn'de temiz bitti. Neden **tanılanmadı** (şüphe: installer kopyalama/derleme hemen sonrası Windows Defender gerçek zamanlı taraması veya disk yarışı); WP-02'de görülen ">120 sn" ile aynı belirti olabilir. Ürün davranışı yanlış değil (dosyalar sonunda siliniyor), ama güvence verilmiyor.
 
+
+
+---
+
+## WP-04.3 — Sesle görev ekleme: kök neden, hat izi, dürüst GPT-Live davranışı
+
+- **Branch:** `fix/wp04-3-voice-to-agent` · PR #28 (self-contained emotion) merge edildi: `0944b13`.
+- **Gözlem (kanıt):** gerçek kullanıcı veritabanında (`%APPDATA%pp.relay.desktopelay.db`) `tasks` tablosunda **0 satır** var: bu komut hiçbir aşamada SQLite'a ulaşmadı. Hangi modelle denendiği kayıtlı değildi; bu yüzden hangi aşamada düştüğü geriye dönük **kanıtlanamaz** (hat izi yoktu, eklendi).
+- **Doğrulanan yetenek ayrımı:** `gpt-realtime` `tool_calling=true` (araçlar `session.update` ile gider), `gpt-live-1/1.1` `tool_calling=false` ve araç bildirimi **yoktur**. GPT-Live ile "Su içmek..." dendiğinde model araç çağıramaz; kullanıcıya "eklendi" demesi mümkündü ve arayüz bunu engellemiyordu. Bu, boş tablo ile tutarlı en olası nedendir ama canlı olarak ayrıca doğrulanmadı (`NOT_VERIFIED`).
+- **Değişiklikler:**
+  - `tool.stage` olayı (şema + fixture + TS sözleşme + reducer): hat izi, içerik taşımaz.
+  - Runtime, `tasks.add` başarısından sonra `tasks.snapshot`'u kendisi iter (UI'ın tekrar sormasına bağlı değil).
+  - GPT-Live için ayrı talimat: araç yok, yapamadığını söyle, `gpt-realtime` öner, asla "eklendi" deme. Araçsız oturumda ekranda kalıcı uyarı (`no-tools-notice`).
+  - Araç açıklamaları ve `gpt-realtime` talimatı Türkçe doğal ifadeler için iyileştirildi (sabit anahtar kelime yok).
+- **Testler (ücretsiz, gerçek Gateway adaptörü + gerçek Agent + gerçek SQLite, yalnız OpenAI sunucusu sahte):** üç ekleme komutu için onay→kayıt→snapshot→sonuç sırası, ret → kayıt yok, "göster" → onaysız liste, `session.update` içinde araçlar/talimat, GPT-Live araçsız. **Modelin Türkçe cümleyi araç çağrısına çevirmesi sahte sunucuda betiklenir; bunu yalnız gerçek `gpt-realtime` oturumu kanıtlar → `NOT_TESTED`.**
+- **Açık risk (korundu):** önceki raporlanan, bir koşuda 181 sn süren nadir uninstall takılması; nedeni kanıtlanmadı, release risk listesinde durur.

@@ -62,10 +62,26 @@ LOCAL_TENANT: Final[str] = "relay-local"
 
 ASSISTANT_INSTRUCTIONS: Final[str] = (
     "Sen Relay adlı, Türkçe konuşan bir masaüstü sesli asistansın. Kısa ve net yanıt ver. "
-    "Görev eklemek veya listelemek için yalnızca sana verilen araçları kullan. "
+    "Kullanıcı yapılacaklar/görevler listesine bir şey eklemek, not etmek veya hatırlatmak "
+    "istediğinde (ör. 'X'i yapılacaklara ekle', 'X görevi oluştur') tasks_add aracını çağır; "
+    "title alanına yalnızca görevin kısa adını yaz, istek kalıbını değil. Listeyi görmek "
+    "istediğinde tasks_list aracını çağır. Araca ihtiyaç olan bir isteği asla yalnızca sözle "
+    "yapılmış gibi yanıtlama. Görev eklemek veya listelemek için yalnızca sana verilen "
+    "araçları kullan. "
     "Araç çağrıları kullanıcının onayına tabidir; araç sonucu başarısızsa veya onay "
     "verilmediyse işlemin yapılmadığını açıkça söyle. Kullanıcının duygusu hakkında "
     "tahmin yürütme."
+)
+
+# GPT-Live is declared without tools (no verified client-delegation contract, ADR-0008). Telling
+# it the truth keeps it from announcing a to-do it cannot create; this is an instruction, not a
+# guarantee, so the UI also shows a permanent warning for tool-less sessions.
+ASSISTANT_INSTRUCTIONS_NO_TOOLS: Final[str] = (
+    "Sen Relay adlı, Türkçe konuşan bir masaüstü sesli asistansın. Kısa ve net yanıt ver. "
+    "Bu oturumda görev ekleme, listeleme veya başka hiçbir araç/eylem yeteneğin YOK. "
+    "Kullanıcı görev eklemeni veya bir işlem yapmanı isterse bunu yapamadığını açıkça söyle "
+    "ve bu işlem için gpt-realtime modelinin seçilmesi gerektiğini belirt. Hiçbir zaman "
+    "'eklendi' veya 'yaptım' deme. Kullanıcının duygusu hakkında tahmin yürütme."
 )
 
 OPENAI_REALTIME_DESCRIPTOR: Final[ProviderDescriptor] = ProviderDescriptor(
@@ -280,7 +296,7 @@ def build_gateway_provider(
             config=OpenAIGPTLiveConfig(
                 api_key=api_key,
                 model=model,
-                instructions=ASSISTANT_INSTRUCTIONS,
+                instructions=ASSISTANT_INSTRUCTIONS_NO_TOOLS,
                 enable_semantic_events=True,
             ),
         )

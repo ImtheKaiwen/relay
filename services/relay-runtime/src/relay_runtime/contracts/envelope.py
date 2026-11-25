@@ -170,6 +170,7 @@ EventType = Literal[
     "approval.requested",
     "approval.resolved",
     "tool.completed",
+    "tool.stage",
     "runtime.health",
     "error.public",
     "emotion.status",

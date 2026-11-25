@@ -51,6 +51,7 @@ Alan kuralları: version unknown → reject/negotiation; `session_id` trusted se
 | `approval.requested` | server→UI | `approval_id`, `call_id`, `action`, `target`, `expires_at` | modal/card aç |
 | `approval.resolved` | server→UI | `approval_id`, `decision`, `status` | sonucu göster; duplicate yanıt blok |
 | `tool.completed` | server→UI | `call_id`, `outcome`, `public_result` | sesli yanıt için model devamı |
+| `tool.stage` | server→UI | `call_id`, `tool_name`, `stage` | WP-04.3 gizlilik korumalı hat izi: `received` → `executed_*` → `tasks_snapshot_sent` → `result_sent`/`result_not_delivered`; argüman/başlık/anahtar taşımaz |
 | `usage.updated` | server→UI | `session_id`, provider usage fields | tahmini ücret, confidence/source |
 | `runtime.health` | server→UI | `component`, `status`, `code` | sidecar/provider/WS health |
 | `error.public` | server→UI | `code`, `recoverable`, `message_key` | secret içermez |
