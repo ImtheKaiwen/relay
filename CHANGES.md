@@ -318,3 +318,6 @@ Python 212 (gerçek model + donmuş sidecar dahil, ölçüm hariç) PASS; fronte
 
 ## Açık
 Gerçek temiz VM, gerçek mikrofonla duygu gözlemi, ücretli OpenAI/Agent testi, Türkçe doğruluk; kamuya açık yeniden dağıtım yetkisi (`BLOCKED_RIGHTS` public için).
+
+**Aralıklı yavaş kaldırma (açık sorun):** son modelli installer'ın smoke koşularında 4 koşudan 1'inde kaldırma 181 sn sürüp zaman aşımına uğradı (`failures=3`); aynı installer ile hemen sonraki 2 koşu 2,4–2,5 sn'de temiz bitti. Neden **tanılanmadı** (şüphe: installer kopyalama/derleme hemen sonrası Windows Defender gerçek zamanlı taraması veya disk yarışı); WP-02'de görülen ">120 sn" ile aynı belirti olabilir. Ürün davranışı yanlış değil (dosyalar sonunda siliniyor), ama güvence verilmiyor.
+
