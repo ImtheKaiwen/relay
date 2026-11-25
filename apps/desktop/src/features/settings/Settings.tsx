@@ -6,6 +6,7 @@ import { errorText, tr } from "../../shared/i18n/tr";
 import type { ThemePreference } from "../../shared/state/preferences";
 import { ApiKeySetup } from "../credentials/ApiKeySetup";
 import { AudioDevices } from "./AudioDevices";
+import { EmotionModelConfig } from "./EmotionModelConfig";
 
 export const EMOTION_CONSENT_VERSION = "emotion-consent-v1";
 
@@ -15,10 +16,22 @@ interface Props {
   theme: ThemePreference;
   onTheme: (theme: ThemePreference) => void;
   onChangeModel: () => void;
+  model: { providerId: string; modelId: string } | null;
+  modelIssue: string | null;
+  onRestartRuntime: () => void;
 }
 
 /** S6 — appearance, OpenAI key, emotion/privacy, diagnostics, about. */
-export function Settings({ host, runtime, theme, onTheme, onChangeModel }: Props) {
+export function Settings({
+  host,
+  runtime,
+  theme,
+  onTheme,
+  onChangeModel,
+  model,
+  modelIssue,
+  onRestartRuntime,
+}: Props) {
   const { state, getClient, runtimeStatus, reconnect } = runtime;
   const [emotionError, setEmotionError] = useState<string | null>(null);
   const mode = state.emotionStatus?.mode ?? "off";
@@ -73,7 +86,23 @@ export function Settings({ host, runtime, theme, onTheme, onChangeModel }: Props
 
         <section className="card stack" aria-labelledby="s-openai">
           <h2 id="s-openai">{tr.settings.openai}</h2>
-          <ApiKeySetup host={host} onDone={() => undefined} compact />
+          <ApiKeySetup
+            host={host}
+            compact
+            runtimeActive={state.connection === "open" ? state.apiKeyConfigured : null}
+            onRestartRuntime={onRestartRuntime}
+            onDone={() => {
+              runtime.refreshCatalog();
+            }}
+          />
+          <p data-testid="current-model">
+            {tr.models.current}: {model ? <code>{model.modelId}</code> : "—"}
+          </p>
+          {modelIssue && (
+            <p className="alert-error" role="alert">
+              {tr.models.selectionInvalid}: {tr.models.unavailable[modelIssue] ?? modelIssue}
+            </p>
+          )}
           <div>
             <button type="button" className="btn" onClick={onChangeModel}>
               {tr.models.title}
@@ -112,6 +141,14 @@ export function Settings({ host, runtime, theme, onTheme, onChangeModel }: Props
             </p>
           )}
         </section>
+
+        <EmotionModelConfig
+          host={host}
+          status={state.emotionStatus}
+          onApplied={() => {
+            reconnect();
+          }}
+        />
 
         <section className="card stack" aria-labelledby="s-privacy">
           <h2 id="s-privacy">{tr.settings.privacy}</h2>

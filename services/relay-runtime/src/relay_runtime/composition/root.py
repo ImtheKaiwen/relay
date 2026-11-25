@@ -84,6 +84,7 @@ class RuntimeOptions:
     emotion_dev_preview: bool = False
     # Local emotion model folder. None => emotion stays "unavailable" (MODEL_NOT_PROVIDED).
     emotion_model_dir: Path | None = None
+    emotion_python: str | None = None
     approval_ttl_s: float = 60.0
 
 
@@ -116,8 +117,9 @@ class RuntimeApp:
             if hop_ms not in ALLOWED_HOPS_MS:
                 hop_ms = DEFAULT_RUNTIME_HOP_MS
             threads = _env_int("RELAY_EMOTION_THREADS", 1)
+            python = options.emotion_python
             adapter_factory = lambda: SerV5Adapter(  # noqa: E731
-                model_dir, hop_ms=hop_ms, threads=threads
+                model_dir, hop_ms=hop_ms, threads=threads, python=python
             )
             source = "local_emotion_model"
             # int8 model: ~0.2-0.45 s per 0.5 s step on one thread (vendor numbers); allow headroom
@@ -136,6 +138,14 @@ class RuntimeApp:
         )
         self.connection: UiConnection | None = None
         self.session: LiveSession | None = None
+
+    def on_credentials_changed(self) -> None:
+        """Key added/changed/removed through the control channel: push a fresh catalog.
+
+        Model selectability depends on the key. Without this push the UI keeps the stale
+        ``KEY_MISSING`` snapshot it fetched at connect time (WP-04.1 root cause).
+        """
+        self._send("catalog.snapshot", self.catalog.snapshot())
 
     # ------------------------------------------------------------------ outbound
     def _send(

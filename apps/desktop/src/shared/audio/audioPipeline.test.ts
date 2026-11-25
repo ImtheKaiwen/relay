@@ -17,6 +17,7 @@ import { AudioPlayback } from "./playback";
 // ----------------------------------------------------------------- fakes
 class FakeTrack {
   stopped = false;
+  muted = false;
   label = "Fake Mic";
   private listeners: (() => void)[] = [];
   stop() {
@@ -61,11 +62,18 @@ class FakeSource {
 
 let contexts: FakeAudioContext[] = [];
 let forcedSampleRate: number | null = null;
+let initialContextState = "running";
+let suspendForever = false;
 
 class FakeAudioContext {
   sampleRate: number;
   currentTime = 0;
   closed = false;
+  state: string = initialContextState;
+  resume = vi.fn(() => {
+    if (this.state === "suspended" && !suspendForever) this.state = "running";
+    return Promise.resolve();
+  });
   destination = {};
   sources: FakeSource[] = [];
   audioWorklet = { addModule: vi.fn().mockResolvedValue(undefined) };
@@ -110,6 +118,8 @@ const getUserMedia = vi.fn();
 beforeEach(() => {
   contexts = [];
   forcedSampleRate = null;
+  initialContextState = "running";
+  suspendForever = false;
   lastNode = null;
   tracks = [new FakeTrack()];
   getUserMedia.mockReset();
@@ -299,6 +309,62 @@ describe("assistant playback", () => {
     expect(level.current).toBe(0);
     await playback.close();
     expect(contexts[0]?.closed).toBe(true);
+  });
+});
+
+describe("capture hardening (WP-04.1)", () => {
+  it("resumes a context that starts suspended so the worklet really runs", async () => {
+    initialContextState = "suspended";
+    const capture = await startMicrophoneCapture(() => undefined, { current: 0 });
+    expect(contexts[0]?.resume).toHaveBeenCalled();
+    expect(capture.stats().contextState).toBe("running");
+    await capture.stop();
+  });
+
+  it("fails loudly (not silently) when the context stays suspended", async () => {
+    initialContextState = "suspended";
+    suspendForever = true;
+    await expect(startMicrophoneCapture(() => undefined, { current: 0 })).rejects.toMatchObject({
+      code: "AUDIO_SUSPENDED",
+    });
+    expect(tracks.every((t) => t.stopped)).toBe(true);
+    expect(contexts[0]?.closed).toBe(true);
+  });
+
+  it("does not wait forever for an unanswered permission prompt and releases a late stream", async () => {
+    let answer: (stream: unknown) => void = () => undefined;
+    getUserMedia.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    await expect(
+      startMicrophoneCapture(() => undefined, { current: 0 }, { permissionTimeoutMs: 30 }),
+    ).rejects.toMatchObject({ code: "MIC_PERMISSION_PENDING" });
+    answer({ getTracks: () => tracks, getAudioTracks: () => tracks }); // the user finally clicked Allow
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(tracks.every((t) => t.stopped)).toBe(true); // microphone is not left open
+    expect(contexts).toHaveLength(0);
+  });
+
+  it("uses an injected stream (synthetic self-test) without asking for the microphone", async () => {
+    const stream = { getTracks: () => tracks, getAudioTracks: () => tracks };
+    const capture = await startMicrophoneCapture(() => true, { current: 0 }, { stream: stream as never });
+    expect(getUserMedia).not.toHaveBeenCalled();
+    const pcm = new Int16Array(FRAME_SAMPLES).fill(8000);
+    lastNode?.port.onmessage?.({ data: { pcm: pcm.buffer, rms: 0.2 } } as MessageEvent);
+    const stats = capture.stats();
+    expect(stats.frames).toBe(1);
+    expect(stats.peak).toBeCloseTo(0.8, 5);
+    expect(stats.signalSeen).toBe(true);
+    await capture.stop();
+  });
+
+  it("reports a muted track so the UI can explain a silent device", async () => {
+    if (tracks[0]) tracks[0].muted = true;
+    const capture = await startMicrophoneCapture(() => undefined, { current: 0 });
+    expect(capture.stats().trackMuted).toBe(true);
+    await capture.stop();
   });
 });
 

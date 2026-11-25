@@ -114,11 +114,15 @@ export function useRuntime(host: DesktopHostClient) {
   const reconnect = useCallback(() => {
     setGeneration((g) => g + 1);
   }, []);
+  /** Ask the runtime for a fresh catalog (it also pushes one when the credential changes). */
+  const refreshCatalog = useCallback(() => {
+    void clientRef.current?.request("catalog.get", {}).catch(() => undefined);
+  }, []);
   const setAudioHandler = useCallback((handler: ((frame: ArrayBuffer) => void) | null) => {
     audioHandlerRef.current = handler;
   }, []);
 
-  return { state, dispatch, runtimeStatus, getClient, reconnect, setAudioHandler };
+  return { state, dispatch, runtimeStatus, getClient, reconnect, setAudioHandler, refreshCatalog };
 }
 
 export type RuntimeController = ReturnType<typeof useRuntime>;

@@ -81,3 +81,10 @@ Kod/test komutları README "Geliştirici kurulumu" bölümündedir; çalıştır
 - **Duygu kadansı:** çalışma zamanı varsayılanı karar adımı 1 s'dir (`RELAY_EMOTION_HOP_MS`, 500 üreticinin ölçüm ızgarasıdır); ölçülmeden değiştirilmez. Duygu hatası ses hattını etkilemez; ERROR'dan sınırlı otomatik toparlanma vardır.
 - **Artifact ve build ayrı raporlanır:** CI'da installer derlenip duman testinden geçmesi ile artifact'ın indirilebilir olması aynı şey değildir; kota yüzünden yükleme düşerse bu görünür biçimde belirtilir.
 - **Yerel Türkçe değerlendirme:** ses kayıtları `tests/manual/emotion-tr/` altında kalır ve git'e girmez; etiket yoksa metrik üretilmez (`NOT_TESTED`).
+
+## WP-04.1 ekleri
+
+- **Kayıtlı ≠ etkin:** anahtar için "etkin" yalnız runtime kataloğu doğruladığında gösterilir; host–sidecar aktarım sonucu (`synced|pending_start|failed`) yutulmaz.
+- **Katalog tek seferlik değildir:** anahtar/runtime durumu değişince runtime `catalog.snapshot` iter, UI ilgili ekranlara girerken yeniler.
+- **Seçici ve yol kuralı:** harici model/Python yolları yalnız OS diyaloğu + Rust doğrulamasıyla; kabuk komutu, serbest argüman veya WebView'den komut çalıştırma yok.
+- **İzin otomasyonu yok:** mikrofon/WebView2 izin istemini onaylayan bayraklar (`--use-fake-ui-for-media-stream` vb.) kullanılmaz; gerçek cihaz testi kullanıcıya bırakılır, sentetik öz-test ayrıca etiketlenir.

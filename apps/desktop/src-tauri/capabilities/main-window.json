@@ -10,6 +10,10 @@
     "allow-runtime-restart",
     "allow-credential-status",
     "allow-credential-save",
-    "allow-credential-delete"
+    "allow-credential-delete",
+    "allow-emotion-config-get",
+    "allow-emotion-config-pick-model-dir",
+    "allow-emotion-config-pick-python",
+    "allow-emotion-config-save"
   ]
 }

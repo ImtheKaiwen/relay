@@ -4,6 +4,7 @@
 
 mod commands;
 mod credentials;
+mod emotion_config;
 mod security;
 mod sidecar;
 
@@ -52,6 +53,7 @@ fn launch_config(data_dir: PathBuf) -> SidecarLaunch {
             allow_live,
             emotion_dev_preview,
             emotion_model_dir: std::env::var_os("RELAY_EMOTION_MODEL_DIR").map(PathBuf::from),
+            emotion_python: std::env::var_os("RELAY_EMOTION_PYTHON").map(PathBuf::from),
         };
     }
 
@@ -78,6 +80,7 @@ fn launch_config(data_dir: PathBuf) -> SidecarLaunch {
         emotion_model_dir: std::env::var_os("RELAY_EMOTION_MODEL_DIR")
             .map(PathBuf::from)
             .or_else(|| packaged_emotion_model_dir(&exe_dir)),
+        emotion_python: std::env::var_os("RELAY_EMOTION_PYTHON").map(PathBuf::from),
     }
 }
 
@@ -118,13 +121,21 @@ pub fn run() {
             std::fs::create_dir_all(&data_dir)?;
             let vault: Arc<dyn CredentialStore> = Arc::new(OsCredentialStore);
             let source = Arc::clone(&vault);
+            let launch = launch_config(data_dir.clone());
             let supervisor = Supervisor::new(
-                launch_config(data_dir),
+                launch.clone(),
                 Box::new(move || source.load().ok().flatten()),
             );
+            // A choice saved in Settings (model folder / interpreter) survives restarts and wins
+            // over the developer environment variables.
+            supervisor.set_emotion_launch(commands::resolve_emotion_launch(
+                &emotion_config::load(&data_dir),
+                &launch,
+            ));
             app.manage(AppState {
                 supervisor: Arc::clone(&supervisor),
                 vault,
+                data_dir,
             });
             // Never block the window on sidecar readiness (06 §3).
             std::thread::spawn(move || {
@@ -140,6 +151,10 @@ pub fn run() {
             commands::credential_status,
             commands::credential_save,
             commands::credential_delete,
+            commands::emotion_config_get,
+            commands::emotion_config_pick_model_dir,
+            commands::emotion_config_pick_python,
+            commands::emotion_config_save,
         ])
         .build(tauri::generate_context!())
         .expect("failed to build Relay");

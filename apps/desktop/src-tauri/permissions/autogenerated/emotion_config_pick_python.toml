@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-emotion-config-pick-python"
+description = "Enables the emotion_config_pick_python command without any pre-configured scope."
+commands.allow = ["emotion_config_pick_python"]
+
+[[permission]]
+identifier = "deny-emotion-config-pick-python"
+description = "Denies the emotion_config_pick_python command without any pre-configured scope."
+commands.deny = ["emotion_config_pick_python"]

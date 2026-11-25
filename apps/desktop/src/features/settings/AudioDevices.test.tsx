@@ -33,6 +33,32 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe("AudioDevices microphone test phases", () => {
+  it("shows an explicit 'waiting for permission' phase and a clear message when nobody answers", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      stubMedia("prompt");
+      (navigator.mediaDevices.getUserMedia as ReturnType<typeof vi.fn>).mockReturnValue(new Promise(() => undefined));
+      render(<AudioDevices />);
+      await screen.findByRole("option", { name: "USB Mikrofon" });
+      await userEvent.click(screen.getByRole("button", { name: /Mikrofonu test et/ }));
+      expect(screen.getByTestId("test-phase").textContent).toMatch(/İzin bekleniyor/);
+      await vi.advanceTimersByTimeAsync(21_000);
+      expect((await screen.findByRole("alert")).textContent).toMatch(/izni yanıtlanmadı/);
+      expect(screen.getByTestId("test-phase").textContent).toBe(""); // not stuck in a busy state
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps a visible level meter and a result area for the test", () => {
+    stubMedia("granted");
+    render(<AudioDevices />);
+    expect(screen.getByTestId("level-meter")).toBeTruthy();
+    expect(screen.queryByTestId("test-result")).toBeNull();
+  });
+});
+
 describe("AudioDevices (functional settings)", () => {
   it("lists the microphones and speakers and persists the choice", async () => {
     stubMedia("granted");

@@ -10,6 +10,10 @@ fn main() {
             "credential_status",
             "credential_save",
             "credential_delete",
+            "emotion_config_get",
+            "emotion_config_pick_model_dir",
+            "emotion_config_pick_python",
+            "emotion_config_save",
         ]),
     ))
     .expect("failed to run tauri-build");

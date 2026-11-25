@@ -4,4 +4,4 @@ pub mod job;
 pub mod protocol;
 pub mod supervisor;
 
-pub use supervisor::{SidecarLaunch, StatusSnapshot, Supervisor};
+pub use supervisor::{EmotionLaunch, SidecarLaunch, StatusSnapshot, Supervisor};

@@ -214,3 +214,36 @@ Gerçek mikrofon/yankı/çapraz konuşma doğrulanmadı; tarayıcı ses işlemes
 | Duygu modeli installer'da | **YOK** (BLOCKED_RIGHTS); modelsiz installer |
 | Yerel model ile kurulu uygulama | `RELAY_EMOTION_MODEL_DIR` + `RELAY_EMOTION_PYTHON` ile desteklenir: donmuş sidecar + dış Python + dış model klasörü → `ready` (gerçek paketli sidecar ile doğrulandı); ayarlanmazsa `MODEL_NOT_PACKAGED` |
 | Kapanışta bulunan/düzeltilen hatalar | (1) `ser_v5_reviewed.json` PyInstaller paketine girmiyordu → paketli sidecar'da adapter oluşturulamıyordu; datas'a eklendi. (2) Adapter fabrikası hata fırlatırsa WebSocket işleyicisine sızıyordu; artık `unavailable` durumu. (3) `.claude/launch.json` yanlışlıkla commit'lenmişti; kaldırıldı ve `.claude/` ignore edildi. Regresyon testleri eklendi (paketli sidecar testi dahil) |
+
+# WP-04.1 — Kritik kullanılabilirlik düzeltmeleri (2026-11-25)
+
+Kullanıcı bildirimi: anahtarı girse de model seçilemiyor, Ayarlar'dan model değişmiyor, duygu modeli "yüklü değil", mikrofon seviyesi görünmüyor. Branch `fix/desktop-critical-usability`. PR #25'in kodu main'de (`0300410`); GitHub PR kaydı açık görünse de aynı değişiklik tekrar merge edilmedi.
+
+## Kök nedenler (kanıtlı)
+1. **Model seçilemiyor:** katalog (`catalog.get`) yalnız WebSocket bağlanınca bir kez alınıyordu. Anahtar sonradan (onboarding/Ayarlar) kaydedilince hiçbir şey kataloğu yenilemiyordu; sidecar anahtarı alsa bile UI'daki eski `KEY_MISSING` anlık görüntüsü canlı modelleri kilitli tutuyordu. Gerçek sidecar süreciyle yeniden üretilebilir: anahtar yokken `KEY_MISSING`, `credential.set` sonrası (UI yenilemeden) hâlâ eski anlık görüntü. Ek olarak Rust host, sidecar'a aktarım hatasını yutuyordu (`let _ =`) ve "kayıtlı = etkin" gösteriliyordu.
+2. **Ayarlardan model değişmiyor:** aynı neden (düğmeler `selectable=false`); ayrıca Ayarlar'da seçili model gösterilmiyordu ve kayıtlı seçim artık geçersizse hiçbir uyarı yoktu.
+3. **Duygu modeli "yüklü değil":** kurulu uygulamada model yok ve donmuş sidecar worker'ı çalıştıramıyordu; harici model yalnız ortam değişkenleriyle (kullanıcı için fazla karmaşık) kullanılabiliyordu.
+4. **Mikrofon seviyesi:** (a) mikrofon düğmesi oturum başlayana kadar devre dışıydı ve nedeni söylenmiyordu; canlı oturum da model seçimine (1) bağlıydı. (b) Seviye göstergesi yalnız ayarlardaki küçük `progress` idi; izin penceresi yanıtlanmazsa test sonsuza dek "Dinleniyor…" gibi takılı kalıyordu. (c) AudioContext `resume()` ve askıda bağlam hatası yoktu. **Gerçek WebView2'de ölçülen:** `numberOfOutputs:0` AudioWorklet düğümü çalışıyor (1,5 sn'de 71–76 çerçeve), bağlam kullanıcı etkileşimi olmadan da `running`; yani graf kendisi bozuk değil. Gerçek mikrofon ile yakalama **NOT_TESTED** (izin kullanıcıda).
+
+## Düzeltmeler
+- Runtime her `credential.set/clear` sonrası `catalog.snapshot` **iter**; host aktarım sonucunu `synced | pending_start | failed` olarak ayrı bildirir; UI "etkin" demeyi yalnız runtime kataloğu anahtarı doğrularsa yapar, aktarım başarısızsa nedenini ve "yeniden başlat" düğmesini gösterir; model/ayar ekranına girince katalog yenilenir; devre dışı model nedeni (`KEY_MISSING`, `LIVE_DISABLED`, `PROVIDER_UNAVAILABLE`, `LIVE_BUDGET_EXHAUSTED`) gösterilir, "API anahtarı ekle" kısayolu; kayıtlı seçim geçersizse açık uyarı; model seçmek oturum başlatmaz.
+- "Yerel duygu modeli" ayarı: yerel klasör ve python.exe seçimi **yerel OS diyaloğu** ile (`rfd`), Rust'ta doğrulama (mutlak yol, `..` yok, yapı denetimi, python.exe), kalıcı (`emotion-config.json`, gizli veri yok), kaydedince runtime yeniden başlar; öncelik: Ayarlar > `RELAY_EMOTION_MODEL_DIR` > kuruluma dahil klasör. Runtime SHA-256 doğrulamasını duygu açılırken yapar. Gerekli paketler yoksa `RUNTIME_DEPS_MISSING`. Kabuk komutu alınmaz, hiçbir şey çalıştırılmaz.
+- Mikrofon: işlevsel seviye çubuğu (ayarlar testi + canlı oturum), açık aşamalar ("izin bekleniyor" → "dinleniyor n/5 sn · çerçeve"), kalıcı sonuç (çerçeve, tepe seviye, bağlam durumu, sessize alınmış hint), `resume()` + `AUDIO_SUSPENDED`, 20 sn izin zaman aşımı (`MIC_PERMISSION_PENDING`; geç gelen izin mikrofonu açık bırakmaz), mikrofonsuz **sentetik öz-test** (cihaz/izin arızasını uygulama arızasından ayırır), mikrofon düğmesi için "önce oturumu başlatın" açıklaması.
+- Güvenlik: `.claude/launch.json` takipten çıkarıldı (önceki PR'dan); anahtar hiçbir yeni yolda görünmez.
+
+## Gerçek Windows UI smoke (kurulu uygulama, WebView2, CDP ile gözlem; izin onaylanmadı)
+Kanıt: ekran görüntüleri (`.local/shots`, repoda değil) ve DOM okumaları.
+- Anahtar ekranı: "Anahtar kayıtlı ve çalışma ortamında etkin." (kullanıcının gerçek Credential Manager anahtarı; değiştirilmedi).
+- Model ekranı: sahte + `gpt-realtime` + `gpt-live-*` seçilebilir; `gpt-realtime` seçilince oturum **başlamadı**, "Canlı testi başlat" onay bekliyor (ücretli çağrı yok).
+- Ayarlar: model değiştirme çalıştı (`fake-scripted-v1`), seçim kalıcı (localStorage), "Seçili:" satırı güncel.
+- Runtime yeniden başlatma: katalog yine seçilebilir, seçim korundu.
+- Yerel SER: `emotion_config_save` ile (kötü klasör `EMOTION_MODEL_FILES_MISSING`, notepad.exe `EMOTION_PYTHON_INVALID`, göreli yol `EMOTION_PATH_NOT_ABSOLUTE` reddedildi) gerçek model + repo `.venv` Python'u kaydedildi, runtime yeniden başladı, "Yalnız göster" açılınca **`Model durumu: ready`** (paketli uygulama, gerçek ONNX). Test sonrası ayar temizlendi.
+- Mikrofonsuz öz-test: seviye çubuğu hareket etti, 249 çerçeve / 5 sn, bağlam `running`, sonuç kalıcı.
+- **NOT_TESTED:** gerçek mikrofon yakalama ve hoparlör çalma (WebView2 izin istemi kullanıcıya aittir), klasör/python seçici diyaloğunun elle kullanımı (OS diyaloğu otomasyonla sürülmedi), gerçek anahtar kaydetme/silme akışı (kullanıcının gerçek anahtarı korunduğu için kurulu uygulamada denenmedi; gerçek sidecar süreci + sahte anahtar testleri ve Rust birim testleri var).
+- Not: `--use-fake-ui-for-media-stream` gibi izin istemini otomatik onaylayan bayraklar kullanılmadı.
+
+## Testler
+Python 205 PASS (gerçek model dahil; ölçüm testleri hariç), 4 skip; Frontend 135 PASS; Rust 21 PASS + clippy/fmt temiz; paketli sidecar testleri PASS. Yeni: `test_credential_catalog_lifecycle.py` (gerçek sidecar: anahtar yok/kaydet/değiştir/sil/LIVE_DISABLED/UI yokken/yeniden başlatma), `ApiKeySetup.test`, `ModelSelection.test`, `EmotionModelConfig.test`, `LevelMeter.test`, capture sertleştirme testleri, Rust `commands`/`emotion_config` testleri.
+
+## Açık riskler
+Gerçek mikrofon yolu hâlâ doğrulanmadı; seviye çubuğu yüksek sinyalde doyar (rms×4); duygu config bölümü OS diyaloğu elle denenmedi; model hâlâ pakete dahil değil (BLOCKED_RIGHTS); canlı OpenAI NOT_VERIFIED.

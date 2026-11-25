@@ -49,6 +49,7 @@ async def run(channel: ControlChannel) -> int:
             emotion_model_dir=Path(bootstrap.emotion_model_dir)
             if bootstrap.emotion_model_dir
             else None,
+            emotion_python=bootstrap.emotion_python,
         )
     )
     server = RuntimeWsServer(
@@ -86,9 +87,11 @@ async def run(channel: ControlChannel) -> int:
                     continue
                 app.secrets.set_openai_key(command.secret)
                 channel.write({"type": "ack", "id": command.id, "ok": True, "error": None})
+                app.on_credentials_changed()
             elif command.type == "credential.clear":
                 app.secrets.clear()
                 channel.write({"type": "ack", "id": command.id, "ok": True, "error": None})
+                app.on_credentials_changed()
             elif command.type == "shutdown":
                 channel.write({"type": "ack", "id": command.id, "ok": True, "error": None})
                 break

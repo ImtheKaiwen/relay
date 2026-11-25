@@ -421,3 +421,21 @@ async def test_adapter_factory_failure_marks_emotion_unavailable_without_raising
     assert result.ok is True
     assert engine.model_state is ModelState.UNAVAILABLE
     await engine.close()
+
+
+def test_explicit_interpreter_choice_wins_and_is_checked(tmp_path: Path) -> None:
+    fake = tmp_path / "python.exe"
+    fake.write_bytes(b"")
+    assert worker_python(str(fake)) == str(fake)  # user's Settings choice, also in dev mode
+    with pytest.raises(EmotionModelUnavailableError, match="EMOTION_PYTHON_MISSING"):
+        worker_python(str(tmp_path / "gone.exe"))
+
+
+async def test_interpreter_without_the_runtime_packages_gets_a_specific_code() -> None:
+    adapter = SerV5Adapter(
+        Path("."),
+        worker_argv=[sys.executable, "-c", "import definitely_missing_module_xyz"],
+        verify=False,
+    )
+    with pytest.raises(EmotionModelUnavailableError, match="RUNTIME_DEPS_MISSING"):
+        await adapter.load()

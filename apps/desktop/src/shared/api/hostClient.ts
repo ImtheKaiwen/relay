@@ -18,8 +18,20 @@ export interface RuntimeConnection {
   token: string;
 }
 
+/** Vault state and runtime state are separate: stored never implies active. */
+export type RuntimeSyncState = "synced" | "pending_start" | "failed";
+
 export interface CredentialStatus {
   configured: boolean;
+  runtime?: RuntimeSyncState;
+}
+
+export interface EmotionConfigView {
+  /** What was saved in Settings (null = nothing saved). */
+  model_dir: string | null;
+  python: string | null;
+  source: "saved" | "env" | "resource" | "none";
+  effective_model_dir: string | null;
 }
 
 export interface AppInfo {
@@ -36,6 +48,12 @@ export interface DesktopHostClient {
   credentialStatus(): Promise<CredentialStatus>;
   saveCredential(secret: string): Promise<CredentialStatus>;
   deleteCredential(): Promise<CredentialStatus>;
+  emotionConfig(): Promise<EmotionConfigView>;
+  /** Native folder dialog; resolves to the chosen path or null when cancelled. Saves nothing. */
+  pickEmotionModelDir(): Promise<string | null>;
+  pickEmotionPython(): Promise<string | null>;
+  /** Validates, persists and applies (restarts the runtime). null clears a field. */
+  saveEmotionConfig(modelDir: string | null, python: string | null): Promise<EmotionConfigView>;
 }
 
 export class HostError extends Error {
@@ -82,6 +100,18 @@ export class TauriHostClient implements DesktopHostClient {
   deleteCredential(): Promise<CredentialStatus> {
     return this.call<CredentialStatus>("credential_delete");
   }
+  emotionConfig(): Promise<EmotionConfigView> {
+    return this.call<EmotionConfigView>("emotion_config_get");
+  }
+  pickEmotionModelDir(): Promise<string | null> {
+    return this.call<string | null>("emotion_config_pick_model_dir");
+  }
+  pickEmotionPython(): Promise<string | null> {
+    return this.call<string | null>("emotion_config_pick_python");
+  }
+  saveEmotionConfig(modelDir: string | null, python: string | null): Promise<EmotionConfigView> {
+    return this.call<EmotionConfigView>("emotion_config_save", { modelDir, python });
+  }
 }
 
 /**
@@ -110,11 +140,23 @@ export class MockHostClient implements DesktopHostClient {
   saveCredential(secret: string): Promise<CredentialStatus> {
     if (!isPlausibleOpenAiKey(secret)) return Promise.reject(new HostError("KEY_FORMAT_INVALID"));
     this.configured = true;
-    return Promise.resolve({ configured: true });
+    return Promise.resolve({ configured: true, runtime: "pending_start" });
   }
   deleteCredential(): Promise<CredentialStatus> {
     this.configured = false;
     return Promise.resolve({ configured: false });
+  }
+  emotionConfig(): Promise<EmotionConfigView> {
+    return Promise.resolve({ model_dir: null, python: null, source: "none", effective_model_dir: null });
+  }
+  pickEmotionModelDir(): Promise<string | null> {
+    return Promise.resolve(null);
+  }
+  pickEmotionPython(): Promise<string | null> {
+    return Promise.resolve(null);
+  }
+  saveEmotionConfig(): Promise<EmotionConfigView> {
+    return Promise.reject(new HostError("HOST_COMMAND_FAILED"));
   }
 }
 
