@@ -15,6 +15,7 @@ import { loadAudioPrefs } from "../../shared/state/preferences";
 import { errorText, tr } from "../../shared/i18n/tr";
 import { ApprovalCard, type ApprovalDecision } from "../approvals/ApprovalCard";
 import { EmotionIndicator } from "../emotion/EmotionIndicator";
+import { LevelMeter } from "../audio/LevelMeter";
 import { LiveTestConsent } from "../live/LiveTestConsent";
 import { TasksPanel } from "../tasks/TasksPanel";
 import { deriveOrbState } from "./sessionReducer";
@@ -34,6 +35,7 @@ export function LiveSession({ runtime, model }: Props) {
   const captureRef = useRef<MicrophoneCapture | null>(null);
   const clockRef = useRef<CaptureClock>(createCaptureClock());
   const [micStatus, setMicStatus] = useState<string | null>(null);
+  const [micStarting, setMicStarting] = useState(false);
   const [micOn, setMicOn] = useState(false);
   const [micError, setMicError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -132,6 +134,7 @@ export function LiveSession({ runtime, model }: Props) {
       return;
     }
     setMicError(null);
+    setMicStarting(true);
     try {
       const prefs = loadAudioPrefs();
       const capture = await startMicrophoneCapture(
@@ -155,6 +158,8 @@ export function LiveSession({ runtime, model }: Props) {
       setMicOn(true);
     } catch (error) {
       setMicError(error instanceof CaptureError ? error.code : "MIC_UNAVAILABLE");
+    } finally {
+      setMicStarting(false);
     }
   };
 
@@ -231,6 +236,16 @@ export function LiveSession({ runtime, model }: Props) {
                 disabled={busy || state.connection !== "open"}
                 onStart={(consent) => void start(consent)}
               />
+            )}
+            {micStarting && (
+              <p className="caption" role="status">
+                {tr.audio.micStarting}
+              </p>
+            )}
+            {micOn && (
+              <div className="row">
+                <LevelMeter level={micLevel} active={micOn} label={tr.audio.level} />
+              </div>
             )}
             {micOn && micStatus && (
               <p className="caption" role="status" data-testid="mic-status">
@@ -309,12 +324,13 @@ export function LiveSession({ runtime, model }: Props) {
         <button
           type="button"
           className="btn"
-          disabled={!sessionActive}
+          disabled={!sessionActive || micStarting}
           aria-pressed={micOn}
           onClick={() => void toggleMic()}
         >
           {micOn ? tr.live.micOff : tr.live.micOn}
         </button>
+        {!sessionActive && <span className="caption">{tr.audio.micHint}</span>}
         <button type="button" className="btn" disabled={!sessionActive} onClick={() => void interrupt()}>
           {tr.live.interrupt}
         </button>

@@ -16,6 +16,7 @@ import urllib.request
 from websockets.sync.client import connect
 
 PORT = 9333
+GESTURE = "--gesture" in sys.argv  # evaluate as if a user gesture happened (autoplay policy tests)
 
 
 def evaluate(expression: str) -> object:
@@ -28,7 +29,12 @@ def evaluate(expression: str) -> object:
                 {
                     "id": 1,
                     "method": "Runtime.evaluate",
-                    "params": {"expression": wrapped, "awaitPromise": True, "returnByValue": True},
+                    "params": {
+                        "expression": wrapped,
+                        "awaitPromise": True,
+                        "returnByValue": True,
+                        "userGesture": GESTURE,
+                    },
                 }
             )
         )
@@ -43,6 +49,6 @@ def evaluate(expression: str) -> object:
 
 
 if __name__ == "__main__":
-    arg = sys.argv[1]
+    arg = [a for a in sys.argv[1:] if not a.startswith("--")][0]
     code = open(arg[1:], encoding="utf-8").read() if arg.startswith("@") else arg
     print(json.dumps(evaluate(code), indent=1, ensure_ascii=False))

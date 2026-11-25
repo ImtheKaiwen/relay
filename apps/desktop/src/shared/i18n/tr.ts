@@ -235,6 +235,20 @@ export const tr = {
     liveSignal: "Mikrofon: sinyal alınıyor",
     liveSilent: "Mikrofon: sessiz",
     liveDropped: "düşen çerçeve",
+    permissionPending:
+      "İzin bekleniyor — Windows/WebView2 mikrofon izin penceresini kontrol edin ve 'İzin ver'e basın.",
+    listening: "Dinleniyor — konuşun",
+    selfTest: "Ses hattı kendi kendine testi (mikrofonsuz)",
+    selfTestNote:
+      "Sentetik bir ton (mikrofon değil) aynı yakalama hattından geçirilir: seviye çubuğu ve çerçeve sayısı çalışıyorsa sorun mikrofonda/izinde, uygulamada değildir.",
+    selfTestOk: "Ses hattı çalışıyor (sentetik ton; gerçek mikrofon denenmedi)",
+    selfTestFail: "Ses hattı çalışmadı",
+    summary: "Sonuç",
+    peakLabel: "En yüksek seviye",
+    contextLabel: "Ses bağlamı",
+    mutedWarning: "Cihaz sessize alınmış görünüyor (donanım düğmesi veya Windows ayarı).",
+    micHint: "Mikrofonu açmak için önce oturumu başlatın.",
+    micStarting: "Mikrofon açılıyor — izin penceresini kontrol edin…",
   },
   settings: {
     title: "Ayarlar",
@@ -268,6 +282,9 @@ export const tr = {
     MIC_UNAVAILABLE: "Mikrofon bulunamadı veya başka bir uygulama kullanıyor.",
     MIC_DEVICE_MISSING: "Seçili mikrofon bulunamadı. Ayarlar > Ses cihazları'ndan başka bir mikrofon seçin.",
     MIC_DISCONNECTED: "Mikrofon bağlantısı koptu. Mikrofonu yeniden açın.",
+    MIC_PERMISSION_PENDING:
+      "Mikrofon izni yanıtlanmadı. Windows/WebView2 izin penceresini bulup 'İzin ver'e basın, sonra tekrar deneyin.",
+    AUDIO_SUSPENDED: "Ses bağlamı başlatılamadı (askıda). Uygulamayı yeniden başlatıp tekrar deneyin.",
     AUDIO_FORMAT_UNSUPPORTED: "Ses biçimi desteklenmiyor.",
     APPROVAL_EXPIRED: "İzin süresi doldu; işlem yapılmadı.",
     APPROVAL_NOT_PENDING: "Bu izin artık geçerli değil.",

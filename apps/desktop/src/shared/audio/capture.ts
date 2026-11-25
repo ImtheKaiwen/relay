@@ -14,6 +14,8 @@ export type CaptureErrorCode =
   | "MIC_UNAVAILABLE"
   | "MIC_DEVICE_MISSING"
   | "MIC_DISCONNECTED"
+  | "MIC_PERMISSION_PENDING"
+  | "AUDIO_SUSPENDED"
   | "AUDIO_FORMAT_UNSUPPORTED";
 
 export class CaptureError extends Error {
@@ -49,6 +51,12 @@ export interface CaptureStats {
   silentMs: number;
   sampleRate: number;
   deviceLabel: string;
+  /** Highest level seen (0..1, same scale as the level meter). */
+  peak: number;
+  /** AudioContext state; anything but "running" means the worklet is not being processed. */
+  contextState: string;
+  /** The browser reports the track as muted (OS/driver delivers no samples). */
+  trackMuted: boolean;
 }
 
 export interface MicrophoneCapture {
@@ -62,9 +70,31 @@ export interface CaptureOptions {
   clock?: CaptureClock;
   /** Called once if the device disappears (unplugged / revoked) while capturing. */
   onEnded?: (code: CaptureErrorCode) => void;
+  /** Use this stream instead of asking for the microphone (the synthetic self-test only). */
+  stream?: MediaStream;
+  /** How long to wait for the permission prompt to be answered. */
+  permissionTimeoutMs?: number;
 }
 
 const SILENCE_RMS = 0.002;
+const PERMISSION_TIMEOUT_MS = 20_000;
+
+/** A 220 Hz tone as a MediaStream: exercises the whole capture path without any microphone. */
+export function createSyntheticToneStream(): { stream: MediaStream; close: () => Promise<void> } {
+  const context = new AudioContext();
+  const oscillator = context.createOscillator();
+  oscillator.frequency.value = 220;
+  const destination = context.createMediaStreamDestination();
+  oscillator.connect(destination);
+  oscillator.start();
+  return {
+    stream: destination.stream,
+    close: async () => {
+      oscillator.stop();
+      await context.close().catch(() => undefined);
+    },
+  };
+}
 
 export async function startMicrophoneCapture(
   onFrame: (frame: ArrayBuffer) => unknown,
@@ -73,8 +103,11 @@ export async function startMicrophoneCapture(
 ): Promise<MicrophoneCapture> {
   const clock = options.clock ?? createCaptureClock();
   let stream: MediaStream;
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({
+  if (options.stream) {
+    stream = options.stream;
+  } else {
+    // The prompt can stay unanswered (or hidden); never leave the UI waiting silently.
+    const request = navigator.mediaDevices.getUserMedia({
       audio: {
         channelCount: 1,
         ...processingConstraints(options.rawAudio === true),
@@ -82,13 +115,33 @@ export async function startMicrophoneCapture(
       },
       video: false,
     });
-  } catch (error) {
-    const name = error instanceof DOMException ? error.name : "";
-    if (name === "NotAllowedError" || name === "SecurityError") throw new CaptureError("MIC_DENIED");
-    if (name === "OverconstrainedError" || name === "NotFoundError") {
-      throw new CaptureError("MIC_DEVICE_MISSING");
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        reject(new CaptureError("MIC_PERMISSION_PENDING"));
+      }, options.permissionTimeoutMs ?? PERMISSION_TIMEOUT_MS);
+    });
+    try {
+      stream = await Promise.race([request, timeout]);
+    } catch (error) {
+      if (error instanceof CaptureError) {
+        // A late answer must not leave the microphone open.
+        void request
+          .then((late) => {
+            for (const track of late.getTracks()) track.stop();
+          })
+          .catch(() => undefined);
+        throw error;
+      }
+      const name = error instanceof DOMException ? error.name : "";
+      if (name === "NotAllowedError" || name === "SecurityError") throw new CaptureError("MIC_DENIED");
+      if (name === "OverconstrainedError" || name === "NotFoundError") {
+        throw new CaptureError("MIC_DEVICE_MISSING");
+      }
+      throw new CaptureError("MIC_UNAVAILABLE");
+    } finally {
+      clearTimeout(timer);
     }
-    throw new CaptureError("MIC_UNAVAILABLE");
   }
   const releaseTracks = () => {
     for (const track of stream.getTracks()) track.stop();
@@ -104,10 +157,17 @@ export async function startMicrophoneCapture(
     // The wire contract is 16 kHz mono PCM16; never label other rates as 16 kHz.
     if (context.sampleRate !== SAMPLE_RATE_HZ) throw new Error("sample rate mismatch");
     await context.audioWorklet.addModule("/worklets/pcm-capture-worklet.js");
+    // A suspended context never calls the worklet: no frames, a dead level meter, no error.
+    await context.resume();
   } catch {
     releaseTracks();
     await context.close().catch(() => undefined);
     throw new CaptureError("AUDIO_FORMAT_UNSUPPORTED");
+  }
+  if (context.state !== "running") {
+    releaseTracks();
+    await context.close().catch(() => undefined);
+    throw new CaptureError("AUDIO_SUSPENDED");
   }
   const source = context.createMediaStreamSource(stream);
   const node = new AudioWorkletNode(context, "relay-pcm-capture", {
@@ -123,6 +183,9 @@ export async function startMicrophoneCapture(
     silentMs: 0,
     sampleRate: context.sampleRate,
     deviceLabel: stream.getAudioTracks()[0]?.label ?? "",
+    peak: 0,
+    contextState: context.state,
+    trackMuted: stream.getAudioTracks()[0]?.muted === true,
   };
   let lastFrameAt = 0;
   let stopped = false;
@@ -133,6 +196,7 @@ export async function startMicrophoneCapture(
     if (lastFrameAt > 0) stats.maxGapMs = Math.max(stats.maxGapMs, now - lastFrameAt);
     lastFrameAt = now;
     level.current = Math.min(1, event.data.rms * 4);
+    stats.peak = Math.max(stats.peak, level.current);
     stats.frames += 1;
     if (event.data.rms >= SILENCE_RMS) {
       stats.signalSeen = true;
@@ -157,13 +221,19 @@ export async function startMicrophoneCapture(
   source.connect(node);
   // Unplugging or revoking the device ends the track without any exception.
   for (const track of stream.getAudioTracks()) {
+    track.addEventListener("mute", () => {
+      stats.trackMuted = true;
+    });
+    track.addEventListener("unmute", () => {
+      stats.trackMuted = false;
+    });
     track.addEventListener("ended", () => {
       if (!stopped) options.onEnded?.("MIC_DISCONNECTED");
     });
   }
 
   return {
-    stats: () => ({ ...stats }),
+    stats: () => ({ ...stats, contextState: context.state }),
     async stop() {
       stopped = true;
       node.port.postMessage("stop");
