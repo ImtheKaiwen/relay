@@ -80,3 +80,10 @@ Henüz yayınlanmış bir sürüm yoktur; doğrulanmamış bir release oluşturu
 
 ### Fixed
 - Installer smoke betiğindeki kaldırma yarışı (CI'da aralıklı `shortcut remains` hatası).
+
+## [Unreleased] — Self-contained emotion
+
+### Changed
+- Duygu analizi için kullanıcıdan model klasörü, Python veya yol seçmesi artık istenmez: model, çalışma ortamı (numpy + onnxruntime) ve worker kurum içi installer'a dahildir; Relay modeli kendiliğinden bulur, doğrular ve başlatır.
+- Ayarlar > Duygu analizi yalnız durum gösterir (Hazır / Yükleniyor / Kullanılamıyor) ve "Onar / Yeniden dene" sunar; harici model seçimi yalnız geliştirici modunda.
+- Installer smoke betiği: modelli/modelsiz derleme denetimi ve kaldırma sonrası yönetilen dosya temizliği.

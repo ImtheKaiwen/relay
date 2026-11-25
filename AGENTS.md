@@ -69,7 +69,7 @@ Kod/test komutları README "Geliştirici kurulumu" bölümündedir; çalıştır
 
 ## WP-03 ekleri
 
-- **Lisans kısıtlı model:** SER v5 klasörü yalnız yerel entegrasyon denemesi içindir. `.local/` içinde kalır; GitHub'a, installer'a veya herhangi bir herkese açık yere konmaz (rights: `BLOCKED_RIGHTS`) — yazılı izin gelene kadar.
+- **Lisans kısıtlı model:** SER v5 klasörü `.local/` içinde kalır; GitHub'a ve herkese açık yerlere konmaz. (Kurum içi dağıtım kararı için aşağıdaki "Self-contained emotion paketi" bölümüne bakın: model dahil installer yalnız şirket içidir.)
 - **Model kodu:** üçüncü taraf model Python kodu yalnız `ser_v5_reviewed.json` hash'leriyle bire bir eşleşiyorsa, ayrı süreçte, API anahtarı olmayan ortamla çalıştırılır. Yeni model/sürüm = yeniden statik inceleme + yeni hash listesi.
 - **Duygu UI:** yalnız modelin gerçek sınıfları gösterilir; "tahmin" dili, kalibre edilmemiş skor yüzde olarak gösterilmez; TEST adaptörü her zaman işaretlenir.
 - **Ücretli çağrı:** `.env` içinde anahtar bulunsa da ajanlar ücretli OpenAI çağrısı yapmaz; canlı test kullanıcı tarafından uygulama içinden başlatılır.
@@ -88,3 +88,10 @@ Kod/test komutları README "Geliştirici kurulumu" bölümündedir; çalıştır
 - **Katalog tek seferlik değildir:** anahtar/runtime durumu değişince runtime `catalog.snapshot` iter, UI ilgili ekranlara girerken yeniler.
 - **Seçici ve yol kuralı:** harici model/Python yolları yalnız OS diyaloğu + Rust doğrulamasıyla; kabuk komutu, serbest argüman veya WebView'den komut çalıştırma yok.
 - **İzin otomasyonu yok:** mikrofon/WebView2 izin istemini onaylayan bayraklar (`--use-fake-ui-for-media-stream` vb.) kullanılmaz; gerçek cihaz testi kullanıcıya bırakılır, sentetik öz-test ayrıca etiketlenir.
+
+## Self-contained emotion paketi (kurum içi karar, 2026-11-25)
+
+- **Sıfır yapılandırma:** son kullanıcıdan model klasörü, `python.exe`, yol, ortam değişkeni veya terminal istenmez. Duygu modeli kuruluma dahildir; Relay onu bulur, SHA-256 ile doğrular ve kullanıcı yerel analizi açınca başlatır. Ayarlarda yalnız durum + "Onar / Yeniden dene" görünür; harici model seçimi **yalnız geliştirici modunda** (debug derleme veya `RELAY_DEVELOPER_UI=1`).
+- **Worker:** donmuş sidecar kendini `--emotion-worker` ile yeniden başlatır (numpy + onnxruntime paketli); ayrı süreç, izin listeli ortam, hash-gated klasör. Worker için Python kurulumu/venv/`.venv\Scripts\python.exe` yoktur.
+- **Model dağıtım politikası (kurum içi):** model ağırlıkları **repoya, CI'a, GitHub artifact/release'e veya herhangi bir herkese açık yere girmez**. Model dahil installer yalnız yerelde, `scripts/windows/stage_emotion_model.py --confirm-internal` ile hazırlanan, git'e girmeyen `resources-staging/` üzerinden ve `pnpm build:installer:internal` ile üretilir; çıktı `installers-internal/` altında kalır ve yalnız şirket içinde dağıtılır. CI yalnız modelsiz installer üretir (smoke betiği modelsiz derlemede modelin olmadığını doğrular). Kamuya açık yeniden dağıtım yetkisi ayrıca doğrulanmadan public release yapılmaz.
+- Pakete yalnız `ser_v5_reviewed.json` listesindeki doğrulanmış dosyalar girer (int8 model, VAD, incelenmiş kod/parametre; fp32, örnek WAV ve belgeler hariç).

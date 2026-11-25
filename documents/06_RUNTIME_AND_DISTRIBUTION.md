@@ -181,3 +181,21 @@ install-dir/
 - **Yerel/kurum içi model testi (kurulu uygulama):** `RELAY_EMOTION_MODEL_DIR` (dış model klasörü) ve `RELAY_EMOTION_PYTHON` (numpy+onnxruntime+relay-runtime kurulu bir Python, örn. repo `.venv`) ile donmuş sidecar worker'ı bu yorumlayıcıyla başlatır; gerçek paketli sidecar ile `ready` durumu doğrulandı. Klasör yine SHA-256 listesiyle doğrulanır; hiçbir şey paketlenmez veya yüklenmez. Ayarlanmazsa `MODEL_NOT_PACKAGED`.
 - **Donmuş sidecar sınırı:** duygu worker'ı yorumlayıcı + numpy/onnxruntime ister; PyInstaller sidecar bunları paketlemez (`MODEL_NOT_PACKAGED`). Model dahil build için worker'ın donmuş sidecar içinden (`relay-runtime.exe --emotion-worker`) başlatılması ve bağımlılıkların paketlenmesi gerekir (yapılmadı).
 - **CI artifact:** build ve duman testi sonucu ile artifact yüklemesi ayrı raporlanır; installer SHA-256 iş özetine yazılır. Hesap düzeyi depolama kotası dolarsa yükleme `FAILED` olarak görünür, build yeşili korunur ama "indirilebilir" iddiası yapılmaz. Relay deposunda saklı artifact yoktur; kota başka depo/hizmet kullanımından geliyor olabilir (kota GitHub hesap ayarlarından çözülür).
+
+## 14. Self-contained emotion installer (2026-11-25)
+
+**Seçilen yaklaşım:** model + çalışma ortamı installer'a gömülü (internetsiz çalışır). İndirme alternatifi seçilmedi: kurum içi erişim kontrollü bir model sunucusu yok, ilk açılışta internete bağımlılık ve yarım indirme/kimlik doğrulama yüzeyi ekler; model ~97 MiB (sıkıştırılmış installer toplamı ~90 MiB) olduğundan gömmek teknik olarak uygun.
+
+| Parça | Boyut |
+|---|---|
+| Modelsiz installer (CI) | ~12,9 MiB → numpy+onnxruntime eklenince ~40 MiB sınıfı (CI'da ölçülür) |
+| Kurum içi installer (model dahil) | **89,84 MiB** |
+| Kurulu toplam | 203 MiB |
+| `relay-runtime` (sidecar + numpy + onnxruntime) | 103 MiB (önceden 30 MiB: +73, onnxruntime 45, numpy+libs 27) |
+| Model dosyaları (doğrulanmış 24 dosya) | 96,6 MiB (tam klasör 437 MiB; fp32 354 MiB, WAV, belgeler paketlenmedi) |
+
+- **Düzen:** `<kurulum>\models\emotion\ser_v5_runtime\` (Tauri resource). Host bu klasörü kendiliğinden bulur; kullanıcı ayarı yok.
+- **Worker:** `relay-runtime.exe --emotion-worker <model> <threads>` (aynı exe); kurulum klasöründe `python.exe` yoktur.
+- **Build:** `python scripts/windows/stage_emotion_model.py --confirm-internal` (hash doğrular, `resources-staging/` altına kopyalar) → `pnpm build:installer:internal` → çıktı kurum içi dağıtım için `installers-internal/` altında. CI `pnpm build:installer` (modelsiz) kullanır ve modelin paketle gelmediğini doğrular.
+- **Yaşam döngüsü:** açılışta yönetilen klasör bulunur; mod `off` iken worker yok (0 süreç, ek RAM yok); `visual_only` açılınca worker başlar, hash doğrulanır, durum `ready`; son opt-in yeniden başlatmada korunur. Bozulma/çökme ses oturumunu etkilemez; arayüzde "Onar / Yeniden dene".
+- **Geliştirici modu:** debug derleme veya `RELAY_DEVELOPER_UI=1` ile harici model/Python seçici görünür (saklanan seçim yalnız bu modda geçerli).

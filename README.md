@@ -49,7 +49,7 @@ Relay, Renault'a sunulması değerlendirilen marka-nötr bir **Windows masaüst�
 - `kaiwen-gateway` semantik/tool kanalı (ADR-0008) upstream PR olarak açık; Relay onu tam commit SHA ile pinler. **Relay birleşik Gateway→Agent→tool konuşması yalnız mock OpenAI sunucusuyla doğrulandı.**
 - `kaiwen-agent` Python beta `0.8.0b1`; `DockerSandboxRunner` var, ancak Windows + Docker Desktop ortamı için doğrulama gerekli. Docker default kullanım veya emotion inference için zorunlu değil.
 - `kaiwen-design` sürüm/paket erişimi build öncesi tekrar incelenecek.
-- **Duygu modeli repoda yoktur** (yerelde `.local/models/emotion/ser_v5_runtime/`, git'e girmez). Model sağlandı ve yerelde çalıştı; installer'a alınması için kurumsal dağıtım yetkisi ayrıca doğrulanmalıdır (`BLOCKED_RIGHTS`).
+- **Duygu modeli repoda yoktur** (yerelde `.local/models/emotion/ser_v5_runtime/`, git'e girmez). Kurum içi **self-contained installer** modeli, çalışma ortamını (numpy + onnxruntime) ve worker'ı içerir; kullanıcı hiçbir şey yapılandırmaz. Bu installer yalnız şirket içi dağıtım içindir; CI modelsiz derleme üretir; kamuya açık yeniden dağıtım yetkisi ayrıca doğrulanmadan public release yapılmaz.
 - OpenAI model yetenekleri ve fiyatları değişebilir; runtime'daki gerçek model/capability testi ve kaynak tarihli fiyat katalogu olmadan uyum/fatura iddiası yok.
 
 ## Kaynak teknik depolar

@@ -14,6 +14,7 @@
 param(
   [Parameter(Mandatory)][string]$Installer,
   [switch]$KeepRunningCheck,
+  [switch]$ExpectBundledModel,
   [int]$StepTimeoutSec = 180
 )
 $ErrorActionPreference = 'Stop'
@@ -73,6 +74,11 @@ if (-not (Test-Path (Join-Path $installDir 'relay-desktop.exe'))) { Fail 'relay-
 if (-not (Test-Path (Join-Path $installDir 'relay-runtime\relay-runtime.exe'))) { Fail 'relay-runtime.exe missing' }
 if (-not (Test-Path $uninstKey)) { Fail 'uninstall registry key missing after install' }
 if (-not (Test-Path $lnk)) { Fail 'Start Menu shortcut missing after install' }
+$modelDir = Join-Path $installDir 'models\emotion\ser_v5_runtime'
+if ($ExpectBundledModel) {
+  if (-not (Test-Path (Join-Path $modelDir 'models\model_emb_int8.onnx'))) { Fail 'bundled emotion model missing after install' }
+  if (@(Get-ChildItem $installDir -Recurse -Filter 'python*.exe' -ErrorAction SilentlyContinue).Count -gt 0) { Fail 'a python.exe ships in the install dir' }
+} elseif (Test-Path $modelDir) { Fail 'model-less installer unexpectedly contains the emotion model' }
 $size = (Get-ChildItem $installDir -Recurse -File | Measure-Object Length -Sum).Sum
 Write-Host ("installed size: {0:N1} MiB" -f ($size / 1MB))
 
@@ -97,6 +103,7 @@ if (Test-Path $installDir) {
 if (Test-Path $uninstKey) { Fail 'uninstall registry key remains' }
 if (Test-Path $lnk) { Fail 'Start Menu shortcut remains' }
 if (Test-Path $desktopLnk) { Fail 'Desktop shortcut remains' }
+if (Test-Path $modelDir) { Fail 'managed model files remain after uninstall' }
 if (Relay-Procs) { Fail ('orphan processes: ' + ((Relay-Procs | ForEach-Object Name) -join ',')) }
 if (-not (Test-Path (Join-Path $dataDir 'user-data-canary.txt'))) { Fail 'user data deleted by silent uninstall' }
 

@@ -182,3 +182,8 @@ Kullanıcı için iki farklı anahtar: (a) `Duygu analizini etkinleştir`, (b) `
 - **Seçici komutlar:** model klasörü/Python yalnız yerel OS diyaloğuyla seçilir; `emotion_config_save` mutlak yol, `..` yokluğu, klasör yapısı ve `python.exe` dosya adını yeniden doğrular, hiçbir şeyi çalıştırmaz. Yapılandırma dosyası yalnız yol içerir (gizli veri yok). Çalışma zamanında klasör yine SHA-256 listesiyle doğrulanır; worker'a API anahtarı verilmez.
 - **Anahtar durumu:** "kayıtlı" ile "etkin" ayrıdır; sidecar aktarımı başarısızsa kullanıcıya doğru durum gösterilir. Anahtar hiçbir yeni olay/log/hata metninde yoktur (testlerde sahte anahtar kanaryası).
 - **İzin onayı:** otomasyon WebView2 izin istemini onaylamaz; izin otomatik onaylayan tarayıcı bayrakları kullanılmaz.
+
+## Self-contained emotion paketi (2026-11-25)
+- Model dosyaları kurum içi installer'a dahil edilir (yalnız `ser_v5_reviewed.json` ile hash'i doğrulanmış 24 dosya + `INTERNAL-USE-ONLY.txt`); repo, CI, GitHub artifact/release ve herkese açık dağıtım dışındadır. Modelin kullanım şartları (yalnız entegrasyon/ölçüm, dış dağıtım yok) kurum içi dağıtım sınırı olarak korunur; **kamuya açık yeniden dağıtım yetkisi ayrıca doğrulanmadan public release yapılmaz.**
+- Worker, sidecar'ın kendisi olarak (`--emotion-worker`) ayrı süreçte çalışır; API anahtarı almaz; model klasörü her başlatmada SHA-256 listesine karşı doğrulanır; listede olmayan kod/DLL/EXE reddedilir. Kaydedilmiş harici model/Python seçimi yalnız geliştirici modunda dikkate alınır ve dahil edilen modeli geçersiz kılamaz.
+- Kaldırma: yönetilen model dosyaları kurulum klasörüyle birlikte silinir; kullanıcı verisi (`%APPDATA%\app.relay.desktop`: ayar, veritabanı) mevcut politika gereği korunur; API anahtarı Credential Manager'da kalır.

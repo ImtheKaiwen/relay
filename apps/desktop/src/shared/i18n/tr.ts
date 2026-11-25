@@ -257,7 +257,7 @@ export const tr = {
   emotionModel: {
     title: "Duygu analizi",
     intro:
-      "Duygu modeli Relay ile birlikte gelir; Relay onu kendiliğinden bulur, doğrular ve başlatır. Kurulum, klasör veya Python seçmeniz gerekmez. Analiz yalnız bu bilgisayarda çalışır; açıp kapatmak aşağıdaki Gizlilik ve Duygu Analizi bölümündedir.",
+      "Duygu modeli Relay ile birlikte gelir; Relay onu kendiliğinden bulur, doğrular ve başlatır. Kurulum, klasör veya Python seçmeniz gerekmez. Analiz yalnız bu bilgisayarda çalışır; açıp kapatmak Gizlilik ve Duygu Analizi bölümündedir.",
     stateReady: "Hazır",
     stateLoading: "Yükleniyor",
     stateOff: "Kapalı (açıldığında yüklenir)",

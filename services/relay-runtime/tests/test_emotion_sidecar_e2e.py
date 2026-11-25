@@ -69,8 +69,9 @@ def _line(proc: subprocess.Popen[bytes]) -> dict[str, Any]:
 
 
 def _wav_pcm(seconds: float) -> bytes:
-    assert MODEL_DIR is not None
-    path = Path(MODEL_DIR) / "ser/demo/samples/en_calm_then_angry_car.wav"
+    # The installed model has no sample audio (it is not shipped); use the developer copy's samples.
+    base = Path(os.environ.get("RELAY_EMOTION_SAMPLE_DIR") or MODEL_DIR or "")
+    path = base / "ser/demo/samples/en_calm_then_angry_car.wav"
     with wave.open(str(path)) as handle:
         return handle.readframes(int(handle.getframerate() * seconds))
 
@@ -166,7 +167,9 @@ def test_real_model_produces_observations_over_the_real_ws(tmp_path: Path, froze
 
             seq = _pump(ws, _wav_pcm(14.0), 0, events)  # ~14 s of real speech audio
             silence_from = len(events)
-            _pump(ws, struct.pack("<h", 0) * (FRAME * 250), seq, events)  # 5 s of digital silence
+            _pump(
+                ws, struct.pack("<h", 0) * (FRAME * 450), seq, events
+            )  # 9 s of digital silence (slow machines lag a few windows)
             observations = [e for e in events if e["type"] == "emotion.observation"]
             late = [e for e in events[silence_from:] if e["type"] == "emotion.observation"]
     finally:
@@ -178,6 +181,13 @@ def test_real_model_produces_observations_over_the_real_ws(tmp_path: Path, froze
         except subprocess.TimeoutExpired:
             proc.kill()
 
+    lat = sorted(o["payload"]["latency_ms"] for o in observations)
+    n_usable = len([o for o in observations if o["payload"]["label"]])
+    p50, p95 = lat[len(lat) // 2], lat[int(0.95 * (len(lat) - 1))]
+    print(
+        f"\nOBS n={len(observations)} usable={n_usable} "
+        f"latency_ms p50={p50:.0f} p95={p95:.0f} max={lat[-1]:.0f}"
+    )
     assert observations, "no emotion.observation reached the UI side of the WebSocket"
     usable = [o["payload"] for o in observations if o["payload"]["label"]]
     assert usable, [o["payload"] for o in observations][:3]

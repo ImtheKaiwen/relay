@@ -313,3 +313,14 @@ Emotion Engine'in teknik tek kaynağı `09_EMOTION_ENGINE.md`; UI `05`, consent/
 | Agent (mock) hazırlığı | **DONE** | yeni özellik yok |
 | Transkript regresyonu | **DONE** | altyapıya dokunulmadı |
 | Türkçe duygu doğruluğu | **NOT_TESTED** | |
+
+## 0.6 Self-contained emotion (2026-11-25)
+
+| Madde | Durum | Not |
+|---|---|---|
+| Kullanıcı yapılandırması (model/Python) | **KALDIRILDI** (yalnız geliştirici modu) | |
+| Model + numpy/onnxruntime + worker installer'da (kurum içi) | **DONE** | 89,84 MiB; `06` §14 |
+| Kurulu uygulamada sıfır yapılandırmayla `ready` | **DONE** (temiz-ortam emülasyonu) | gerçek temiz VM **NOT_TESTED** |
+| Gerçek ONNX inference (kurulu sidecar + model) | **DONE** | mikrofon değil |
+| Mikrofondan duygu gözlemi (kurulu uygulama) | **NOT_TESTED** | kullanıcı testi |
+| Kamuya açık dağıtım | **BLOCKED_RIGHTS** | yalnız kurum içi |

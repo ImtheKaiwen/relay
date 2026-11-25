@@ -40,7 +40,10 @@ Bakiye ~1,50 USD için kısa tutun. Maliyet tahmini gerçek fatura üst sınır�
 7. Süre dolunca otomatik kapanır; **Oturumu bitir** ile erken bitirebilirsiniz. Mikrofon serbest kalır.
 8. OpenAI kullanım panelinden gerçek tüketimi kontrol edin. Sonucu issue #1/#3'e yazın (anahtar, ses, transkript eklemeyin).
 
-## 5. Gerçek mikrofonla Emotion Engine (yerel model, ücretsiz)
+## 5. Gerçek mikrofonla Emotion Engine (ücretsiz)
+**Kurum içi installer'da (model dahil) hiçbir yapılandırma yoktur:** Relay'i kurun, açın, Ayarlar → "Gizlilik ve Duygu Analizi" → "Yalnız göster (yerel)". "Duygu analizi" kartı `Hazır` ve "Model: kuruluma dahil" göstermelidir; olmazsa kartta **Onar / Yeniden dene** vardır. Klasör, Python veya ortam değişkeni gerekmez; aşağıdaki geliştirici adımları yalnız modelsiz derleme veya geliştirme içindir.
+
+### Geliştirici (modelsiz derleme / geliştirme)
 Model installer'da **yok** ve GitHub'a/pakete **konmaz**. Yerel klasörünüzü kullanırsınız; her dosya gömülü SHA-256 listesiyle doğrulanır (uyuşmazsa "model dosyası doğrulanamadı" görürsünüz).
 
 **En kolay yol (WP-04.1):** Ayarlar → **Yerel duygu modeli** → *Klasör seç…* ile `...\\.local\\models\\emotion\\ser_v5_runtime` klasörünü, *python.exe seç…* ile `...\\services\\relay-runtime\\.venv\\Scripts\\python.exe` dosyasını seçin → **Kaydet ve uygula**. Çalışma ortamı yeniden başlar; ayar kalıcıdır. Sonra "Gizlilik ve Duygu Analizi" → "Yalnız göster (yerel)". Durum satırı "ready" olmalı; olmazsa nedeni yazar (ör. model dosyası doğrulanamadı, Python'da paket yok). Aşağıdaki ortam değişkenleri yalnız alternatiftir.
