@@ -302,3 +302,14 @@ Emotion Engine'in teknik tek kaynağı `09_EMOTION_ENGINE.md`; UI `05`, consent/
 | Yerel duygu modeli ayarı (klasör/Python) | **DONE** (kurulu uygulamada `ready`); OS diyaloğu elle **NOT_TESTED** | `EmotionModelConfig` |
 | Mikrofon seviye çubuğu + test aşamaları + öz-test | **DONE** (sentetik ton ile gerçek WebView2'de); gerçek mikrofon **NOT_TESTED** | |
 | Canlı OpenAI | **NOT_VERIFIED** | |
+
+## 0.5 WP-04.2 durumu (2026-11-25)
+
+| Madde | Durum | Not |
+|---|---|---|
+| Gerçek duygu modeli kurulu uygulamada | **DONE** (`ready`, yeniden başlatmada korunur) | neden: boş yapılandırma; UX düzeltildi |
+| Gerçek model → WS → observation (mikrofonsuz) | **DONE** (dev + donmuş sidecar) | `test_emotion_sidecar_e2e.py` |
+| Mikrofondan gerçek duygu gözlemi | **NOT_TESTED** | kullanıcı testi |
+| Agent (mock) hazırlığı | **DONE** | yeni özellik yok |
+| Transkript regresyonu | **DONE** | altyapıya dokunulmadı |
+| Türkçe duygu doğruluğu | **NOT_TESTED** | |

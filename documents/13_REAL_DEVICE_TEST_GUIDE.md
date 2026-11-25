@@ -70,3 +70,6 @@ Adımlar:
 
 ## 6. Yerel Türkçe değerlendirme (isteğe bağlı)
 `tests/manual/emotion-tr/README.md`.
+
+## 7. "Analiz kullanılamıyor" görürseniz (WP-04.2)
+Duygu göstergesi nedeni yazar. En sık neden: **model klasörü seçilmedi** → göstergedeki **Yerel duygu modeli ayarlarını aç** düğmesi (veya Ayarlar > Yerel duygu modeli) → klasör ve `python.exe` seçin → *Kaydet ve uygula*. Seçim kalıcıdır; son "Yalnız göster" tercihiniz çalışma ortamı yeniden başlayınca otomatik uygulanır. Durum satırı `ready` olmalıdır. Not: duygu gözlemi yalnız canlı oturum **sürerken** ve mikrofon açıkken üretilir.

@@ -247,3 +247,33 @@ Python 205 PASS (gerçek model dahil; ölçüm testleri hariç), 4 skip; Fronten
 
 ## Açık riskler
 Gerçek mikrofon yolu hâlâ doğrulanmadı; seviye çubuğu yüksek sinyalde doyar (rms×4); duygu config bölümü OS diyaloğu elle denenmedi; model hâlâ pakete dahil değil (BLOCKED_RIGHTS); canlı OpenAI NOT_VERIFIED.
+
+# WP-04.2 — Duygu motorunu etkinleştirme ve Agent hazırlığı (2026-11-25)
+
+## Kapanış: PR #26
+Son commit `48f5fe3`, PR kontrolleri 7/7 yeşil → **MERGED** (`44f4fd6b96a7a0b75b26c60356532166617e5841`). **Main CI düştü:** `Windows package` işi `FAIL: shortcut remains after final uninstall` ile (diğer 6 kontrol yeşil; aynı kod PR'da geçmişti). Neden ürün hatası değil, test yarışı: NSIS kaldırıcısı kurulum klasörünü kısayol ve registry anahtarından **önce** siler; smoke betiği "klasör yok" görünce hemen kısayola bakıyordu. Betik artık kalan izleri bekleyerek yoklar (`Wait-Gone`); yerelde 3/3 geçti. Bu düzeltme bu PR'da.
+
+## Duygu modeli neden "bu kurulumda yok" diyordu?
+**Yapılandırma sorunuydu (kod ve paketleme değil).** Kullanıcının `%APPDATA%\app.relay.desktop\emotion-config.json` dosyası boştu (`model_dir: null`): hiçbir model klasörü kayıtlı değildi, ortam değişkeni de yoktu. Runtime bu durumda doğru olarak `MODEL_NOT_PROVIDED` bildirir. İki ürün kusuru yanıltıcıydı:
+- Mesaj sorunun nerede çözüleceğini söylemiyordu → artık "model klasörü seçilmedi (Ayarlar > Yerel duygu modeli)" ve **Ayarları aç** düğmesi var.
+- Runtime yeniden başlayınca motor sessizce `off`'a dönüyordu → kullanıcının son `visual_only` tercihi artık kaydedilir ve bağlantı açılınca yeniden uygulanır (yalnız yerel analiz; sağlayıcıya hiçbir şey gitmez).
+
+(Not: WP-04.1 QA'sında ben test sonrası ayarı temizlemiştim; kullanıcı da sonra Ayarlar'dan seçmemişti. Bu oturumda kullanıcının verdiği iki yol, uygulamanın kendi doğrulamalı komutuyla kaydedildi.)
+
+## 11 maddelik kontrol (kurulu uygulama, gerçek WebView2 + gerçek sidecar)
+1. Model klasörü: kaydedildi ve ekranda görünüyor ✔  2. Python yolu ✔  3. numpy/onnxruntime: repo `.venv`'de mevcut (testler gerçek model çalıştırdı) ✔  4. Ayar kalıcı (`emotion-config.json`) ✔  5. Kaydedince runtime yeniden başlıyor ✔  6. Sidecar yolu bootstrap ile alıyor ✔  7. SHA-256 doğrulaması geçti (model yüklendi) ✔  8. `visual_only` başlatılıyor ✔  9. Durum **`ready`** ✔ (runtime yeniden başlatıldıktan sonra da, tıklamadan) 10. **Gerçek mikrofondan** observation: **NOT_TESTED** (izin kullanıcıda); bunun yerine gerçek sidecar WebSocket'i üzerinden gerçek model + örnek konuşma kaydı: gözlemler geldi (aşağıda) 11. React'e ulaşma: reducer/bileşen birim testleri + WS'de olay; kurulu uygulamada mikrofonlu uçtan uca **NOT_TESTED**.
+
+## Gerçek model, gerçek sidecar, gerçek WebSocket (mikrofonsuz) — `test_emotion_sidecar_e2e.py`
+İkili PCM çerçeveleri → LiveSession (sahte sağlayıcı) → tek akış → duygu kuyruğu → ayrı worker → ONNX → `emotion.observation`. Hem `python -m relay_runtime` hem **donmuş sidecar** (`emotion_python` ile) geçti: model `ready`; gözlem etiketleri modelin kendi 7 sınıfından, kaynak `local_emotion_model` (test adaptörü değil), güven değeri açıkta yok; 5 sn dijital sessizlikte son gözlemler **etiketsiz** (uydurma duygu yok). Ses, modelin İngilizce/Fransızca örneğidir: bu bir **mikrofon testi değildir** ve Türkçe doğruluk hakkında bir şey söylemez (`NOT_TESTED`).
+
+## Agent hazırlığı (ücretsiz mock; gerçek Gateway adapter + Agent)
+`tasks.add`/`tasks.list` Gateway üzerinden (list onaysız, add onaylı), yetkilendirme, onay, ret, sonucun aynı oturuma `function_call_output` olarak gitmesi, sesli devam, söz kesmede eski çağrı/onayın iptali, yinelenen çağrı, bayat sonuç — mevcut testler yeniden koşuldu (45 test) + yeni `tasks.list` Gateway testi. **Yeni Agent özelliği eklenmedi.** Gerçek ücretli Agent testi kullanıcıda.
+
+## Transkript regresyonu
+Transkript yoluna dokunulmadı. Kullanıcının çalışan testi GPT-Live ile (iki transkript de dahil) olduğu için: asistan transkripti uçtan uca (mock) ve `TranscriptEvent(role="user")` eşlemesi birim düzeyinde pinlendi. Realtime kullanıcı girişi transkripsiyonu bilinçli olarak **kapalı** kalıyor (ek ücretli model). Yeni ASR/bağlantı/panel yok.
+
+## Testler
+Python 209 PASS (gerçek model dahil, ölçüm hariç), 5 skip; frontend 137 PASS; Rust clippy temiz, testler PASS; installer smoke 3/3.
+
+## Yapılmayanlar / açık
+Gerçek mikrofonla duygu gözlemi ve gerçek ücretli Agent testi kullanıcıda; Türkçe doğruluk bilinmiyor; model pakete dahil değil (`BLOCKED_RIGHTS`); `adaptive` kapalı.
