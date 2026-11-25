@@ -26,7 +26,7 @@ from relay_runtime.emotion.adapters.ser_v5 import (
     build_manifest,
     load_reviewed,
     verify_model_dir,
-    worker_python,
+    worker_command,
 )
 from relay_runtime.emotion.contract import AudioWindow, EmotionMode, ModelState
 from relay_runtime.emotion.engine import CONSENT_VERSION, EmotionEngine, EmotionEvent, ModeRequest
@@ -393,22 +393,25 @@ async def test_recovery_gives_up_and_toggling_the_mode_cancels_it() -> None:
     await engine.close()
 
 
-def test_worker_python_resolution_for_dev_and_installed_builds(
+def test_worker_command_dev_frozen_and_override(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    monkeypatch.delattr(sys, "frozen", raising=False)
-    assert worker_python() == sys.executable
-    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    model = tmp_path / "model"
     monkeypatch.delenv("RELAY_EMOTION_PYTHON", raising=False)
-    with pytest.raises(EmotionModelUnavailableError, match="MODEL_NOT_PACKAGED"):
-        worker_python()
-    monkeypatch.setenv("RELAY_EMOTION_PYTHON", str(tmp_path / "missing.exe"))
+    monkeypatch.delattr(sys, "frozen", raising=False)
+    dev = worker_command(model, 1)
+    assert dev[:4] == [sys.executable, "-I", "-B", "-m"] and dev[-2:] == [str(model), "1"]
+    # Installed build: the sidecar executable itself is the worker - no Python, venv or path needed.
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    assert worker_command(model, 1) == [sys.executable, "--emotion-worker", str(model), "1"]
+    # Developer override (explicit interpreter) must exist, then runs the module with -I.
     with pytest.raises(EmotionModelUnavailableError, match="EMOTION_PYTHON_MISSING"):
-        worker_python()
+        worker_command(model, 1, str(tmp_path / "gone.exe"))
     fake = tmp_path / "python.exe"
     fake.write_bytes(b"")
+    assert worker_command(model, 2, str(fake))[0] == str(fake)
     monkeypatch.setenv("RELAY_EMOTION_PYTHON", str(fake))
-    assert worker_python() == str(fake)
+    assert worker_command(model, 1)[0] == str(fake)  # env override still honoured when frozen
 
 
 async def test_adapter_factory_failure_marks_emotion_unavailable_without_raising() -> None:
@@ -421,14 +424,6 @@ async def test_adapter_factory_failure_marks_emotion_unavailable_without_raising
     assert result.ok is True
     assert engine.model_state is ModelState.UNAVAILABLE
     await engine.close()
-
-
-def test_explicit_interpreter_choice_wins_and_is_checked(tmp_path: Path) -> None:
-    fake = tmp_path / "python.exe"
-    fake.write_bytes(b"")
-    assert worker_python(str(fake)) == str(fake)  # user's Settings choice, also in dev mode
-    with pytest.raises(EmotionModelUnavailableError, match="EMOTION_PYTHON_MISSING"):
-        worker_python(str(tmp_path / "gone.exe"))
 
 
 async def test_interpreter_without_the_runtime_packages_gets_a_specific_code() -> None:

@@ -163,7 +163,7 @@ def test_packaged_sidecar_cold_start_samples(tmp_path: Path) -> None:
 
 @skip_unless_exe
 async def test_packaged_sidecar_reports_emotion_unavailable_not_a_crash(tmp_path: Path) -> None:
-    """Regression: the hash list must be bundled; a missing interpreter is a clean state."""
+    """Regression: the hash list must be bundled; a missing model folder is a clean state."""
     token = secrets.token_hex(32)
     proc = _spawn(tmp_path)
     try:
@@ -206,7 +206,7 @@ async def test_packaged_sidecar_reports_emotion_unavailable_not_a_crash(tmp_path
                     states.append((payload["model_state"], payload["reason"]))
                     if payload["model_state"] in {"unavailable", "error", "ready"}:
                         break
-            assert states[-1] == ("unavailable", "MODEL_NOT_PACKAGED"), states
+            assert states[-1] == ("unavailable", "MODEL_DIR_MISSING"), states
         _send(proc, {"type": "shutdown", "id": 2})
         assert _recv(proc)["ok"] is True
         assert proc.wait(timeout=15) == 0

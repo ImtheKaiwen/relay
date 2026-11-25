@@ -7,7 +7,7 @@ English/French sample recording, so this proves the plumbing and that labels are
 classes; it says NOTHING about Turkish accuracy and is NOT a real-microphone test.
 
 Runs against ``python -m relay_runtime`` and, when RELAY_RUNTIME_EXE is set, the frozen sidecar too
-(then the worker uses RELAY_EMOTION_PYTHON / the repo venv interpreter).
+(the worker is then the same executable re-launched with --emotion-worker: no Python anywhere).
 """
 
 from __future__ import annotations
@@ -43,7 +43,15 @@ FRAME = 320
 
 
 def _spawn(tmp_path: Path, frozen: bool) -> subprocess.Popen[bytes]:
-    env = {k: v for k, v in os.environ.items() if not k.upper().startswith(("OPENAI", "PYTHON"))}
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if not k.upper().startswith(("OPENAI", "PYTHON", "RELAY_EMOTION", "VIRTUAL_ENV", "UV_"))
+    }
+    if frozen:  # an installed app must work with no Python reachable at all
+        env["PATH"] = os.pathsep.join(
+            part for part in env.get("PATH", "").split(os.pathsep) if "python" not in part.lower()
+        )
     argv = [EXE] if frozen and EXE else [sys.executable, "-m", "relay_runtime"]
     return subprocess.Popen(
         argv,
@@ -105,9 +113,6 @@ def test_real_model_produces_observations_over_the_real_ws(tmp_path: Path, froze
         "allowed_origins": [ORIGIN],
         "emotion_model_dir": MODEL_DIR,
     }
-    if frozen:
-        python = Path(__file__).resolve().parents[1] / ".venv" / "Scripts" / "python.exe"
-        bootstrap["emotion_python"] = str(python)
     events: list[dict[str, Any]] = []
     try:
         assert proc.stdin is not None
