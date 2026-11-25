@@ -6,6 +6,7 @@ import { errorText, tr } from "../../shared/i18n/tr";
 import type { ThemePreference } from "../../shared/state/preferences";
 import { ApiKeySetup } from "../credentials/ApiKeySetup";
 import { AudioDevices } from "./AudioDevices";
+import { EmotionModelConfig } from "./EmotionModelConfig";
 
 export const EMOTION_CONSENT_VERSION = "emotion-consent-v1";
 
@@ -140,6 +141,14 @@ export function Settings({
             </p>
           )}
         </section>
+
+        <EmotionModelConfig
+          host={host}
+          status={state.emotionStatus}
+          onApplied={() => {
+            reconnect();
+          }}
+        />
 
         <section className="card stack" aria-labelledby="s-privacy">
           <h2 id="s-privacy">{tr.settings.privacy}</h2>

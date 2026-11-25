@@ -54,6 +54,8 @@ class Bootstrap(BaseModel):
     allow_live: bool = False
     emotion_dev_preview: bool = False
     emotion_model_dir: Annotated[str, Field(min_length=1, max_length=1024)] | None = None
+    # Interpreter for the emotion worker (needed when the sidecar is a frozen executable).
+    emotion_python: Annotated[str, Field(min_length=1, max_length=1024)] | None = None
 
 
 class ControlCommand(BaseModel):

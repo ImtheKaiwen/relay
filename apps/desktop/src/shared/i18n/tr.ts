@@ -185,6 +185,8 @@ export const tr = {
       MODEL_PATH_ESCAPE: "Analiz kullanılamıyor: model yolu klasör dışına çıkıyor",
       MODEL_LOAD_FAILED: "Analiz kullanılamıyor: model yüklenemedi",
       MODEL_LABELS_MISMATCH: "Analiz kullanılamıyor: model etiketleri beklenenle uyuşmuyor",
+      RUNTIME_DEPS_MISSING:
+        "Analiz kullanılamıyor: seçilen Python'da numpy, onnxruntime veya relay-runtime kurulu değil",
       MODEL_NOT_PACKAGED:
         "Analiz kullanılamıyor: bu paket duygu modeli çalışma ortamını içermiyor (yerel test için RELAY_EMOTION_PYTHON ayarlanabilir)",
       EMOTION_PYTHON_MISSING: "Analiz kullanılamıyor: RELAY_EMOTION_PYTHON ile belirtilen Python bulunamadı",
@@ -249,6 +251,41 @@ export const tr = {
     mutedWarning: "Cihaz sessize alınmış görünüyor (donanım düğmesi veya Windows ayarı).",
     micHint: "Mikrofonu açmak için önce oturumu başlatın.",
     micStarting: "Mikrofon açılıyor — izin penceresini kontrol edin…",
+  },
+  emotionModel: {
+    title: "Yerel duygu modeli",
+    intro:
+      "Model bu kuruluma dahil değildir ve hiçbir yere yüklenmez. Kendi bilgisayarınızdaki SER v5 klasörünü seçersiniz; Relay her dosyayı gömülü SHA-256 listesiyle doğrular, uyuşmazsa kullanmaz.",
+    modelDir: "Model klasörü",
+    python: "Python (numpy + onnxruntime + relay-runtime kurulu)",
+    notSet: "Seçilmedi",
+    pickDir: "Klasör seç…",
+    pickPython: "python.exe seç…",
+    save: "Kaydet ve uygula",
+    saving: "Uygulanıyor (çalışma ortamı yeniden başlatılıyor)…",
+    clear: "Seçimi temizle",
+    saved: "Kaydedildi. Çalışma ortamı yeniden başladı; duygu analizini yeniden açın.",
+    source: {
+      saved: "Kaynak: Ayarlar'da seçtiğiniz klasör",
+      env: "Kaynak: RELAY_EMOTION_MODEL_DIR ortam değişkeni (geliştirici)",
+      resource: "Kaynak: kuruluma dahil klasör",
+      none: "Henüz model klasörü yok — duygu analizi 'kullanılamıyor' görünür; sesli görüşme etkilenmez.",
+    } as Record<string, string>,
+    pythonNote:
+      "Kurulu uygulamada model çalıştırıcısı için sizin Python'unuz gerekir (örn. repo'daki services\\relay-runtime\\.venv\\Scripts\\python.exe). Yalnız worker bu Python ile çalışır; API anahtarı verilmez.",
+    status: "Model durumu",
+    errors: {
+      EMOTION_PATH_NOT_ABSOLUTE: "Yol tam (mutlak) olmalı.",
+      EMOTION_PATH_NOT_FOUND: "Yol bulunamadı.",
+      EMOTION_PATH_NOT_DIRECTORY: "Seçilen yol bir klasör değil.",
+      EMOTION_PATH_NOT_FILE: "Seçilen yol bir dosya değil.",
+      EMOTION_PYTHON_INVALID: "Seçilen dosya bir Python yorumlayıcısı (python.exe) değil.",
+      EMOTION_MODEL_FILES_MISSING:
+        "Bu klasör SER v5 modeline benzemiyor (models/model_emb_int8.onnx, models/silero_vad.onnx, ser/runtime/engine.py bekleniyor).",
+      EMOTION_CONFIG_WRITE_FAILED: "Ayar dosyası yazılamadı.",
+      EMOTION_PICKER_FAILED: "Klasör seçici açılamadı.",
+      RUNTIME_RESTART_FAILED: "Çalışma ortamı yeniden başlatılamadı.",
+    } as Record<string, string>,
   },
   settings: {
     title: "Ayarlar",

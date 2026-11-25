@@ -157,7 +157,7 @@ def build_manifest(
     )
 
 
-def worker_python() -> str:
+def worker_python(configured: str | None = None) -> str:
     """Interpreter that runs the worker.
 
     Dev: the sidecar's own interpreter. Installed (frozen) build: no interpreter and no numpy /
@@ -166,9 +166,9 @@ def worker_python() -> str:
     onnxruntime installed (e.g. the repo's ``services/relay-runtime/.venv``). The model folder is
     still hash-gated; the interpreter choice is the user's own local configuration.
     """
-    if not getattr(sys, "frozen", False):
+    if configured is None and not getattr(sys, "frozen", False):
         return sys.executable
-    configured = os.environ.get("RELAY_EMOTION_PYTHON", "")
+    configured = configured or os.environ.get("RELAY_EMOTION_PYTHON", "")
     if not configured:
         raise EmotionModelUnavailableError("MODEL_NOT_PACKAGED")
     if not Path(configured).is_file():
@@ -194,6 +194,7 @@ class SerV5Adapter:
         *,
         threads: int = 1,
         hop_ms: int = HOP_MS,
+        python: str | None = None,
         worker_argv: list[str] | None = None,
         verify: bool = True,
     ) -> None:
@@ -205,6 +206,7 @@ class SerV5Adapter:
         if hop_ms not in ALLOWED_HOPS_MS:
             raise ValueError("hop_ms must be a multiple of 500 ms between 500 and 2000")
         self._hop_ms = hop_ms
+        self._python = python
         self._manifest = build_manifest(self._reviewed, hop_ms)
         self._proc: asyncio.subprocess.Process | None = None
         self._lock = asyncio.Lock()
@@ -222,14 +224,16 @@ class SerV5Adapter:
     # ------------------------------------------------------------------ lifecycle
     async def load(self) -> None:
         if self._worker_argv is None:
-            worker_python()  # fail fast with a clear code when no interpreter is available
+            worker_python(
+                self._python
+            )  # fail fast with a clear code when no interpreter is available
         if self._verify:
             await asyncio.to_thread(verify_model_dir, self._dir, self._reviewed)
         await self._spawn()
 
     async def _spawn(self) -> None:
         argv = self._worker_argv or [
-            worker_python(),
+            worker_python(self._python),
             "-I",
             "-B",
             "-m",
@@ -254,8 +258,19 @@ class SerV5Adapter:
         except Exception:
             self._kill(proc)
             raise
+        if not line:
+            # No handshake at all: a bare ``-m relay_runtime...`` import failure exits with code 1
+            # (numpy/onnxruntime/relay_runtime missing in the chosen interpreter).
+            try:
+                code = await asyncio.wait_for(proc.wait(), 3.0)
+            except TimeoutError:
+                code = None
+            self._kill(proc)
+            raise EmotionModelUnavailableError(
+                "RUNTIME_DEPS_MISSING" if code == 1 else "MODEL_LOAD_FAILED"
+            )
         try:
-            ready = json.loads(line) if line else {}
+            ready = json.loads(line)
         except ValueError:
             ready = {}
         if ready.get("type") != "ready":

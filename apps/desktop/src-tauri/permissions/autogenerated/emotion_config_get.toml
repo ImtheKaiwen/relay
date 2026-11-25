@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-emotion-config-get"
+description = "Enables the emotion_config_get command without any pre-configured scope."
+commands.allow = ["emotion_config_get"]
+
+[[permission]]
+identifier = "deny-emotion-config-get"
+description = "Denies the emotion_config_get command without any pre-configured scope."
+commands.deny = ["emotion_config_get"]

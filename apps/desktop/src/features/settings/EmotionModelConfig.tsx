@@ -1,0 +1,137 @@
+import { useEffect, useState } from "react";
+import { type DesktopHostClient, type EmotionConfigView, HostError } from "../../shared/api/hostClient";
+import type { EmotionStatus } from "../../shared/api/contracts";
+import { tr } from "../../shared/i18n/tr";
+
+interface Props {
+  host: DesktopHostClient;
+  status: EmotionStatus | null;
+  /** Called after the runtime was restarted with the new choice. */
+  onApplied: () => void;
+}
+
+/**
+ * "Yerel duygu modeli": pick the model folder and the Python for the worker with native dialogs.
+ * Nothing is typed as a command and nothing is executed here; the host validates the paths, saves
+ * them, and the runtime hash-verifies the folder when emotion is switched on.
+ */
+export function EmotionModelConfig({ host, status, onApplied }: Props) {
+  const [view, setView] = useState<EmotionConfigView | null>(null);
+  const [modelDir, setModelDir] = useState<string | null>(null);
+  const [python, setPython] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    host
+      .emotionConfig()
+      .then((value) => {
+        if (!alive) return;
+        setView(value);
+        setModelDir(value.model_dir);
+        setPython(value.python);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [host]);
+
+  const fail = (caught: unknown) => {
+    setError(caught instanceof HostError ? caught.code : "EMOTION_PICKER_FAILED");
+  };
+
+  const pick = async (kind: "dir" | "python") => {
+    setError(null);
+    setDone(false);
+    try {
+      const chosen = kind === "dir" ? await host.pickEmotionModelDir() : await host.pickEmotionPython();
+      if (chosen === null) return; // dialog cancelled
+      if (kind === "dir") setModelDir(chosen);
+      else setPython(chosen);
+    } catch (caught) {
+      fail(caught);
+    }
+  };
+
+  const apply = async (nextModel: string | null, nextPython: string | null) => {
+    setBusy(true);
+    setError(null);
+    setDone(false);
+    try {
+      const saved = await host.saveEmotionConfig(nextModel, nextPython);
+      setView(saved);
+      setModelDir(saved.model_dir);
+      setPython(saved.python);
+      setDone(true);
+      onApplied();
+    } catch (caught) {
+      fail(caught);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const reason = status?.reason ?? null;
+  const reasonText = reason ? (tr.emotion.unavailableReasons[reason] ?? reason) : null;
+  const dirty = view !== null && (modelDir !== view.model_dir || python !== view.python);
+
+  return (
+    <section className="card stack" aria-labelledby="s-emotion-model">
+      <h2 id="s-emotion-model">{tr.emotionModel.title}</h2>
+      <p className="caption">{tr.emotionModel.intro}</p>
+
+      <div className="stack">
+        <strong>{tr.emotionModel.modelDir}</strong>
+        <code data-testid="emotion-model-dir">{modelDir ?? view?.effective_model_dir ?? tr.emotionModel.notSet}</code>
+        <div className="row">
+          <button type="button" className="btn" disabled={busy} onClick={() => void pick("dir")}>
+            {tr.emotionModel.pickDir}
+          </button>
+        </div>
+      </div>
+
+      <div className="stack">
+        <strong>{tr.emotionModel.python}</strong>
+        <code data-testid="emotion-python">{python ?? tr.emotionModel.notSet}</code>
+        <div className="row">
+          <button type="button" className="btn" disabled={busy} onClick={() => void pick("python")}>
+            {tr.emotionModel.pickPython}
+          </button>
+        </div>
+        <p className="caption">{tr.emotionModel.pythonNote}</p>
+      </div>
+
+      {view && <p className="caption">{tr.emotionModel.source[view.source]}</p>}
+
+      <div className="row">
+        <button
+          type="button"
+          className="btn btn-primary"
+          disabled={busy || !dirty}
+          onClick={() => void apply(modelDir, python)}
+        >
+          {busy ? tr.emotionModel.saving : tr.emotionModel.save}
+        </button>
+        {(view?.model_dir || view?.python) && (
+          <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void apply(null, null)}>
+            {tr.emotionModel.clear}
+          </button>
+        )}
+      </div>
+
+      {error && (
+        <p className="alert-error" role="alert">
+          {tr.emotionModel.errors[error] ?? error}
+        </p>
+      )}
+      {done && !error && <p role="status">{tr.emotionModel.saved}</p>}
+      <p className="caption" data-testid="emotion-model-status">
+        {tr.emotionModel.status}: {status?.model_state ?? "—"}
+        {reasonText ? ` — ${reasonText}` : ""}
+      </p>
+    </section>
+  );
+}

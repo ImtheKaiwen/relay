@@ -23,6 +23,8 @@ pub enum HostMessage<'a> {
         emotion_dev_preview: bool,
         #[serde(skip_serializing_if = "Option::is_none")]
         emotion_model_dir: Option<&'a str>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        emotion_python: Option<&'a str>,
     },
     #[serde(rename = "health")]
     Health { id: u64 },
@@ -169,6 +171,7 @@ mod tests {
             allow_live: false,
             emotion_dev_preview: false,
             emotion_model_dir: None,
+            emotion_python: None,
         };
         let fixture = fixtures("valid")
             .into_iter()
@@ -219,6 +222,7 @@ mod tests {
             allow_live: false,
             emotion_dev_preview: false,
             emotion_model_dir: None,
+            emotion_python: None,
         };
         assert!(!format!("{bootstrap:?}").contains(&token));
     }

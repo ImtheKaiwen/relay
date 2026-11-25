@@ -105,6 +105,9 @@ def main() -> int:
     started = time.perf_counter()
     try:
         processor, np, labels, hop = _load(model_dir, threads)
+    except ImportError as error:
+        _reply({"type": "fatal", "code": "RUNTIME_DEPS_MISSING", "detail": type(error).__name__})
+        return 3
     except Exception as error:
         _reply({"type": "fatal", "code": "MODEL_LOAD_FAILED", "detail": type(error).__name__})
         return 3

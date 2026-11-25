@@ -37,6 +37,15 @@ pub struct SidecarLaunch {
     /// Directory of the local emotion model (dev: RELAY_EMOTION_MODEL_DIR; packaged: bundle
     /// resource). The runtime verifies every file against reviewed hashes before using it.
     pub emotion_model_dir: Option<PathBuf>,
+    /// Interpreter for the emotion worker when the sidecar itself is a frozen executable.
+    pub emotion_python: Option<PathBuf>,
+}
+
+/// Emotion settings chosen at run time (Settings screen); applied on the next sidecar start.
+#[derive(Clone, Debug, Default)]
+pub struct EmotionLaunch {
+    pub model_dir: Option<PathBuf>,
+    pub python: Option<PathBuf>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -122,6 +131,7 @@ pub struct Supervisor {
     inner: Mutex<Inner>,
     job: Option<ProcessJob>,
     credential_source: CredentialSource,
+    emotion_launch: Mutex<Option<EmotionLaunch>>,
 }
 
 impl Supervisor {
@@ -141,7 +151,15 @@ impl Supervisor {
             }),
             job: ProcessJob::new().ok(),
             credential_source,
+            emotion_launch: Mutex::new(None),
         })
+    }
+
+    /// Remember the emotion model/interpreter choice; it takes effect on the next sidecar start.
+    pub fn set_emotion_launch(&self, choice: EmotionLaunch) {
+        if let Ok(mut guard) = self.emotion_launch.lock() {
+            *guard = Some(choice);
+        }
     }
 
     fn lock(&self) -> MutexGuard<'_, Inner> {
@@ -221,11 +239,17 @@ impl Supervisor {
         let stderr = child.stderr.take().ok_or("SIDECAR_START_FAILED")?;
 
         let data_dir = self.launch.data_dir.to_string_lossy().into_owned();
-        let emotion_model_dir = self
-            .launch
-            .emotion_model_dir
+        let chosen = self.emotion_launch.lock().ok().and_then(|g| g.clone());
+        let model_path = chosen
             .as_ref()
-            .map(|p| p.to_string_lossy().into_owned());
+            .map_or(self.launch.emotion_model_dir.as_ref(), |c| {
+                c.model_dir.as_ref()
+            });
+        let python_path = chosen
+            .as_ref()
+            .map_or(self.launch.emotion_python.as_ref(), |c| c.python.as_ref());
+        let emotion_model_dir = model_path.map(|p| p.to_string_lossy().into_owned());
+        let emotion_python = python_path.map(|p| p.to_string_lossy().into_owned());
         let bootstrap = HostMessage::Bootstrap {
             protocol: PROTOCOL,
             ws_token: &token,
@@ -234,6 +258,7 @@ impl Supervisor {
             allow_live: self.launch.allow_live,
             emotion_dev_preview: self.launch.emotion_dev_preview,
             emotion_model_dir: emotion_model_dir.as_deref(),
+            emotion_python: emotion_python.as_deref(),
         };
         if stdin.write_all(bootstrap.to_line().as_bytes()).is_err() || stdin.flush().is_err() {
             let _ = child.kill();
@@ -564,6 +589,7 @@ mod tests {
             allow_live: false,
             emotion_dev_preview: false,
             emotion_model_dir: None,
+            emotion_python: None,
         })
     }
 
@@ -635,6 +661,7 @@ mod tests {
                 allow_live: false,
                 emotion_dev_preview: false,
                 emotion_model_dir: None,
+                emotion_python: None,
             },
             Box::new(|| None),
         );

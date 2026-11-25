@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-emotion-config-pick-model-dir"
+description = "Enables the emotion_config_pick_model_dir command without any pre-configured scope."
+commands.allow = ["emotion_config_pick_model_dir"]
+
+[[permission]]
+identifier = "deny-emotion-config-pick-model-dir"
+description = "Denies the emotion_config_pick_model_dir command without any pre-configured scope."
+commands.deny = ["emotion_config_pick_model_dir"]

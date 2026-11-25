@@ -2,14 +2,17 @@
 //! capabilities/main-window.json). Errors are short codes, never secrets or paths.
 
 use crate::credentials::CredentialStore;
-use crate::sidecar::{StatusSnapshot, Supervisor};
+use crate::emotion_config::{self, EmotionConfig, Source};
+use crate::sidecar::{EmotionLaunch, SidecarLaunch, StatusSnapshot, Supervisor};
 use serde::Serialize;
+use std::path::PathBuf;
 use std::sync::Arc;
 use tauri::State;
 
 pub struct AppState {
     pub supervisor: Arc<Supervisor>,
     pub vault: Arc<dyn CredentialStore>,
+    pub data_dir: PathBuf,
 }
 
 #[derive(Serialize)]
@@ -137,6 +140,110 @@ pub async fn credential_delete(state: State<'_, AppState>) -> Result<CredentialS
     })
     .await
     .map_err(|_| "CREDENTIAL_STORE_UNAVAILABLE".to_owned())?
+}
+
+/// What the sidecar should use right now: saved choice > developer env > bundled resource.
+pub fn resolve_emotion_launch(saved: &EmotionConfig, launch: &SidecarLaunch) -> EmotionLaunch {
+    let (model_dir, _) =
+        emotion_config::effective_model_dir(saved, launch.emotion_model_dir.clone(), None);
+    EmotionLaunch {
+        model_dir,
+        python: emotion_config::effective_python(saved, launch.emotion_python.clone()),
+    }
+}
+
+#[derive(Serialize)]
+pub struct EmotionConfigView {
+    /// What the user saved in Settings (null = nothing saved).
+    model_dir: Option<String>,
+    python: Option<String>,
+    /// Where the folder the runtime will use comes from.
+    source: Source,
+    effective_model_dir: Option<String>,
+}
+
+fn view(state: &AppState) -> EmotionConfigView {
+    let saved = emotion_config::load(&state.data_dir);
+    let env = std::env::var_os("RELAY_EMOTION_MODEL_DIR").map(PathBuf::from);
+    let (effective, source) = emotion_config::effective_model_dir(&saved, env, None);
+    EmotionConfigView {
+        model_dir: saved.model_dir,
+        python: saved.python,
+        source,
+        effective_model_dir: effective.map(|p| p.to_string_lossy().into_owned()),
+    }
+}
+
+#[tauri::command]
+pub fn emotion_config_get(state: State<'_, AppState>) -> EmotionConfigView {
+    view(&state)
+}
+
+/// Native folder dialog. Returns the chosen path only; nothing is saved or run.
+#[tauri::command]
+pub async fn emotion_config_pick_model_dir() -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        rfd::FileDialog::new()
+            .set_title("SER v5 model klasörünü seçin")
+            .pick_folder()
+            .map(|p| p.to_string_lossy().into_owned())
+    })
+    .await
+    .map_err(|_| "EMOTION_PICKER_FAILED".to_owned())
+}
+
+#[tauri::command]
+pub async fn emotion_config_pick_python() -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        rfd::FileDialog::new()
+            .set_title("python.exe seçin (numpy, onnxruntime ve relay-runtime kurulu)")
+            .add_filter("Python", &["exe"])
+            .pick_file()
+            .map(|p| p.to_string_lossy().into_owned())
+    })
+    .await
+    .map_err(|_| "EMOTION_PICKER_FAILED".to_owned())
+}
+
+/// Validate, persist and apply (runtime restart). `None` clears that field.
+#[tauri::command]
+pub async fn emotion_config_save(
+    state: State<'_, AppState>,
+    model_dir: Option<String>,
+    python: Option<String>,
+) -> Result<EmotionConfigView, String> {
+    let model = match model_dir.as_deref().filter(|s| !s.trim().is_empty()) {
+        Some(raw) => {
+            Some(emotion_config::validate_model_dir(raw).map_err(|e| e.code().to_owned())?)
+        }
+        None => None,
+    };
+    let interpreter = match python.as_deref().filter(|s| !s.trim().is_empty()) {
+        Some(raw) => Some(emotion_config::validate_python(raw).map_err(|e| e.code().to_owned())?),
+        None => None,
+    };
+    let config = EmotionConfig {
+        model_dir: model.as_ref().map(|p| p.to_string_lossy().into_owned()),
+        python: interpreter
+            .as_ref()
+            .map(|p| p.to_string_lossy().into_owned()),
+    };
+    emotion_config::save(&state.data_dir, &config)
+        .map_err(|_| "EMOTION_CONFIG_WRITE_FAILED".to_owned())?;
+    let env_model = std::env::var_os("RELAY_EMOTION_MODEL_DIR").map(PathBuf::from);
+    let env_python = std::env::var_os("RELAY_EMOTION_PYTHON").map(PathBuf::from);
+    let (effective, _) = emotion_config::effective_model_dir(&config, env_model, None);
+    state.supervisor.set_emotion_launch(EmotionLaunch {
+        model_dir: effective,
+        python: emotion_config::effective_python(&config, env_python),
+    });
+    let supervisor = Arc::clone(&state.supervisor);
+    tauri::async_runtime::spawn_blocking(move || {
+        let _ = supervisor.restart(); // the new choice is read at bootstrap
+    })
+    .await
+    .map_err(|_| "RUNTIME_RESTART_FAILED".to_owned())?;
+    Ok(view(&state))
 }
 
 #[cfg(test)]
