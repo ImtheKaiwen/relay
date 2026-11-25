@@ -286,6 +286,11 @@ export function LiveSession({ runtime, model, onOpenSettings }: Props) {
             )}
           </div>
           <aside className="stack">
+            {sessionActive && state.capabilities?.tool_calling === false && (
+              <p className="alert-error" role="alert" data-testid="no-tools-notice">
+                {tr.live.noToolsNotice}
+              </p>
+            )}
             {state.approvals.map((approval) => (
               <ApprovalCard key={approval.approval_id} approval={approval} onDecide={decide} />
             ))}
@@ -297,6 +302,11 @@ export function LiveSession({ runtime, model, onOpenSettings }: Props) {
                   <code className="caption">{tool.toolName}</code>
                   <span>{tr.live.toolStatus[tool.status]}</span>
                   {tool.errorCode && <span className="caption">{tool.errorCode}</span>}
+                  {tool.stages.length > 0 && (
+                    <span className="caption" data-testid="tool-stages">
+                      {tool.stages.map((stage) => tr.live.toolStage[stage] ?? stage).join(" → ")}
+                    </span>
+                  )}
                 </div>
               ))}
             </section>

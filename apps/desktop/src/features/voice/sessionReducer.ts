@@ -34,6 +34,8 @@ export interface ToolActivity {
   target: Record<string, unknown>;
   errorCode: string | null;
   approvalStatus: string | null;
+  /** Privacy-safe pipeline stages the runtime reported for this call, in order. */
+  stages: string[];
 }
 
 export interface LiveState {
@@ -94,6 +96,7 @@ function upsertTool(tools: ToolActivity[], callId: string, patch: Partial<ToolAc
       target: patch.target ?? {},
       errorCode: patch.errorCode ?? null,
       approvalStatus: patch.approvalStatus ?? null,
+      stages: patch.stages ?? [],
     };
     return [...tools, created].slice(-MAX_TOOLS);
   }
@@ -179,6 +182,17 @@ function reduceEvent(state: LiveState, event: RuntimeEvent): LiveState {
           errorCode: event.payload.error_code,
         }),
       };
+    case "tool.stage": {
+      const known = adopted.tools.find((t) => t.callId === event.payload.call_id);
+      const stages = [...(known?.stages ?? []), event.payload.stage].slice(-12);
+      return {
+        ...adopted,
+        tools: upsertTool(adopted.tools, event.payload.call_id, {
+          toolName: event.payload.tool_name,
+          stages,
+        }),
+      };
+    }
     case "tasks.snapshot":
       return { ...adopted, tasks: event.payload.tasks.slice(0, 50) };
     case "catalog.snapshot":

@@ -320,6 +320,7 @@ class LiveSession:
             },
             turn_id,
         )
+        await self._stage(event.call_id, event.name, "received")
         await self._state("thinking")
         outcome = await self._tools.execute(
             ToolCallRequest(
@@ -341,9 +342,30 @@ class LiveSession:
             },
             turn_id,
         )
+        await self._stage(outcome.call_id, outcome.tool_name, f"executed_{outcome.outcome}")
+        if outcome.outcome == "succeeded" and outcome.tool_name == "tasks.add":
+            # The runtime pushes the persisted list itself: the Tasks panel must not depend on
+            # the UI remembering to ask after a voice-driven change.
+            await self._emit(
+                "tasks.snapshot", {"tasks": (await self._tools.tasks_snapshot())[:50]}, turn_id
+            )
+            await self._stage(outcome.call_id, outcome.tool_name, "tasks_snapshot_sent")
         if self._active and outcome.call_id not in self._withdrawn_calls:
             delivered = await self._provider.submit_tool_result(
                 outcome.call_id, outcome.provider_output
             )
+            await self._stage(
+                outcome.call_id,
+                outcome.tool_name,
+                "result_sent" if delivered else "result_not_delivered",
+            )
             if not delivered:
                 logger.info("tool result was not delivered (stale or duplicate call)")
+
+    async def _stage(self, call_id: str, tool_name: str, stage: str) -> None:
+        """Privacy-safe pipeline trace: ids, tool name and a fixed stage word only."""
+        await self._emit(
+            "tool.stage",
+            {"call_id": call_id, "tool_name": tool_name[:64], "stage": stage},
+            self.turn_id,
+        )
