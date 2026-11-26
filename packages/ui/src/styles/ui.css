@@ -78,11 +78,16 @@
 /* Radix wraps the toast list in its own region element. */
 [data-slot="toast-region"] > div {
   width: 100%;
-  max-width: 22rem;
+  max-width: 30rem;
   min-width: 0;
 }
 
 /* Radix lays a hidden page out of the flow. */
 [data-slot="workspace-page"][hidden] {
+  display: none;
+}
+
+/* One line: older notifications wait behind the newest. */
+[data-slot="toast-viewport"] > li:not(:last-child) {
   display: none;
 }

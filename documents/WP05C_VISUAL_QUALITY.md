@@ -1,4 +1,4 @@
-# WP-05C — Premium Monochrome ve çalışma alanı: görsel kalite raporu (R2)
+# WP-05C — Premium Monochrome ve çalışma alanı: görsel kalite raporu (R2 + son iki UX düzeltmesi)
 
 **Tarih:** 2026-11-26 · **Durum:** kullanıcı görsel onayı bekliyor; **PR onaysız merge edilmez.** R1'in yerleşimi (üst bar + sağda sabit panel) bu sürümle değişti; R1 raporu ve görüntüleri git geçmişindedir.
 
@@ -6,7 +6,7 @@
 
 Masaüstü: **paketli Tauri uygulaması** (WebView2), test kimlikli derleme (kasa yok, ücretli sağlayıcı yok), ücretsiz deterministik test sağlayıcısı. Onay, SQLite görevi, bildirim ve yanıt sesi gerçek uygulama davranışıdır; mikrofon açılmadı. Web: `apps/web` üretim derlemesi, **örnek veri**. %200 ölçek tarayıcı aygıt metrikleriyle taklit edildi.
 
-- ![R1 ve R2](wp05c/6-r1-r2.png)
+- ![Son düzeltmeler: önce ve sonra](wp05c/6-before-after.png)
 - ![Kenar çubuğu, Garaj, transkript paneli](wp05c/1-shell.png)
 - ![Sayfalar](wp05c/2-pages.png)
 - ![Onay ve bildirim](wp05c/3-approval-toast.png)
@@ -21,7 +21,7 @@ Sol: daraltılabilir Sidebar · orta: seçilen sayfa · sağ: isteğe bağlı ca
 |---|---|
 | Sidebar | Logo + daraltma; Garaj, Görevler, Konuşmalar, Etkinlik; altta model, bağlantı, tema, Ayarlar. Ctrl+B ve kenar şeridi. 768 px altında Sheet |
 | 1100 px altı | Sidebar ikon şeridiyle başlar; geniş açılabilir ama **hatırlanmaz** (çalışma alanı daralmasın). Geniş pencerede seçim saklanır |
-| Transkript paneli | Non-modal, sürükleyerek 280–560 px; genişlik ve açık/kapalı saklanır. 900 px altında Sheet (saklanmaz, kendiliğinden açılmaz). Konuşmalar sayfasında yoktur |
+| Transkript paneli | Non-modal, sürükleyerek 280–560 px; genişlik ve açık/kapalı saklanır. **Yalnız çalışma alanında en az 640 px kalıyorsa yanda durur** (kenar çubuğundan arta kalan genişlik ölçülür); yoksa Sheet (saklanmaz, kendiliğinden açılmaz). Pencere küçülünce sıkışan genişlik, kullanıcının seçtiği genişliğin üzerine yazılmaz. Konuşmalar sayfasında yoktur |
 | Tauri penceresi | Windows'un kendi başlık çubuğu korunur (`decorations` değişmedi): sürükleme ve pencere düğmeleri işletim sisteminindir |
 
 **Sayfa kaydı:** `packages/ui/src/workspace/pages.ts` (`PageId`, başlık, ikon, yer, `keepAlive`, `transcriptPanel`). Yeni sayfa = kayda bir kimlik + her uygulamada içeriği; TypeScript ikisini de zorunlu kılar.
@@ -52,23 +52,40 @@ MCP'nin blok listesi ve blok kaynakları **alınamadı** (GitHub API hatası); h
 
 ## 5. Bildirim
 
-Çalışma alanının sağ üstünde, en çok 3 yığın; başlık, açıklama, kapat ve gerçek "Görevi gör" eylemi (Görevler sayfasını açar). Yalnız runtime görevi kaydedildi dediğinde. **Ses çubuğunu ve onay kartını örtemez**; sayfa içeriğinin üstünde 5 sn durabilir (ör. dar Konuşmalar sayfasında bir mesaj).
+Sayfa başlığının boş alanında tek satır: başlık, açıklama (dar alanda yalnız ekran okuyucuya), gerçek "Görevi gör" eylemi ve kapat; bekleyen eski bildirimler "+N" ile sayılır. Yalnız runtime görevi kaydedildi dediğinde. **Sahneyi, sayfa içeriğini, onay kartını, ses çubuğunu ve başlık düğmelerini örtmez**; bildirim sürerken test uyarısı kısa biçimine ("TEST") geçer.
 
 ## 6. Ölçülen denetim (VERIFIED)
 
-| Kontrol | Masaüstü (`ui_walk.py`, 50 görüntü, 10.367 öğe) | Web (20 görüntü) |
+| Kontrol | Masaüstü (`ui_walk.py`, 51 görüntü, 10.280 öğe) | Web (20 görüntü) |
 |---|---|---|
 | Semantik olmayan doygun renk (stil ve canvas pikseli) | 0 | 0 |
 | AA altı etkin metin | 0 (en düşük 5,17:1) | 0 (en düşük 5,17:1) |
 | Taşma / yatay kaydırma | 0 | 0 |
 | Ses çubuğu örtülü, kesik veya erişilemez | 0 | 0 |
 | Onay: iki düğme erişilebilir ve özet kaydırmadan görünür | 8/8 görüntü | tümü |
-| Bildirim ses çubuğunu/onayı örtüyor veya taşıyor | 0 | 0 |
+| Bildirim herhangi bir şeyi örtüyor, taşıyor veya düğmesine ulaşılamıyor | 0 | 0 |
 | CSP ihlali (paketli) | 0 | — |
 
-Paketli davranış: panel 352 → 448 px sürüklendi ve saklandı; sayfalar arasında oturum sürdü; Ayarlar'da onay göründü; "Görevi gör" Görevler'i açtı; dar ekranda onay Sheet'i kapattı. CSP lab'ı (`csp_probe.py`): ihlal 0, nonce'suz stil engellendi, kasa ve runtime yalıtılmış. Web demo yalnız `localhost` ile konuştu, depolama kullanmadı.
+**Genişlik taraması** (paketli, ücretsiz oturum açıkken; çalışma alanı / panel, px):
 
-Testler: ortak UI 10, web 4, masaüstü 149, Python 224 geçti / 12 atlandı (paketli sidecar ve model ortamı verilmedi), Rust 26 geçti / 1 yok sayıldı; lint ve typecheck temiz. Python, Rust, protokol ve Gateway kodu değişmedi.
+| Pencere | Geniş kenar çubuğu | İkon şeridi |
+|---|---|---|
+| 960 | — | Sheet · 896 |
+| 1024 | — | 640 / 319 |
+| 1099 | — | 640 / 394 |
+| 1100 | Sheet · 860 | 640 / 395 |
+| 1200 | 640 / 319 | 699 / 436 |
+| 1280 | 640 / 399 | 753 / 462 |
+| 1366 | 693 / 432 | 840 / 461 |
+| 1920 | 1119 / 560 | 1295 / 560 |
+
+Panel hiçbir ölçümde çalışma alanını 640 px'in altına indirmedi. Tarama sırasında yan panel/Sheet geçişlerinde oturum açık kaldı.
+
+Paketli davranış: panel sürüklendi (1280'de üst sınır 399 px) ve saklandı; sayfalar arasında oturum sürdü; Ayarlar'da onay göründü; "Görevi gör" Görevler'i açtı; dar ekranda onay Sheet'i kapattı. CSP lab'ı (`csp_probe.py`): ihlal 0, nonce'suz stil engellendi, kasa ve runtime yalıtılmış. Web demo yalnız `localhost` ile konuştu, depolama kullanmadı.
+
+Testler (bu düzeltmelerden sonra): ortak UI 11, web 4, masaüstü 149 (ses yaşam döngüsü ve onay testleri dahil); lint ve typecheck temiz. Python (224 geçti / 12 atlandı) ve Rust (26 / 1 yok sayıldı) R2'de çalıştırıldı; o koddan bu yana değişiklik yok.
+
+Bu turda bulunup düzeltildi: kesirli ekran ölçeğinde 1099 px eşiği kaçıyor, kenar çubuğu daralmıyordu.
 
 ## 7. Davranış değişiklikleri
 
@@ -77,12 +94,24 @@ Testler: ortak UI 10, web 4, masaüstü 149, Python 224 geçti / 12 atlandı (pa
 - Ücretli oturum yine yalnız Garaj'daki onay kartından başlar; başka sayfada ses çubuğunda "Canlı testi hazırla" Garaj'a götürür.
 - Görevler sayfası yalnız okur ve süzer (Tümü/Açık/Tamamlanan); düzenleme/silme arka uçta yok.
 - Konuşmalar yalnız o oturumun metnidir; kaydedilmez, yeni oturumda temizlenir.
-- Onay düğmesi "İzin ver" oldu ve başlık istenen "iznin" biçimini kullanır (arayüzün kalanı "siz" der).
+- Onay düğmesi "İzin ver" oldu; hitap tutarlılığı için §8'e bakın.
 
-## 8. R1'den korunanlar
+## 8. Hitap dili (öneri, **uygulanmadı**)
+
+Cümlelerin tamamına yakını "siz" kullanıyor. Üç yer farklı:
+
+| Yer | Şu an | Öneri |
+|---|---|---|
+| Onay kartı başlığı | İşlem için iznin gerekiyor | İşlem için izniniz gerekiyor |
+| Transkriptte konuşan | Sen | Siz |
+| Ses çubuğunda son satır (aynı etiket) | Sen: … | Siz: … |
+
+Kural önerisi: cümlelerde ve açıklamalarda "siz"; düğme ve menü etiketlerinde kısa emir kipi ("İzin ver", "Reddet", "Mikrofonu aç", "Görevi gör") — Türkçe masaüstü arayüzlerinde yaygın kullanımdır. Kullanıcının asistana söylediği örnekler ("… yapılacaklarıma ekle") olduğu gibi kalır. Yalnız metin değişir; izin kuralları değişmez. İlk satır sizin verdiğiniz metin olduğu için onayınız olmadan değiştirilmedi.
+
+## 9. R1'den korunanlar
 
 Palet, yerel Inter (SIL OFL), orb, dalga formu ve animasyon maliyeti (çizim kodu değişmedi; ölçüm R1'de: boşta 0 kare, dinleme/konuşmada tek çekirdeğin yaklaşık %40'ı). Orb ve dalga video kayıtları yereldir: `.local/wp05c-r1/anim/`.
 
-## 9. NOT_TESTED
+## 10. NOT_TESTED
 
 Gerçek mikrofon ve gerçek sesle sayfa değiştirme; GPT-Realtime ve GPT-Live (delegation dahil) oturumları ve Garaj'daki ücretli onay kartının yeni yerleşimdeki görünümü; canlı duygu tahmini satırı; ekran okuyucu ve baştan sona klavye gezisi (ad/rol, odak ve Ctrl+B otomatik testle); gerçek Windows %200 ölçeklemesi; yeni installer (onaydan önce üretilmedi).

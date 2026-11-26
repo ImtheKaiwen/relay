@@ -43,7 +43,7 @@ export function SidebarProvider({
   /** Keep the narrow-window sheet closed (something more urgent is on screen). */
   mobileBlocked?: boolean;
 }) {
-  const isMobile = useMediaQuery("(max-width: 767px)");
+  const isMobile = useMediaQuery("(width < 768px)");
   const [openMobile, setOpenMobileState] = useState(false);
   const setOpenMobile = useCallback((next: boolean) => {
     setOpenMobileState(next);

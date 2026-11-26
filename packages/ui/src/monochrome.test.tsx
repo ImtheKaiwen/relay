@@ -7,6 +7,7 @@ import { Orb } from "./voice/orb";
 import { Waveform } from "./voice/waveform";
 import { useWorkspaceActive, WorkspacePages } from "./workspace/page";
 import { PAGE_IDS, type PageId } from "./workspace/pages";
+import { PANEL_WIDTH, panelRoom, WORKSPACE_MIN } from "./workspace/panel-fit";
 
 const SEMANTIC = /^--(destructive|destructive-foreground|warning)$/;
 
@@ -55,6 +56,19 @@ describe("premium monochrome", () => {
     const canvases = container.querySelectorAll("canvas");
     expect(canvases).toHaveLength(2);
     for (const canvas of canvases) expect(canvas).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("docks the transcript only while the workspace stays usable", () => {
+    // 960 px window with the icon sidebar: too little for both, so the sheet is used.
+    expect(panelRoom(960 - 64)).toBeNull();
+    const first = WORKSPACE_MIN + PANEL_WIDTH.min + 1;
+    expect(panelRoom(first - 1)).toBeNull();
+    expect(panelRoom(first)).toBe(PANEL_WIDTH.min);
+    for (let width = first; width <= 2600; width += 37) {
+      expect(width - (panelRoom(width) ?? 0)).toBeGreaterThan(WORKSPACE_MIN);
+      expect(panelRoom(width)).toBeLessThanOrEqual(PANEL_WIDTH.max);
+    }
+    expect(panelRoom(null)).toBe(PANEL_WIDTH.max);
   });
 
   it("mounts only the active page, except the garage which stays hidden and inactive", () => {

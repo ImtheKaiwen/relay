@@ -30,6 +30,14 @@ OUT.mkdir(parents=True, exist_ok=True)
 
 page = Page()
 
+
+def _ctrl_b() -> None:
+    for kind in ("keyDown", "keyUp"):
+        page.call("Input.dispatchKeyEvent", type=kind, key="b", code="KeyB", windowsVirtualKeyCode=66, modifiers=2)
+
+
+page.key_ctrl_b = _ctrl_b
+
 # Computed colours of every element; returns the saturated ones that are not semantic.
 AUDIT = r"""
 (() => {
@@ -154,25 +162,23 @@ PIXELS = (
     " out[c.dataset.slot] = {painted, coloured}; } return out; })()"
 )
 
-# A notification may sit over page content, but never over the voice dock or an approval, and its
-# own parts must fit inside it.
+# A notification must cover nothing: no page content, control, approval or dock. Its own parts must
+# fit inside it and its action must be clickable.
 TOAST = (
     "(() => { const t = document.querySelector('[data-slot=toast]'); if (!t) return null;"
     # Behind a modal sheet the whole app (toast included) is dimmed; nothing to judge there.
     " if (document.querySelector('[data-slot=sheet-content]')) return null;"
     " const a = t.getBoundingClientRect();"
-    " const meets = (b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;"
-    " const covers = [];"
-    " const dock = document.querySelector('[data-slot=voice-dock]');"
-    " if (dock && meets(dock.getBoundingClientRect())) covers.push('voice dock');"
-    # The approval is drawn above notifications: it is covered only if the toast is what you would hit.
-    " const card = document.querySelector('[data-slot=approval]');"
-    " if (card) { const c = card.getBoundingClientRect(); if (meets(c)) {"
-    " const x = (Math.max(a.left, c.left) + Math.min(a.right, c.right)) / 2, y = (Math.max(a.top, c.top) + Math.min(a.bottom, c.bottom)) / 2;"
-    " if (t.contains(document.elementFromPoint(x, y))) covers.push('approval'); } }"
+    " const meets = (b) => b.width && b.height && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;"
+    " const covers = [...document.querySelectorAll('[data-slot=workspace-body], [data-slot=voice-dock], [data-slot=approval],"
+    " [data-slot=transcript-panel], [data-slot=workspace-title], [data-slot=workspace-header] [data-slot=badge],"
+    " [data-slot=workspace-header] > button, [data-slot=sidebar]')].filter(e => meets(e.getBoundingClientRect()))"
+    ".map(e => e.dataset.slot);"
     " const overflow = [...t.querySelectorAll('[data-slot]')].filter(e => { const r = e.getBoundingClientRect();"
-    " return r.width && (r.right > a.right + 1 || r.left < a.left - 1); }).map(e => e.dataset.slot);"
+    " return r.width > 2 && (r.right > a.right + 1 || r.left < a.left - 1); }).map(e => e.dataset.slot);"
     " if (overflow.length) covers.push('overflows: ' + overflow.join(' '));"
+    " for (const e of t.querySelectorAll('button')) { const r = e.getBoundingClientRect();"
+    " if (!e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))) covers.push('unreachable button'); }"
     " return {width: Math.round(a.width), height: Math.round(a.height), covers}; })()"
 )
 
@@ -348,6 +354,33 @@ both("16-wide-1920")
 
 viewport(960, 640)
 report["workspace_width_at_960"] = page.js("Math.round(document.querySelector('[data-slot=workspace]').getBoundingClientRect().width)")
+LAYOUT = (
+    "(() => { const p = [...document.querySelectorAll('[data-slot=transcript-panel]')].find(e => !e.closest('[data-slot=sheet-content]'));"
+    " const w = document.querySelector('[data-slot=workspace]').getBoundingClientRect().width;"
+    " const s = document.querySelector('[data-slot=vehicle-stage]');"
+    " return {docked: !!p, workspace: Math.round(w), panel: p ? Math.round(p.getBoundingClientRect().width) : 0,"
+    " stage: s ? Math.round(s.getBoundingClientRect().width) : 0,"
+    " sidebar: Math.round(document.querySelector('[data-slot=sidebar]')?.getBoundingClientRect().width ?? 0)}; })()"
+)
+report["sweep"] = {}
+for width in (960, 1024, 1099, 1100, 1200, 1280, 1366, 1920):
+    viewport(width, 700)
+    time.sleep(0.5)
+    report["sweep"][f"{width}"] = page.js(LAYOUT)
+    if width >= 1100:
+        # Same window with the other sidebar state.
+        page.key_ctrl_b()
+        time.sleep(0.6)
+        report["sweep"][f"{width} other-sidebar"] = page.js(LAYOUT)
+        page.key_ctrl_b()
+        time.sleep(0.6)
+viewport(960, 640)
+click("Transkript paneli")
+wait("document.querySelector('[data-slot=sheet-content]')")
+theme("dark")
+shot("11b-min-window-sheet-dark")
+page.js(button("Transkript paneli kapat").replace("Transkript paneli kapat", "Transkript panelini kapat") + ".click(); 1")
+wait("!document.querySelector('[data-slot=sheet-content]')")
 for label, width, height, scale in (("11-min-window", 960, 640, 1.0), ("12-dpi200", 960, 540, 2.0), ("13-narrow-dpi200", 683, 384, 2.0)):
     viewport(width, height, scale)
     both(label)
@@ -412,6 +445,8 @@ print(json.dumps(
         "tasks_listed": report["tasks_listed"],
         "session_active_after_pages": report["session_active_after_pages"],
         "workspace_width_at_960": report["workspace_width_at_960"],
+        "sweep": report["sweep"],
+        "sweep_docked_too_narrow": {k: v for k, v in report["sweep"].items() if v["docked"] and v["workspace"] < 640},
         "sheet_closed_by_approval": report["sheet_closed_by_approval"],
         "sheet_stays_closed_after_approval": report["sheet_stays_closed_after_approval"],
         "speaking_waveform_active": report["speaking_waveform_active"],

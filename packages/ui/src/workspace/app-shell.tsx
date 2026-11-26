@@ -1,5 +1,5 @@
 import { Cpu, Monitor, Moon, PanelRightClose, PanelRightOpen, Sun } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BrandMark } from "../components/brand";
 import { Button } from "../components/button";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "../components/resizable";
@@ -23,14 +23,13 @@ import { ThemeToggle } from "../components/theme-toggle";
 import { useMediaQuery } from "../lib/media";
 import type { ThemePreference } from "../theme/useTheme";
 import { PAGE_IDS, PAGES, type PageId } from "./pages";
+import { PANEL_WIDTH, panelRoom, WORKSPACE_MIN } from "./panel-fit";
 
 /*
  * The frame of both apps: collapsible sidebar, dynamic workspace, optional transcript panel, and
  * the two things that must never disappear - pending approvals and the voice dock. Presentation
  * only: every value and action arrives as props.
  */
-
-export const PANEL_WIDTH = { min: 280, default: 352, max: 560 } as const;
 
 export interface TranscriptPanelProps {
   open: boolean;
@@ -56,7 +55,7 @@ export interface AppShellProps {
   onTheme: (theme: ThemePreference) => void;
   /** Persistent status next to the title (for example the test provider warning). */
   headerStatus?: ReactNode;
-  /** The toast list: top right of the page area, below approvals, never over the dock. */
+  /** The toast list: one line in the header's free space, so it covers nothing. */
   notice?: ReactNode;
   panel: TranscriptPanelProps;
   /** Pending approval cards. Non-empty means: floating above the dock, over everything. */
@@ -103,6 +102,26 @@ function NavItems({
       })}
     </>
   );
+}
+
+/** The live width of an element; null until it has a layout. */
+function useWidth() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const read = () => {
+      setWidth(element.clientWidth || null);
+    };
+    read();
+    const observer = new ResizeObserver(read);
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
+  return [ref, width] as const;
 }
 
 /** On narrow windows the sidebar is a sheet, so its opener moves to the header. */
@@ -184,19 +203,21 @@ function SidebarBody(props: AppShellProps) {
 
 export function AppShell(props: AppShellProps) {
   const { page, panel, approvals, alerts, dock, banner, children, sidebarOpen, onSidebarOpenChange } = props;
-  // Below this width a side panel would crush the workspace: it becomes a sheet.
-  const narrow = useMediaQuery("(max-width: 899px)");
+  // The panel docks only while the workspace beside it keeps a usable width; otherwise a sheet.
+  const [area, available] = useWidth();
+  const room = panelRoom(available);
+  const narrow = room === null;
   const urgent = Boolean(approvals);
   const allowed = PAGES[page].transcriptPanel;
   const docked = allowed && panel.open && !narrow;
-  // The narrow-window sheet has its own, unsaved state: it never opens by itself, and an arriving
+  // The sheet has its own, unsaved state: it never opens by itself, and an arriving
   // approval closes it for good - an approval must never sit behind a modal sheet.
   const [sheetOpen, setSheetOpen] = useState(false);
   if (sheetOpen && (urgent || !narrow || !allowed)) setSheetOpen(false);
   const shown = narrow ? sheetOpen : panel.open;
   // Smaller desktop windows start with the icon rail so the workspace keeps its width. Opening the
   // labelled sidebar there is possible but not remembered; wide windows use the saved choice.
-  const compact = useMediaQuery("(max-width: 1099px)");
+  const compact = useMediaQuery("(width < 1100px)");
   const [compactOpen, setCompactOpen] = useState(false);
   if (compactOpen && !compact) setCompactOpen(false);
   // The panel takes its size when it appears; drag updates are reported once the drag settles, so
@@ -220,15 +241,19 @@ export function AppShell(props: AppShellProps) {
           <SidebarBody {...props} />
         </Sidebar>
         <SidebarInset>
+          <div ref={area} data-slot="workspace-area" className="flex min-h-0 flex-1">
           <ResizablePanelGroup orientation="horizontal">
-            <ResizablePanel id="workspace" minSize="360px">
+            <ResizablePanel id="workspace" minSize={docked ? `${String(WORKSPACE_MIN)}px` : "0px"}>
               <div data-slot="workspace" className="flex h-full min-w-0 flex-col">
                 <header data-slot="workspace-header" className="@container/header flex h-14 shrink-0 items-center gap-3 border-b border-border px-3 min-[900px]:px-4">
                   <MobileTrigger />
                   <h1 data-slot="workspace-title" className="shrink-0 text-base font-semibold tracking-tight">
                     {props.title}
                   </h1>
-                  <div data-slot="header-spacer" className="min-w-0 flex-1" />
+                  {/* Notifications use the header's free space: nothing of the page is covered. */}
+                  <div data-slot="toast-region" className="@container/toast flex min-w-0 flex-1 justify-end">
+                    {props.notice}
+                  </div>
                   {props.headerStatus}
                   {allowed && (
                     <Button
@@ -250,12 +275,9 @@ export function AppShell(props: AppShellProps) {
                     </Button>
                   )}
                 </header>
-                {/* Notifications and approvals live inside this box, so neither can reach the dock. */}
+                {/* Approvals live inside this box, so they can never reach the dock. */}
                 <div data-slot="workspace-body" className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
                   {children}
-                  <div data-slot="toast-region" className="pointer-events-none absolute inset-x-3 top-3 z-20 flex flex-col items-end">
-                    {props.notice}
-                  </div>
                   {approvals && (
                     <div data-slot="approval-layer" className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-end gap-3 overflow-hidden p-3">
                       {approvals}
@@ -276,13 +298,15 @@ export function AppShell(props: AppShellProps) {
             {docked && (
               <ResizablePanel
                 id="transcript"
-                defaultSize={`${String(initialWidth)}px`}
+                defaultSize={`${String(Math.min(initialWidth, room))}px`}
                 minSize={`${String(PANEL_WIDTH.min)}px`}
-                maxSize={`${String(PANEL_WIDTH.max)}px`}
+                maxSize={`${String(room)}px`}
                 groupResizeBehavior="preserve-pixel-size"
                 onResize={(size) => {
                   const width = Math.round(size.inPixels);
                   window.clearTimeout(report.current);
+                  // Squeezed by a small window is not a choice: keep the width the user picked.
+                  if (width >= room - 1 && panel.width > room) return;
                   report.current = window.setTimeout(() => {
                     panel.onWidthChange(width);
                   }, 250);
@@ -294,6 +318,7 @@ export function AppShell(props: AppShellProps) {
               </ResizablePanel>
             )}
           </ResizablePanelGroup>
+          </div>
         </SidebarInset>
       </SidebarProvider>
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>

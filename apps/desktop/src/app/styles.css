@@ -577,6 +577,18 @@ label.row.option-off {
     display: inline;
   }
 }
+/* While a notification uses the header, the test warning takes its short form. */
+[data-slot="workspace-header"]:has([data-slot="toast"]) .badge-long {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+[data-slot="workspace-header"]:has([data-slot="toast"]) .badge-short {
+  display: inline;
+}
 .note-warning {
   border-left-color: var(--warning);
   color: var(--warning);
