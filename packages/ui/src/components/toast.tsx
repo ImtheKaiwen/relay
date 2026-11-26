@@ -1,11 +1,11 @@
-import { XIcon } from "lucide-react";
+import { CircleCheck, XIcon } from "lucide-react";
 import { Toast as ToastPrimitive } from "radix-ui";
 import { useSyncExternalStore } from "react";
 
 /*
- * Transient notifications on Radix Toast. Sonner was rejected: it inserts its stylesheet without
- * a nonce, which the release CSP blocks (verified in the packaged app, WP-05B).
- * Errors that need an action do not belong here; they stay on screen as alerts.
+ * Transient confirmations on Radix Toast, rendered where the caller puts them (the app header), so
+ * they never float over a control. Success only: problems stay on screen as alerts. Sonner was
+ * rejected: it inserts its stylesheet without a nonce, which the release CSP blocks (WP-05B).
  */
 export interface ToastMessage {
   title: string;
@@ -16,7 +16,8 @@ interface Entry extends ToastMessage {
   id: number;
 }
 
-const MAX_VISIBLE = 3;
+// One line: the newest confirmation replaces the previous one.
+const MAX_VISIBLE = 1;
 let entries: readonly Entry[] = [];
 let nextId = 0;
 const listeners = new Set<() => void>();
@@ -49,20 +50,23 @@ export function Toaster({ closeLabel, label }: { closeLabel: string; label: stri
           onOpenChange={(open) => {
             if (!open) publish(entries.filter((item) => item.id !== entry.id));
           }}
-          className="relative grid gap-1 rounded-md border border-border bg-popover py-3 pr-10 pl-4 text-sm text-popover-foreground shadow-md"
+          className="flex h-11 min-w-0 items-center gap-2 rounded-lg border border-input bg-popover pr-1.5 pl-3 text-sm text-popover-foreground shadow-md"
         >
-          <ToastPrimitive.Title data-slot="toast-title" className="font-medium">
-            {entry.title}
-          </ToastPrimitive.Title>
-          {entry.description && (
-            <ToastPrimitive.Description data-slot="toast-description" className="text-muted-foreground">
-              {entry.description}
-            </ToastPrimitive.Description>
-          )}
+          <CircleCheck className="size-4 shrink-0" aria-hidden="true" />
+          <div data-slot="toast-body" className="min-w-0 flex-1 truncate">
+            <ToastPrimitive.Title data-slot="toast-title" className="inline font-semibold">
+              {entry.title}
+            </ToastPrimitive.Title>
+            {entry.description && (
+              <ToastPrimitive.Description data-slot="toast-description" className="ml-2 inline text-muted-foreground">
+                {entry.description}
+              </ToastPrimitive.Description>
+            )}
+          </div>
           <ToastPrimitive.Close
             data-slot="toast-close"
             aria-label={closeLabel}
-            className="absolute top-2 right-2 grid size-6 place-items-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
           >
             <XIcon className="size-4" aria-hidden="true" />
           </ToastPrimitive.Close>
@@ -70,7 +74,7 @@ export function Toaster({ closeLabel, label }: { closeLabel: string; label: stri
       ))}
       <ToastPrimitive.Viewport
         data-slot="toast-viewport"
-        className="fixed top-16 left-1/2 z-[60] m-0 flex w-[min(22rem,calc(100%-2rem))] -translate-x-1/2 list-none flex-col gap-2 p-0 outline-none"
+        className="m-0 flex w-full min-w-0 list-none flex-col p-0 outline-none"
       />
     </ToastPrimitive.Provider>
   );

@@ -111,7 +111,7 @@ export function EmotionModelConfig({ host, status, onApplied, onRepair }: Props)
 
   return (
     <section className="card stack" aria-labelledby="s-emotion-model">
-      <h2 id="s-emotion-model">{tr.emotionModel.title}</h2>
+      <h3 id="s-emotion-model">{tr.emotionModel.title}</h3>
       <p className="caption">{tr.emotionModel.intro}</p>
 
       <p data-testid="emotion-model-status">

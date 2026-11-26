@@ -1,5 +1,5 @@
 import { AppHeader, Button, type StatusTone, type ThemePreference, Toaster } from "@relay/ui";
-import { Mic, Radio } from "lucide-react";
+import { LayoutDashboard, Mic, Radio } from "lucide-react";
 import { useEffect } from "react";
 import { ApiKeySetup } from "../features/credentials/ApiKeySetup";
 import { ModelSelection } from "../features/models/ModelSelection";
@@ -8,6 +8,7 @@ import { Settings } from "../features/settings/Settings";
 import { LiveSessionView } from "../features/voice/LiveSessionView";
 import { useVoiceSession } from "../features/voice/useVoiceSession";
 import type { DesktopHostClient } from "../shared/api/hostClient";
+import { modelLabel } from "../shared/format";
 import { tr } from "../shared/i18n/tr";
 import type { Preferences } from "../shared/state/preferences";
 import { selectionIssue } from "../shared/state/selection";
@@ -67,7 +68,9 @@ export function Shell({ host, runtime, prefs, updatePrefs, route, setRoute }: Pr
         </div>
       )}
       <AppHeader
-        model={modelId}
+        model={modelId ? modelLabel(modelId) : null}
+        modelId={modelId}
+        notice={<Toaster label="Bildirim" closeLabel="Bildirimi kapat" />}
         onModel={() => {
           setRoute("model");
         }}
@@ -81,7 +84,7 @@ export function Shell({ host, runtime, prefs, updatePrefs, route, setRoute }: Pr
         }}
         indicator={
           elsewhere ? (
-            <Button variant="default" size="sm" onClick={() => { setRoute("live"); }}>
+            <Button variant="default" size="lg" onClick={() => { setRoute("live"); }}>
               {session.micOn ? <Mic aria-hidden="true" /> : <Radio aria-hidden="true" />}
               {session.micOn ? tr.live.micOnElsewhere : tr.live.sessionElsewhere}
             </Button>
@@ -89,7 +92,8 @@ export function Shell({ host, runtime, prefs, updatePrefs, route, setRoute }: Pr
         }
         nav={
           route !== "live" && prefs.model ? (
-            <Button variant="outline" size="sm" onClick={() => { setRoute("live"); }}>
+            <Button variant="outline" size="lg" onClick={() => { setRoute("live"); }}>
+              <LayoutDashboard aria-hidden="true" />
               Canlı
             </Button>
           ) : undefined
@@ -169,7 +173,6 @@ export function Shell({ host, runtime, prefs, updatePrefs, route, setRoute }: Pr
           liveMicrophone={session.micOn}
         />
       )}
-      <Toaster label="Bildirim" closeLabel="Bildirimi kapat" />
     </div>
   );
 }

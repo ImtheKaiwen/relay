@@ -5,27 +5,29 @@ export interface LevelSource {
   readonly current: number;
 }
 
-export function prefersReducedMotion(): boolean {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
+const REDUCED = "(prefers-reduced-motion: reduce)";
+
+export type Draw = (ctx: CanvasRenderingContext2D, width: number, height: number, timeMs: number) => void;
 
 /**
- * Draw into a canvas with device-pixel-ratio scaling. Animates only while `animate` is true;
- * otherwise draws once. The colour comes from the element's CSS `color`, so the visual follows the
- * theme without knowing it. Redraws when the theme attribute changes.
+ * Draw into a canvas with device-pixel-ratio scaling.
+ *
+ * `fps` 0 draws once. Otherwise frames are drawn at that rate, and ONLY while the canvas is on
+ * screen and the document is visible; reduced motion falls back to a single frame. Colours come
+ * from CSS, so the visual follows the theme; a theme or size change redraws.
  */
-export function useCanvas(
-  ref: RefObject<HTMLCanvasElement | null>,
-  animate: boolean,
-  draw: (ctx: CanvasRenderingContext2D, width: number, height: number, timeMs: number) => void,
-): void {
+export function useCanvas(ref: RefObject<HTMLCanvasElement | null>, fps: number, draw: Draw): void {
   useEffect(() => {
     const canvas = ref.current;
     // jsdom and very old engines have no 2D context: the text status still carries the state.
     const ctx = canvas?.getContext("2d") ?? null;
     if (!canvas || !ctx) return;
+    const motion = window.matchMedia(REDUCED);
     let frame = 0;
-    const paint = (time: number) => {
+    let last = 0;
+    let onScreen = true;
+
+    const render = (time: number) => {
       const ratio = window.devicePixelRatio || 1;
       const width = canvas.clientWidth || canvas.width;
       const height = canvas.clientHeight || canvas.height;
@@ -41,17 +43,51 @@ export function useCanvas(
       ctx.fillStyle = colour;
       ctx.strokeStyle = colour;
       draw(ctx, width, height, time);
-      if (animate && !prefersReducedMotion()) frame = requestAnimationFrame(paint);
     };
-    frame = requestAnimationFrame(paint);
-    const themed = new MutationObserver(() => {
+
+    const running = () => fps > 0 && onScreen && !document.hidden && !motion.matches;
+    const loop = (time: number) => {
+      // Capped on any refresh rate (60/120/144 Hz); the slack keeps jitter from skipping a frame.
+      if (time - last >= 1000 / fps - 2) {
+        last = time;
+        render(time);
+      }
+      if (running()) frame = requestAnimationFrame(loop);
+    };
+    const restart = () => {
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(paint);
-    });
+      frame = requestAnimationFrame((time) => {
+        render(time);
+        last = time;
+        if (running()) frame = requestAnimationFrame(loop);
+      });
+    };
+
+    restart();
+    const themed = new MutationObserver(restart);
     themed.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    const visible =
+      typeof IntersectionObserver === "undefined"
+        ? null
+        : new IntersectionObserver((entries) => {
+            const next = entries.at(-1)?.isIntersecting ?? true;
+            if (next !== onScreen) {
+              onScreen = next;
+              restart();
+            }
+          });
+    visible?.observe(canvas);
+    const sized = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(restart);
+    sized?.observe(canvas);
+    document.addEventListener("visibilitychange", restart);
+    motion.addEventListener("change", restart);
     return () => {
       cancelAnimationFrame(frame);
       themed.disconnect();
+      visible?.disconnect();
+      sized?.disconnect();
+      document.removeEventListener("visibilitychange", restart);
+      motion.removeEventListener("change", restart);
     };
-  }, [ref, animate, draw]);
+  }, [ref, fps, draw]);
 }

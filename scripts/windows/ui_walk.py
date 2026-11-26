@@ -119,16 +119,43 @@ OVERLAP = (
     " const a = d.getBoundingClientRect(), b = s.getBoundingClientRect();"
     " const overlap = a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;"
     " const clipped = d.scrollHeight > d.clientHeight + 1;"
+    " const cut = innerWidth >= 900 && [...d.querySelectorAll('button')].some(e => e.getBoundingClientRect().bottom > innerHeight);"
     " d.scrollIntoView({block: 'nearest'});"
     " const btn = d.querySelector('button'), r = btn.getBoundingClientRect();"
     " const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);"
-    " return {overlap, clipped, controlReachable: btn.contains(hit)}; })()"
+    " return {overlap, clipped, cut, controlReachable: btn.contains(hit)}; })()"
+)
+
+
+# Canvas pixels are invisible to computed styles: read them. Any saturated painted pixel counts,
+# except in the red error orb.
+PIXELS = (
+    "(() => { const out = {}; for (const c of document.querySelectorAll('canvas[data-slot]')) {"
+    " if (c.dataset.state === 'error' || !c.width || !c.height) continue;"
+    " const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let painted = 0, coloured = 0;"
+    " for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 24) continue; painted++;"
+    " if (Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]) > 14) coloured++; }"
+    " out[c.dataset.slot] = {painted, coloured}; } return out; })()"
+)
+
+# A visible notification must not intersect any control, alert, card or the dock.
+TOAST = (
+    "(() => { const t = document.querySelector('[data-slot=toast]'); if (!t) return null;"
+    " const a = t.getBoundingClientRect();"
+    " const hit = [...document.querySelectorAll('button, input, select, [role=alert], [role=alertdialog],"
+    " [data-slot=badge], [data-slot=voice-dock], .emotion-card, [data-slot=app-header] [data-slot=brand],"
+    " [data-slot=connection]')].filter(e => !t.contains(e)).filter(e => { const r = e.getBoundingClientRect();"
+    " const box = e.closest('.page')?.getBoundingClientRect();"
+    " const b = {left: r.left, right: r.right, width: r.width, top: Math.max(r.top, box?.top ?? r.top), bottom: Math.min(r.bottom, box?.bottom ?? r.bottom)};"
+    " b.height = Math.max(0, b.bottom - b.top);"
+    " return b.width && b.height && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1; });"
+    " return {width: Math.round(a.width), height: Math.round(a.height), covers: hit.map(e => e.tagName + ' ' + (e.textContent || '').trim().slice(0, 30))}; })()"
 )
 
 
 def shot(name: str) -> None:
     page.shot(name)
-    report["shots"][name] = {"audit": page.js(AUDIT), "layout": page.js(OVERFLOW), "dock": page.js(OVERLAP), "contrast": page.js(CONTRAST)}
+    report["shots"][name] = {"audit": page.js(AUDIT), "layout": page.js(OVERFLOW), "dock": page.js(OVERLAP), "contrast": page.js(CONTRAST), "toast": page.js(TOAST), "pixels": page.js(PIXELS)}
 
 
 def button(text: str) -> str:
@@ -175,12 +202,12 @@ both("01-onboarding")
 for _ in range(3):
     page.click(button("İleri"))
 both("02-onboarding-consent")
-page.click("document.querySelector('.onboarding .btn-primary')")
+page.click(button("Kuruluma geç"))
 wait("document.querySelector('input[type=password]')")
 report["credential_status"] = page.js("window.__TAURI_INTERNALS__.invoke('credential_status')")
 both("02b-api-key")
 page.js("document.querySelector('.page .btn-ghost').click(); 1")
-wait("[...document.querySelectorAll('strong')].some(e => /Fake|test/i.test(e.textContent))", 40)
+wait("[...document.querySelectorAll('article')].some(a => /fake/i.test(a.textContent))", 40)
 time.sleep(0.5)
 both("03-models")
 page.js(
@@ -192,8 +219,11 @@ wait(button("Oturumu başlat") + " && !" + button("Oturumu başlat") + ".disable
 time.sleep(0.5)
 both("04-dashboard")
 
+report["fonts"] = page.js("document.fonts.ready.then(() => [...document.fonts].filter(f => f.status === 'loaded').map(f => f.family))")
 page.click(button("Oturumu başlat"))
 wait(button("Oturumu bitir"))
+time.sleep(0.6)
+both("04b-session-open")
 page.click("[...document.querySelectorAll('[role=tab]')].find(t => t.textContent.startsWith('Transkript'))")
 page.js("document.querySelector('[data-slot=tabs-content] input').focus(); 1")
 page.call("Input.insertText", text="görev ekle: Su içmek")
@@ -247,16 +277,39 @@ for label, width, height, scale in (("11-min-window", 960, 640, 1.0), ("12-dpi20
     theme("light")
     shot(f"{label}-light")
 
+# A notification while the window is small: approve one more task there.
+for label, width, height, scale in (("14-toast-min-window", 960, 640, 1.0), ("15-toast-narrow-dpi200", 683, 384, 2.0)):
+    viewport(width, height, scale)
+    theme("dark")
+    page.click("[...document.querySelectorAll('[role=tab]')].find(t => t.textContent.startsWith('Transkript'))")
+    page.js("document.querySelector('[data-slot=tabs-content] input').focus(); 1")
+    page.call("Input.insertText", text="görev ekle: Toplantı notlarını gönder")
+    page.key("Enter", 13, "\r")
+    wait("document.querySelector('[role=alertdialog]')")
+    page.js("document.querySelector('[role=alertdialog]').scrollIntoView({block: 'nearest'}); 1")
+    shot(f"{label}-approval-dark")
+    page.js(button("Yalnız bu kez izin ver") + ".click(); 1")
+    wait("document.querySelector('[data-slot=toast]')")
+    time.sleep(0.3)
+    shot(f"{label}-dark")
+
 report["violations"] = page.js("window.__v")
 (OUT / "report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
 
-dock = {n: d["dock"] for n, d in report["shots"].items() if d["dock"] and (d["dock"]["overlap"] or d["dock"]["clipped"] or not d["dock"]["controlReachable"])}
+dock = {n: d["dock"] for n, d in report["shots"].items() if d["dock"] and (d["dock"]["overlap"] or d["dock"]["clipped"] or d["dock"]["cut"] or not d["dock"]["controlReachable"])}
 low = {n: d["contrast"]["low"] for n, d in report["shots"].items() if d["contrast"]["low"] and not n.startswith("00-")}
 lowest = min(d["contrast"]["min"] for n, d in report["shots"].items() if not n.startswith("00-"))
 offenders = {n: d["audit"]["offenders"] for n, d in report["shots"].items() if d["audit"]["offenders"]}
 layout = {n: d["layout"] for n, d in report["shots"].items() if d["layout"]["outside"] or d["layout"]["pageScrollX"]}
+canvas = [(n, k, v) for n, d in report["shots"].items() for k, v in d["pixels"].items()]
+toasts = {n: d["toast"] for n, d in report["shots"].items() if d["toast"]}
 print(json.dumps(
     {
+        "fonts": sorted(set(report["fonts"])),
+        "canvas_pixels_checked": sum(v["painted"] for _, _, v in canvas),
+        "canvas_coloured": [(n, k, v["coloured"]) for n, k, v in canvas if v["coloured"]],
+        "toast_shots": len(toasts),
+        "toast_covering": {n: t for n, t in toasts.items() if t["covers"]},
         "shots": len(report["shots"]),
         "elements_audited": sum(d["audit"]["checked"] for d in report["shots"].values()),
         "colour_offenders": offenders,

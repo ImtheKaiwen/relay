@@ -328,7 +328,8 @@ Gerçek temiz VM, gerçek mikrofonla duygu gözlemi, ücretli OpenAI/Agent testi
 ## WP-04.3 — Sesle görev ekleme: kök neden, hat izi, dürüst GPT-Live davranışı
 
 - **Branch:** `fix/wp04-3-voice-to-agent` · PR #28 (self-contained emotion) merge edildi: `0944b13`.
-- **Gözlem (kanıt):** gerçek kullanıcı veritabanında (`%APPDATA%pp.relay.desktopelay.db`) `tasks` tablosunda **0 satır** var: bu komut hiçbir aşamada SQLite'a ulaşmadı. Hangi modelle denendiği kayıtlı değildi; bu yüzden hangi aşamada düştüğü geriye dönük **kanıtlanamaz** (hat izi yoktu, eklendi).
+- **Gözlem (kanıt):** gerçek kullanıcı veritabanında (`%APPDATA%pp.relay.desktop
+elay.db`) `tasks` tablosunda **0 satır** var: bu komut hiçbir aşamada SQLite'a ulaşmadı. Hangi modelle denendiği kayıtlı değildi; bu yüzden hangi aşamada düştüğü geriye dönük **kanıtlanamaz** (hat izi yoktu, eklendi).
 - **Doğrulanan yetenek ayrımı:** `gpt-realtime` `tool_calling=true` (araçlar `session.update` ile gider), `gpt-live-1/1.1` `tool_calling=false` ve araç bildirimi **yoktur**. GPT-Live ile "Su içmek..." dendiğinde model araç çağıramaz; kullanıcıya "eklendi" demesi mümkündü ve arayüz bunu engellemiyordu. Bu, boş tablo ile tutarlı en olası nedendir ama canlı olarak ayrıca doğrulanmadı (`NOT_VERIFIED`).
 - **Değişiklikler:**
   - `tool.stage` olayı (şema + fixture + TS sözleşme + reducer): hat izi, içerik taşımaz.
@@ -342,7 +343,8 @@ Gerçek temiz VM, gerçek mikrofonla duygu gözlemi, ücretli OpenAI/Agent testi
 
 ## WP-04.4 — GPT-Live delegation + Kaiwen Agent
 
-- **Kullanıcı doğrulaması:** `gpt-realtime` ile sesli görev ekleme gerçek oturumda başarılı (kullanıcı beyanı). **Kayıtla doğrulanmadı:** 2026-11-26 kontrolünde `%APPDATA%pp.relay.desktopelay.db` içinde 0 görev var ve dosya 24.11'den beri yazılmamış; bu fark açıklanana kadar SQLite kabul ölçütü açık sayılır.
+- **Kullanıcı doğrulaması:** `gpt-realtime` ile sesli görev ekleme gerçek oturumda başarılı (kullanıcı beyanı). **Kayıtla doğrulanmadı:** 2026-11-26 kontrolünde `%APPDATA%pp.relay.desktop
+elay.db` içinde 0 görev var ve dosya 24.11'den beri yazılmamış; bu fark açıklanana kadar SQLite kabul ölçütü açık sayılır.
 - **Yöntem: Responses delegation.** Relay'de ikinci bir model istemcisi, SDK veya anahtar gerekmez (AGENTS.md "Gateway semantik kanalı"); bağlamı Live hazırlar; fonksiyon çağrıları aynı sokette gelir ve mevcut Agent yürütür. Client delegation, olayda görev metni olmadığından Relay'in kendi bağlam ve model hattını kurmasını gerektirirdi.
 - **Gateway:** [kaiwen-gateway#83](https://github.com/ImtheKaiwen/kaiwen-gateway/pull/83) (ADR-0009). İncelemedeki üç bulgu (kesilen turun geç çağrısı, çıktıdan önce devam, sınırsız çağrı dizini) düzeltildi; merge commit `74928535ab91673dee66edb73c0ee6c261bf0d30` pinlendi.
 - **Relay:** backend `gpt-6-luna` (reasoning low, 1000 çıktı token sınırı, sıralı çağrı); 12. arka plan yanıtı tamamlanınca oturum kapanır (bekleyen onay biter ve kaydedilir, ama yeni yanıt istenmez; sağlayıcının kapanış anında başlattığı yanıt yine ücretlenebilir); `tasks.add` kaydı SQLite'tan geri okunmadan başarı dönmez; ayar reddinde araçlar kapatılır ve görünür hata; onay metni `live-cost-v2`.
@@ -369,3 +371,4 @@ Ajan kabuğu paketli (MSIX) Claude uygulamasının alt süreci olduğundan `%APP
 - Siyah/beyaz/gri tek token sistemi; dashboard (sahne yer tutucu, voice dock, orb, waveform, sekmeli panel); web demo aynı bileşenler.
 - Ses oturumu ekranların üstüne taşındı: Ayarlar ve tema değişimi mikrofonu kapatmaz.
 - Rapor ve gerçek ekran görüntüleri: `documents/WP05C_VISUAL_QUALITY.md`. **Merge, kullanıcının görsel onayını bekler.** Gerçek mikrofon/ücretli oturum testleri NOT_TESTED.
+- **R1 görsel cila:** yerel Inter (OFL), yeni header ve sahne kompozisyonu, hacimli monochrome orb, büyük voice dock, okunabilir görev/etkinlik/onay görünümü, gruplu Ayarlar ve model kartları; bildirim header içinde (hiçbir kontrolü örtmez). Orb kare hızı sınırlı, boşta çizim yok. Arka uç değişmedi.

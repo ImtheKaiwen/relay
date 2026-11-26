@@ -160,7 +160,7 @@ export function AudioDevices({ liveMicrophone = false }: { liveMicrophone?: bool
 
   return (
     <section className="card stack" aria-labelledby="s-audio">
-      <h2 id="s-audio">{tr.audio.title}</h2>
+      <h3 id="s-audio">{tr.audio.title}</h3>
       <p className="caption">{tr.audio.headphones}</p>
 
       <label className="stack">

@@ -1,6 +1,7 @@
-import { ApprovalFrame } from "@relay/ui";
+import { ApprovalFrame, Button } from "@relay/ui";
 import { useEffect, useRef, useState } from "react";
 import type { ApprovalRequested } from "../../shared/api/contracts";
+import { formatWhen } from "../../shared/format";
 import { errorText, tr } from "../../shared/i18n/tr";
 
 export type ApprovalDecision = "approve" | "deny";
@@ -60,52 +61,43 @@ export function ApprovalCard({ approval, onDecide }: Props) {
         if (event.key === "Escape") void decide("deny");
       }}
     >
-      <strong id={`approval-${approval.approval_id}`}>
+      <strong id={`approval-${approval.approval_id}`} className="text-base leading-6">
         {tr.approval.title}: {tr.approval.actions[approval.action] ?? approval.action}
       </strong>
-      <dl style={{ margin: 0 }}>
-        {title !== null && (
-          <>
-            <dt className="caption">Başlık</dt>
-            <dd style={{ margin: 0 }}>{title}</dd>
-          </>
-        )}
-        {dueAt !== null && (
-          <>
-            <dt className="caption">Tarih</dt>
-            <dd style={{ margin: 0 }}>{dueAt}</dd>
-          </>
-        )}
-      </dl>
+      {(title !== null || dueAt !== null) && (
+        <dl className="approval-target">
+          {title !== null && (
+            <>
+              <dt>Başlık</dt>
+              <dd className="approval-title">{title}</dd>
+            </>
+          )}
+          {dueAt !== null && (
+            <>
+              <dt>Tarih</dt>
+              <dd>{formatWhen(dueAt)}</dd>
+            </>
+          )}
+        </dl>
+      )}
       <p className="caption">{tr.approval.risk}</p>
-      <p className="caption" aria-live="off">
-        {tr.approval.expires}: {remaining} sn
-      </p>
       {error && (
         <p className="alert-error" role="alert">
           {errorText(error)}
         </p>
       )}
       {submitted && <p className="caption">{tr.approval.pending}</p>}
-      <div className="row">
-        <button
-          type="button"
-          className="btn btn-primary"
-          disabled={submitted || expired}
-          onClick={() => void decide("approve")}
-        >
+      <div className="approval-actions">
+        <Button size="lg" disabled={submitted || expired} onClick={() => void decide("approve")}>
           {tr.approval.approveOnce}
-        </button>
-        <button
-          ref={denyRef}
-          type="button"
-          className="btn"
-          disabled={submitted}
-          onClick={() => void decide("deny")}
-        >
+        </Button>
+        <Button ref={denyRef} size="lg" variant="outline" disabled={submitted} onClick={() => void decide("deny")}>
           {tr.approval.deny}
-        </button>
+        </Button>
       </div>
+      <p className="caption" aria-live="off">
+        {tr.approval.expires}: {remaining} sn
+      </p>
     </ApprovalFrame>
   );
 }

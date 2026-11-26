@@ -1,3 +1,4 @@
+import { AudioLines } from "lucide-react";
 import type { EmotionObservation, EmotionStatus } from "../../shared/api/contracts";
 import { tr } from "../../shared/i18n/tr";
 
@@ -29,12 +30,13 @@ export function EmotionIndicator({ status, observation, onOpenSettings }: Props)
 
   const isTest = status?.source === "test_fake_adapter";
   return (
-    <section className="card stack" aria-label={tr.emotion.title}>
+    <section className="card emotion-card" aria-label={tr.emotion.title}>
       <div className="row">
+        <AudioLines size={16} aria-hidden="true" />
         <strong>{tr.emotion.title}</strong>
         {isTest && <span className="badge badge-warning">{tr.emotion.testAdapter}</span>}
       </div>
-      <p aria-live="polite" style={{ margin: 0 }}>
+      <p aria-live="polite" className="emotion-text">
         {text}
       </p>
       {status?.mode !== "off" && status?.model_state === "unavailable" && onOpenSettings && (

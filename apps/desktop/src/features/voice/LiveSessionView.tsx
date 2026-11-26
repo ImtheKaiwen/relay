@@ -1,4 +1,4 @@
-import { Badge, Button, DashboardLayout, Orb, type OrbVisual, SidePanel, toast, VehicleStage, VoiceDock, Waveform } from "@relay/ui";
+import { Badge, Button, DashboardLayout, MicState, Orb, type OrbVisual, SidePanel, toast, VehicleStage, VoiceDock, Waveform } from "@relay/ui";
 import { Hand, Mic, MicOff, Play, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { LevelRef } from "../../shared/audio/capture";
@@ -107,15 +107,25 @@ export function LiveSessionView({ session, model, connectionOpen, onOpenSettings
     }
   }, [state.tools]);
 
-  const detail = !sessionActive
+  const connecting = busy && !sessionActive;
+  // "Listening" would be untrue while the microphone is closed.
+  const waitingForMic = sessionActive && !micOn && shownState === "listening";
+  const statusText = connecting
+    ? tr.live.connecting
+    : waitingForMic
+      ? tr.live.sessionOpen
+      : tr.live.orb[shownState];
+  const orbVisual: OrbVisual = connecting ? "thinking" : waitingForMic && !interrupted ? "idle" : visual;
+
+  const hint = !sessionActive
     ? isLive
       ? tr.live.paidStartHint
       : tr.audio.micHint
-    : !micOn
-      ? tr.live.micIsOff
-      : lastLine
-        ? undefined
-        : tr.live.transcriptEmpty;
+    : !lastLine
+      ? micOn
+        ? tr.live.transcriptHint
+        : tr.live.micOffHint
+      : null;
 
   return (
     <DashboardLayout
@@ -150,15 +160,22 @@ export function LiveSessionView({ session, model, connectionOpen, onOpenSettings
       }
       dock={
         <VoiceDock
-          orb={<Orb state={visual} level={level} />}
+          emphasis={speaking || (micOn && shownState === "listening")}
+          orb={<Orb state={orbVisual} level={level} />}
           status={
             <p role="status" aria-live="polite" className="orb-status">
-              {tr.live.orb[shownState]}
+              {statusText}
             </p>
           }
+          badge={
+            <MicState
+              on={micOn}
+              label={micStarting ? tr.live.micStateOpening : micOn ? tr.live.micStateOn : tr.live.micStateOff}
+            />
+          }
           detail={
-            detail ?? (
-              <p className="truncate-line" data-testid="last-line">
+            hint ?? (
+              <p data-testid="last-line">
                 <strong>{lastLine?.speaker === "user" ? tr.live.you : tr.live.assistant}:</strong> {lastLine?.text}
               </p>
             )
@@ -167,12 +184,13 @@ export function LiveSessionView({ session, model, connectionOpen, onOpenSettings
           controls={
             <>
               {!sessionActive && !isLive && (
-                <Button disabled={busy || !connectionOpen || !model} onClick={() => void start()}>
+                <Button size="lg" disabled={busy || !connectionOpen || !model} onClick={() => void start()}>
                   <Play aria-hidden="true" />
                   {tr.live.start}
                 </Button>
               )}
               <Button
+                size="lg"
                 variant={micOn ? "default" : "outline"}
                 disabled={!sessionActive || micStarting}
                 aria-pressed={micOn}
@@ -181,12 +199,12 @@ export function LiveSessionView({ session, model, connectionOpen, onOpenSettings
                 {micOn ? <MicOff aria-hidden="true" /> : <Mic aria-hidden="true" />}
                 {micOn ? tr.live.micOff : tr.live.micOn}
               </Button>
-              <Button variant="outline" disabled={!sessionActive} onClick={() => void interrupt()}>
+              <Button size="lg" variant="outline" disabled={!sessionActive} onClick={() => void interrupt()}>
                 <Hand aria-hidden="true" />
                 {tr.live.interrupt}
               </Button>
               {sessionActive && (
-                <Button variant="outline" disabled={busy} onClick={() => void stop()}>
+                <Button size="lg" variant="outline" disabled={busy} onClick={() => void stop()}>
                   <Square aria-hidden="true" />
                   {tr.live.stop}
                 </Button>

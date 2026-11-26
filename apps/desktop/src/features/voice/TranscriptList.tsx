@@ -8,6 +8,7 @@ export function TranscriptList({ lines }: { lines: TranscriptLine[] }) {
     <Transcript
       label="Konuşma metni"
       empty={tr.live.transcriptEmpty}
+      emptyHint={tr.live.transcriptHint}
       lines={lines.map((line) => ({
         id: line.id,
         speaker: line.speaker,

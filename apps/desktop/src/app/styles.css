@@ -6,7 +6,7 @@
 @import "@imthekaiwen/tokens/styles.css";
 
 :root {
-  font-family: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  font-family: var(--font-ui);
   /* Native radios, checkboxes and progress bars would otherwise use the OS accent (blue). */
   accent-color: var(--foreground);
 }
@@ -64,7 +64,7 @@ h3 {
 
 /* ---------------------------------------------------------------- controls */
 .btn {
-  min-height: 2.25rem;
+  min-height: 2.5rem;
   padding: 0 var(--kw-space-16);
   border-radius: var(--radius);
   border: 1px solid var(--input);
@@ -105,7 +105,7 @@ h3 {
 
 .input,
 select.input {
-  min-height: 2.25rem;
+  min-height: 2.5rem;
   padding: 0 var(--kw-space-12);
   border-radius: var(--radius);
   border: 1px solid var(--input);
@@ -121,8 +121,8 @@ select.input {
 .card {
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: var(--kw-space-16);
+  border-radius: calc(var(--radius) + 4px);
+  padding: 1.25rem;
 }
 
 .muted {
@@ -222,13 +222,8 @@ label.row input {
 
 /* ---------------------------------------------------------------- dashboard content */
 .orb-status,
-.truncate-line {
+[data-slot="dock-detail"] p {
   margin: 0;
-}
-.truncate-line {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .dock-mic {
   display: inline-flex;
@@ -250,6 +245,15 @@ label.row input {
   display: grid;
   place-items: center;
   background: var(--background);
+}
+.splash-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--kw-space-24);
+}
+.splash-brand > svg {
+  animation: splash-in 600ms cubic-bezier(0.2, 0, 0, 1) both;
 }
 .splash-word {
   font-size: var(--kw-type-display-size);
@@ -291,34 +295,75 @@ label.row input {
 /* ---------------------------------------------------------------- onboarding */
 .onboarding {
   min-height: 100%;
-  display: grid;
-  place-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--kw-space-24);
   overflow: auto;
   background: var(--background);
   color: var(--foreground);
   padding: var(--kw-space-24);
 }
+.onboarding-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--kw-space-8);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+}
 .onboarding-card {
-  width: min(100%, 34rem);
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  width: min(100%, 36rem);
+  min-height: min(27rem, 70vh);
   padding: 2.5rem;
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: calc(var(--radius) + 6px);
+  border-radius: calc(var(--radius) + 8px);
   box-shadow: var(--shadow);
   animation: splash-in 240ms cubic-bezier(0.2, 0, 0, 1) both;
 }
+.onboarding-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kw-space-12);
+}
 .onboarding h1 {
-  font-size: var(--kw-type-display-size);
-  line-height: var(--kw-type-display-line);
+  font-size: 2rem;
+  line-height: 1.15;
+  font-weight: 650;
+  letter-spacing: -0.025em;
   margin: 0;
 }
+.onboarding p {
+  margin: 0;
+}
+.onboarding-lead {
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--muted-foreground);
+}
 .onboarding-icon {
-  width: 3rem;
-  height: 3rem;
+  width: 3.25rem;
+  height: 3.25rem;
+  flex: none;
   display: grid;
   place-items: center;
   border: 1px solid var(--input);
-  border-radius: var(--radius);
+  border-radius: 999px;
+}
+.onboarding-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  margin-top: auto;
+}
+.onboarding-actions .onboarding-next {
+  margin-left: auto;
+  min-width: 8rem;
 }
 .dots {
   display: flex;
@@ -336,7 +381,224 @@ label.row input {
   background: var(--foreground);
 }
 
+/* A choice with its explanation, as one bordered target. */
+label.row.option {
+  padding: var(--kw-space-12);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+label.row.option:has(input:checked) {
+  border-color: var(--foreground);
+}
+label.row.option-off {
+  border-style: dashed;
+  cursor: default;
+}
+
+/* ---------------------------------------------------------------- pages */
+.card h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.card p {
+  margin: 0;
+}
+.card-page {
+  padding: 2rem;
+}
+.page-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--kw-space-16);
+}
+.page-head h2 {
+  margin: 0 0 var(--kw-space-4);
+  font-size: 1.75rem;
+  letter-spacing: -0.025em;
+}
+.page-head p {
+  margin: 0;
+}
+.model-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kw-space-12);
+}
+.model-card[aria-current="true"] {
+  border-color: var(--foreground);
+}
+.model-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--kw-space-12);
+}
+.model-card .model-head h3 {
+  font-size: 1.25rem;
+  letter-spacing: -0.015em;
+}
+.model-facts {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+.selected-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--kw-space-4);
+  font-weight: 600;
+}
+.tech summary {
+  cursor: pointer;
+  font-size: var(--kw-type-caption-size);
+  color: var(--subtle-foreground);
+}
+.tech ul {
+  margin: var(--kw-space-8) 0 0;
+  padding-left: 1.1rem;
+  overflow-wrap: anywhere;
+}
+
+/* ---------------------------------------------------------------- settings */
+.settings {
+  display: grid;
+  grid-template-columns: 14rem minmax(0, 44rem);
+  justify-content: center;
+  align-items: start;
+  gap: 3rem;
+  padding-top: 0;
+  scroll-padding-top: var(--kw-space-24);
+}
+.settings-nav {
+  position: sticky;
+  top: 0;
+  padding-top: 2rem;
+}
+.settings-nav h1 {
+  margin: 0 0 var(--kw-space-16);
+  padding-left: var(--kw-space-12);
+  font-size: 1.75rem;
+  letter-spacing: -0.025em;
+}
+.settings-nav ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kw-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.settings-nav .btn {
+  width: 100%;
+  text-align: left;
+  padding: var(--kw-space-8) var(--kw-space-12);
+  color: var(--muted-foreground);
+}
+.settings-nav .btn:hover {
+  color: var(--foreground);
+}
+.settings-content {
+  display: flex;
+  flex-direction: column;
+  gap: 2.5rem;
+  padding: 2rem 0 4rem;
+}
+.settings-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kw-space-12);
+  scroll-margin-top: var(--kw-space-24);
+}
+.settings-group > h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+.setting-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--kw-space-12);
+}
+.setting-value {
+  font-size: 1rem;
+}
+.choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--kw-space-12);
+}
+.choice {
+  display: flex;
+  align-items: center;
+  gap: var(--kw-space-8);
+  padding: var(--kw-space-12);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.choice:has(input:checked) {
+  border-color: var(--foreground);
+  background: var(--elevated);
+  font-weight: 600;
+}
+@media (max-width: 899px) {
+  .settings {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .settings-nav {
+    position: static;
+  }
+  .settings-nav ul {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .settings-nav .btn {
+    width: auto;
+  }
+}
+
+/* ---------------------------------------------------------------- approval and emotion */
+.approval-target {
+  margin: 0;
+}
+.approval-target dt {
+  font-size: var(--kw-type-caption-size);
+  color: var(--subtle-foreground);
+}
+.approval-target dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.approval-target .approval-title {
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+[data-slot="approval"] p {
+  margin: 0;
+}
+.approval-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--kw-space-8);
+}
+.approval-actions > :first-child {
+  flex: 1;
+}
+.card.emotion-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kw-space-8);
+  padding: var(--kw-space-12) var(--kw-space-16);
+}
+.emotion-text {
+  color: var(--muted-foreground);
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .splash-brand > svg,
   .splash-word,
   .splash-word::after,
   .onboarding-card,

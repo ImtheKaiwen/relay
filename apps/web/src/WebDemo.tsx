@@ -5,6 +5,7 @@ import {
   Badge,
   Button,
   DashboardLayout,
+  MicState,
   Orb,
   type OrbVisual,
   SidePanel,
@@ -28,7 +29,7 @@ const STATUS: Record<Scene, string> = {
   idle: "Hazır",
   listening: "Dinliyorum",
   thinking: "İşleniyor",
-  speaking: "Konuşuyor",
+  speaking: "Relay konuşuyor",
   approval: "İzin bekliyor",
 };
 const ORB: Record<Scene, OrbVisual> = {
@@ -85,7 +86,9 @@ export function WebDemo() {
         DEMO: gerçek asistan değil. Veriler örnektir; mikrofon açılmaz, API anahtarı istenmez, hiçbir şey kaydedilmez.
       </div>
       <AppHeader
-        model="demo-model"
+        model="Demo modeli"
+        modelId="demo-model"
+        notice={<Toaster label="Bildirim" closeLabel="Bildirimi kapat" />}
         onModel={() => {
           toast({ title: "Demo", description: "Model seçimi masaüstü uygulamasındadır." });
         }}
@@ -120,6 +123,8 @@ export function WebDemo() {
         }
         dock={
           <VoiceDock
+            emphasis={speaking}
+            badge={<MicState on={false} label="Mikrofon kapalı (örnek ses)" />}
             orb={<Orb state={ORB[scene]} level={level} />}
             status={<p role="status">{STATUS[scene]}</p>}
             detail={<p>{speaking ? "Sen: Su içmeyi yapılacaklarıma ekle (örnek)" : "Demo: bir durum seçin."}</p>}
@@ -127,6 +132,7 @@ export function WebDemo() {
             controls={
               <>
                 <Button
+                  size="lg"
                   onClick={() => {
                     setScene("listening");
                   }}
@@ -134,11 +140,12 @@ export function WebDemo() {
                   <Play aria-hidden="true" />
                   Demoyu oynat
                 </Button>
-                <Button variant="outline" disabled>
+                <Button size="lg" variant="outline" disabled>
                   <Mic aria-hidden="true" />
                   Mikrofon (demoda kapalı)
                 </Button>
                 <Button
+                  size="lg"
                   variant="outline"
                   disabled={scene !== "speaking"}
                   onClick={() => {
@@ -149,6 +156,7 @@ export function WebDemo() {
                   Sözünü kes
                 </Button>
                 <Button
+                  size="lg"
                   variant="outline"
                   disabled={scene === "idle"}
                   onClick={() => {
@@ -167,10 +175,16 @@ export function WebDemo() {
             top={
               scene === "approval" ? (
                 <ApprovalFrame role="alertdialog" aria-modal="false" aria-label="Örnek onay">
-                  <strong>İzin gerekiyor: görev ekle (örnek)</strong>
-                  <p>Su içmek</p>
-                  <div data-slot="approval-actions" className="flex gap-2">
+                  <strong data-slot="approval-heading" className="text-base">
+                    İzin isteği: Görev ekle (örnek)
+                  </strong>
+                  <p data-slot="approval-subject" className="text-[1.0625rem] font-semibold">
+                    Su içmek
+                  </p>
+                  <div data-slot="approval-actions" className="flex flex-wrap gap-2">
                     <Button
+                      size="lg"
+                      className="flex-1"
                       onClick={() => {
                         decide(true);
                       }}
@@ -178,6 +192,7 @@ export function WebDemo() {
                       Yalnız bu kez izin ver
                     </Button>
                     <Button
+                      size="lg"
                       variant="outline"
                       onClick={() => {
                         decide(false);
@@ -190,7 +205,7 @@ export function WebDemo() {
               ) : undefined
             }
             tabs={[
-              { id: "tasks", label: "Görevler", count: tasks.length, content: <TaskList label="Görevler" empty="Görev yok." items={tasks} /> },
+              { id: "tasks", label: "Görevler", count: tasks.length, content: <TaskList label="Görevler" empty="Görev yok." note="Demo: örnek görevler, hiçbir yere kaydedilmez." items={tasks} /> },
               {
                 id: "activity",
                 label: "Etkinlik",
@@ -198,7 +213,16 @@ export function WebDemo() {
                   <ActivityList
                     label="Araç etkinliği"
                     empty="Henüz araç etkinliği yok."
-                    items={[{ id: "a1", name: "tasks.list", status: "succeeded", statusText: "Tamamlandı (örnek)" }]}
+                    items={[
+                      {
+                        id: "a1",
+                        name: "tasks.list",
+                        title: "Görevleri listele",
+                        status: "succeeded",
+                        statusText: "Tamamlandı (örnek)",
+                        steps: ["Model aracı çağırdı (örnek)", "Sonuç modele iletildi (örnek)"],
+                      },
+                    ]}
                   />
                 ),
               },
@@ -218,7 +242,7 @@ export function WebDemo() {
               },
             ]}
             footer={
-              <div data-slot="demo-emotion" className="rounded-lg border border-border bg-card p-3 text-sm">
+              <div data-slot="demo-emotion" className="rounded-xl border border-border bg-card px-4 py-3 text-sm">
                 <strong>Tahmini ses tonu</strong> <Badge>demo</Badge>
                 <p className="text-muted-foreground">Duygu analizi web demosunda çalışmaz.</p>
               </div>
@@ -226,7 +250,6 @@ export function WebDemo() {
           />
         }
       />
-      <Toaster label="Bildirim" closeLabel="Bildirimi kapat" />
     </div>
   );
 }

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { SidePanel } from "./dashboard/layout";
+import { ink } from "./voice/ink";
 import { Orb } from "./voice/orb";
 import { Waveform } from "./voice/waveform";
 
@@ -22,6 +23,17 @@ describe("premium monochrome", () => {
       if (!SEMANTIC.test(name ?? "")) expect(hexIsNeutral(hex ?? ""), `${name ?? ""}: ${hex ?? ""}`).toBe(true);
     }
     expect(css).not.toMatch(/gradient|hsl\(|oklch\(/);
+  });
+
+  it("keeps canvas colours gray when the minifier shortens a token", () => {
+    expect(ink("#fff", 1)).toBe("rgb(255 255 255 / 1)");
+    expect(ink(" #ffffff ", 0.5)).toBe("rgb(255 255 255 / 0.5)");
+    expect(ink("#444", 1)).toBe("rgb(68 68 68 / 1)");
+    const css = readFileSync("src/styles/tokens.css", "utf-8");
+    for (const [, hex] of css.matchAll(/--orb-[a-z]+:\s*(#[0-9a-f]{6})/gi)) {
+      const channels = /rgb\((\d+) (\d+) (\d+)/.exec(ink(hex ?? "", 1))?.slice(1);
+      expect(new Set(channels).size).toBe(1);
+    }
   });
 
   it("overrides every coloured token of the legacy package", () => {

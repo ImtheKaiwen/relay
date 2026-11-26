@@ -1,4 +1,6 @@
+import { Check } from "lucide-react";
 import type { CatalogProvider } from "../../shared/api/contracts";
+import { modelLabel } from "../../shared/format";
 import { tr } from "../../shared/i18n/tr";
 
 interface Props {
@@ -24,22 +26,23 @@ export function ModelSelection({
 }: Props) {
   return (
     <section className="stack narrow" aria-labelledby="models-title">
-      <h2 id="models-title">{tr.models.title}</h2>
-      <p className="muted">{tr.models.body}</p>
-      <p className="caption">{tr.models.pricing}</p>
+      <div className="page-head">
+        <div>
+          <h2 id="models-title">{tr.models.title}</h2>
+          <p className="muted">{tr.models.body}</p>
+        </div>
+        {onRefresh && (
+          <button type="button" className="btn btn-ghost" onClick={onRefresh}>
+            {tr.models.refresh}
+          </button>
+        )}
+      </div>
       {!runtimeAvailable && <p className="alert-error">{tr.recovery.title}</p>}
       {runtimeAvailable && providers.length === 0 && <p className="caption">{tr.models.noCatalog}</p>}
       {issue && (
         <p className="alert-error" role="alert">
           {tr.models.selectionInvalid}: {tr.models.unavailable[issue] ?? issue}
         </p>
-      )}
-      {onRefresh && (
-        <div>
-          <button type="button" className="btn btn-ghost" onClick={onRefresh}>
-            {tr.models.refresh}
-          </button>
-        </div>
       )}
       {providers.map((provider) =>
         provider.models.map((model) => {
@@ -48,40 +51,29 @@ export function ModelSelection({
           const reason = provider.unavailable_reason
             ? (tr.models.unavailable[provider.unavailable_reason] ?? provider.unavailable_reason)
             : null;
+          const price = provider.pricing?.find((p) => p.model_id === model);
           return (
-            <article key={`${provider.provider_id}:${model}`} className="card stack" aria-current={isSelected}>
-              <div className="row">
-                <strong>{provider.display_name}</strong>
-                <code className="caption">{model}</code>
+            <article key={`${provider.provider_id}:${model}`} className="card model-card" aria-current={isSelected}>
+              <div className="model-head">
+                <div>
+                  <h3>{modelLabel(model)}</h3>
+                  <p className="caption">{provider.display_name}</p>
+                </div>
                 <span className={provider.verification === "test_only" ? "badge badge-warning" : "badge"}>
                   {tr.models.verification[provider.verification]}
                 </span>
               </div>
-              <ul className="caption" style={{ margin: 0, paddingLeft: "1.2rem" }}>
-                <li>{provider.transport}</li>
-                {!toolCalling && <li>{tr.models.noTools}</li>}
-                {provider.live_limits && <li>{tr.models.liveBadge}</li>}
-                {provider.pricing?.some((p) => p.model_id === model) && (
-                  <li>
-                    {tr.liveTest.source}: {provider.pricing.find((p) => p.model_id === model)?.retrieved_on}
-                  </li>
-                )}
-                {provider.blocked_reason && <li>{provider.blocked_reason}</li>}
+              {/* What matters before choosing: does it cost money, can it add tasks. */}
+              <ul className="model-facts">
+                <li>{provider.live_limits ? tr.models.liveBadge : tr.models.freeTest}</li>
+                <li>{toolCalling ? tr.models.tools : tr.models.noTools}</li>
               </ul>
-              {isSelected && <span className="badge">{tr.models.current}</span>}
               {reason && (
-                <p className="caption" data-testid="unavailable-reason">
+                <p className="note" data-testid="unavailable-reason">
                   {reason}
                 </p>
               )}
-              {provider.unavailable_reason === "KEY_MISSING" && onAddKey && (
-                <div>
-                  <button type="button" className="btn" onClick={onAddKey}>
-                    {tr.models.addKey}
-                  </button>
-                </div>
-              )}
-              <div>
+              <div className="row">
                 <button
                   type="button"
                   className="btn btn-primary"
@@ -92,11 +84,36 @@ export function ModelSelection({
                 >
                   {tr.models.select}
                 </button>
+                {provider.unavailable_reason === "KEY_MISSING" && onAddKey && (
+                  <button type="button" className="btn" onClick={onAddKey}>
+                    {tr.models.addKey}
+                  </button>
+                )}
+                {isSelected && (
+                  <span className="selected-mark">
+                    <Check size={16} aria-hidden="true" />
+                    <span>{tr.models.current}</span>
+                  </span>
+                )}
               </div>
+              <details className="tech">
+                <summary>{tr.models.technical}</summary>
+                <ul className="caption">
+                  <li>{model}</li>
+                  <li>{provider.transport}</li>
+                  {price && (
+                    <li>
+                      {tr.liveTest.source}: {price.retrieved_on}
+                    </li>
+                  )}
+                  {provider.blocked_reason && <li>{provider.blocked_reason}</li>}
+                </ul>
+              </details>
             </article>
           );
         }),
       )}
+      <p className="caption">{tr.models.pricing}</p>
     </section>
   );
 }

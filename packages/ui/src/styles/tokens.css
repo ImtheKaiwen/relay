@@ -35,9 +35,13 @@
   --input: #8a8a8a;
   --ring: #171717;
   --stage-floor: #e8e8e8;
-  --stage-light: #ffffff;
+  --stage-light: #ececec;
+  --orb-light: #b4b4b4;
+  --orb-mid: #484848;
+  --orb-deep: #0d0d0d;
+  --orb-glow: #3a3a3a;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 8px 24px rgb(0 0 0 / 0.06);
-  --radius: 0.625rem;
+  --radius: 0.75rem;
 }
 
 :root[data-theme="dark"] {
@@ -66,7 +70,11 @@
   --input: #6e6e6e;
   --ring: #ffffff;
   --stage-floor: #181818;
-  --stage-light: #202020;
+  --stage-light: #242424;
+  --orb-light: #ffffff;
+  --orb-mid: #bcbcbc;
+  --orb-deep: #4a4a4a;
+  --orb-glow: #ffffff;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 30px rgb(0 0 0 / 0.35);
 }
 
