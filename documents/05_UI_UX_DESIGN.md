@@ -8,6 +8,8 @@ Relay kurumsal ve marka-nötr bir demo: sade, beyaz/siyah ağırlıklı, tipogra
 
 Design system: semantic CSS variables (`--kw-*` veya ürün içinde eşlenen tokenlar), `Light/Dark/System`, azaltılmış hareket, erişilebilir kontrast, klavye navigasyonu, küçük Windows laptop ekranları (ör. 1366×768). Mavi/soğuk ton yalnız voice orb gibi anlamlı bölgede; genel UI neredeyse monokrom.
 
+> **WP-05C güncellemesi (2026-11-26, görsel onay bekliyor):** palet tümüyle siyah/beyaz/gridir (aşağıdaki mavi vurgu geçersiz). Ana ekran artık daraltılabilir kenar çubuğu, sayfalar (Garaj, Görevler, Konuşmalar, Etkinlik, Ayarlar), isteğe bağlı transkript paneli, her sayfada ses çubuğu ve global onay kartından oluşur. Güncel yerleşim: `WP05C_VISUAL_QUALITY.md`.
+
 ## 2. Ekran haritası
 
 ```text

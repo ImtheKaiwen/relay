@@ -17,10 +17,10 @@ interface Props {
  */
 export function EmotionConsent({ value, onChange, headingId }: Props) {
   return (
-    <div className="stack">
+    <div className="onboarding-body">
       <h1 id={headingId}>{tr.onboarding.emotionTitle}</h1>
-      <p>{tr.onboarding.emotionBody}</p>
-      <label className="row">
+      <p className="onboarding-lead">{tr.onboarding.emotionBody}</p>
+      <label className="row option">
         <input
           type="checkbox"
           role="switch"
@@ -31,7 +31,7 @@ export function EmotionConsent({ value, onChange, headingId }: Props) {
         />
         <span>{tr.onboarding.emotionLocal}</span>
       </label>
-      <label className="row" aria-disabled="true">
+      <label className="row option option-off" aria-disabled="true">
         <input type="checkbox" role="switch" checked={false} disabled aria-describedby="emotion-share-reason" />
         <span className="muted">{tr.onboarding.emotionShare}</span>
       </label>

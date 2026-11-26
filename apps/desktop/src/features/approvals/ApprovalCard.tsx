@@ -1,5 +1,7 @@
+import { ApprovalCardView } from "@relay/ui";
 import { useEffect, useRef, useState } from "react";
 import type { ApprovalRequested } from "../../shared/api/contracts";
+import { formatWhen } from "../../shared/format";
 import { errorText, tr } from "../../shared/i18n/tr";
 
 export type ApprovalDecision = "approve" | "deny";
@@ -17,7 +19,9 @@ function secondsLeft(expiresAt: string): number {
 /**
  * S5 — immutable approval card. Shows the full normalized target, one-time scope
  * and expiry. A click only *sends* a decision; the card disappears when the
- * runtime emits `approval.resolved` (no optimistic success). ESC = deny.
+ * runtime emits `approval.resolved` (no optimistic success) or the session ends.
+ * There is no close button: ESC inside the card = deny, silence = expiry, and
+ * neither ever runs the action.
  */
 export function ApprovalCard({ approval, onDecide }: Props) {
   const [submitted, setSubmitted] = useState(false);
@@ -37,6 +41,7 @@ export function ApprovalCard({ approval, onDecide }: Props) {
 
   const decide = async (decision: ApprovalDecision) => {
     if (submitted) return;
+    if (decision === "approve" && secondsLeft(approval.expires_at) === 0) return;
     setSubmitted(true);
     setError(null);
     const failure = await onDecide(approval, decision);
@@ -48,64 +53,42 @@ export function ApprovalCard({ approval, onDecide }: Props) {
 
   const title = typeof approval.target.title === "string" ? approval.target.title : null;
   const dueAt = typeof approval.target.due_at === "string" ? approval.target.due_at : null;
+  const operation = tr.approval.actions[approval.action] ?? approval.action;
   const expired = remaining === 0;
 
   return (
-    <section
-      className="card approval stack"
-      role="alertdialog"
-      aria-modal="false"
-      aria-labelledby={`approval-${approval.approval_id}`}
+    <ApprovalCardView
+      titleId={`approval-${approval.approval_id}`}
+      title={tr.approval.title}
+      operation={operation}
+      summary={title ?? operation}
+      details={dueAt !== null ? <p className="approval-due">Tarih: {formatWhen(dueAt)}</p> : undefined}
+      resource={tr.approval.resources[approval.action] ?? approval.action}
+      secondsLeft={remaining}
+      note={tr.approval.note}
+      status={
+        <>
+          {error && (
+            <p className="alert-error" role="alert">
+              {errorText(error)}
+            </p>
+          )}
+          {submitted && <p className="caption">{tr.approval.pending}</p>}
+        </>
+      }
+      approveLabel={tr.approval.approveOnce}
+      denyLabel={tr.approval.deny}
+      approveDisabled={submitted || expired}
+      denyDisabled={submitted}
+      denyRef={denyRef}
+      onApprove={() => void decide("approve")}
+      onDeny={() => void decide("deny")}
       onKeyDown={(event) => {
-        if (event.key === "Escape") void decide("deny");
+        if (event.key === "Escape") {
+          event.stopPropagation();
+          void decide("deny");
+        }
       }}
-    >
-      <strong id={`approval-${approval.approval_id}`}>
-        {tr.approval.title}: {tr.approval.actions[approval.action] ?? approval.action}
-      </strong>
-      <dl style={{ margin: 0 }}>
-        {title !== null && (
-          <>
-            <dt className="caption">Başlık</dt>
-            <dd style={{ margin: 0 }}>{title}</dd>
-          </>
-        )}
-        {dueAt !== null && (
-          <>
-            <dt className="caption">Tarih</dt>
-            <dd style={{ margin: 0 }}>{dueAt}</dd>
-          </>
-        )}
-      </dl>
-      <p className="caption">{tr.approval.risk}</p>
-      <p className="caption" aria-live="off">
-        {tr.approval.expires}: {remaining} sn
-      </p>
-      {error && (
-        <p className="alert-error" role="alert">
-          {errorText(error)}
-        </p>
-      )}
-      {submitted && <p className="caption">{tr.approval.pending}</p>}
-      <div className="row">
-        <button
-          type="button"
-          className="btn btn-primary"
-          disabled={submitted || expired}
-          onClick={() => void decide("approve")}
-        >
-          {tr.approval.approveOnce}
-        </button>
-        <button
-          ref={denyRef}
-          type="button"
-          className="btn"
-          disabled={submitted}
-          onClick={() => void decide("deny")}
-        >
-          {tr.approval.deny}
-        </button>
-      </div>
-    </section>
+    />
   );
 }

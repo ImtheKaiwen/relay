@@ -96,9 +96,12 @@ export function ApiKeySetup({
     }
   };
 
+  // Inside Settings this is a sub-section of "model and key", not another page title.
+  const Heading = compact ? "h3" : "h2";
+
   return (
-    <section className={compact ? "stack" : "stack narrow"} aria-labelledby="api-key-title">
-      <h2 id="api-key-title">{tr.apiKey.title}</h2>
+    <section className={compact ? "stack" : "stack narrow card card-page"} aria-labelledby="api-key-title">
+      <Heading id="api-key-title">{tr.apiKey.title}</Heading>
       <p className="muted">{tr.apiKey.body}</p>
       <p className="caption">{tr.apiKey.privacy}</p>
       <p role="status" data-testid="key-status">

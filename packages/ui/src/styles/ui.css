@@ -8,6 +8,7 @@
 @import "tailwindcss/utilities.css" layer(utilities);
 @import "tw-animate-css";
 @import "./tokens.css";
+@import "./fonts.css";
 
 @source "..";
 
@@ -27,17 +28,26 @@
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
+  --color-elevated: var(--elevated);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-hover: var(--hover);
+  --color-subtle-foreground: var(--subtle-foreground);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-warning: var(--warning);
-  --color-success: var(--success);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --font-sans: var(--font-ui);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
 }
 
 @layer base {
@@ -53,10 +63,31 @@
     cursor: pointer;
     font: inherit;
   }
+  [data-slot] h1,
   [data-slot] h2,
+  [data-slot] h3,
   [data-slot] p,
+  [data-slot] ul,
   h2[data-slot],
-  p[data-slot] {
+  p[data-slot],
+  ul[data-slot] {
     margin: 0;
   }
+}
+
+/* Radix wraps the toast list in its own region element. */
+[data-slot="toast-region"] > div {
+  width: 100%;
+  max-width: 30rem;
+  min-width: 0;
+}
+
+/* Radix lays a hidden page out of the flow. */
+[data-slot="workspace-page"][hidden] {
+  display: none;
+}
+
+/* One line: older notifications wait behind the newest. */
+[data-slot="toast-viewport"] > li:not(:last-child) {
+  display: none;
 }

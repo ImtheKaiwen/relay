@@ -50,7 +50,7 @@ describe("LiveSession after the logic/presentation split", () => {
     };
     const { runtime, request } = controller({ ...active, approvals: [approval] });
     render(<LiveSession runtime={runtime} model={model} />);
-    await userEvent.click(screen.getByRole("button", { name: "Yalnız bu kez izin ver" }));
+    await userEvent.click(screen.getByRole("button", { name: "İzin ver" }));
     expect(request).toHaveBeenCalledWith("approval.respond", {
       approval_id: "apr-1",
       decision: "approve",

@@ -1,3 +1,4 @@
+import { AudioLines } from "lucide-react";
 import type { EmotionObservation, EmotionStatus } from "../../shared/api/contracts";
 import { tr } from "../../shared/i18n/tr";
 
@@ -6,6 +7,8 @@ interface Props {
   observation: EmotionObservation | null;
   /** Opens Settings (Yerel duygu modeli) when the model cannot be used. */
   onOpenSettings?: (() => void) | undefined;
+  /** One line for the voice dock instead of a card. */
+  compact?: boolean;
 }
 
 /**
@@ -13,7 +16,7 @@ interface Props {
  * labels are shown only as the model's own identifiers, and the TEST adapter is
  * always visibly marked as not being an emotion model.
  */
-export function EmotionIndicator({ status, observation, onOpenSettings }: Props) {
+export function EmotionIndicator({ status, observation, onOpenSettings, compact = false }: Props) {
   let text: string;
   if (!status || status.mode === "off") text = tr.emotion.off;
   else if (status.model_state === "loading") text = tr.emotion.loading;
@@ -28,13 +31,31 @@ export function EmotionIndicator({ status, observation, onOpenSettings }: Props)
   else text = `${tr.emotion.title}: ${tr.emotion.labels[observation.label] ?? observation.label}`;
 
   const isTest = status?.source === "test_fake_adapter";
+  const broken = status?.mode !== "off" && status?.model_state === "unavailable" && onOpenSettings;
+  if (compact) {
+    return (
+      <section className="emotion-line" aria-label={tr.emotion.title}>
+        <AudioLines size={14} aria-hidden="true" />
+        {isTest && <span className="badge badge-warning">{tr.emotion.testAdapter}</span>}
+        <span aria-live="polite" title={status?.mode === "visual_only" ? tr.emotion.estimateNote : undefined}>
+          {text}
+        </span>
+        {broken && (
+          <button type="button" className="btn btn-ghost" onClick={onOpenSettings}>
+            {tr.emotion.openSettings}
+          </button>
+        )}
+      </section>
+    );
+  }
   return (
-    <section className="card stack" aria-label={tr.emotion.title}>
+    <section className="card emotion-card" aria-label={tr.emotion.title}>
       <div className="row">
+        <AudioLines size={16} aria-hidden="true" />
         <strong>{tr.emotion.title}</strong>
         {isTest && <span className="badge badge-warning">{tr.emotion.testAdapter}</span>}
       </div>
-      <p aria-live="polite" style={{ margin: 0 }}>
+      <p aria-live="polite" className="emotion-text">
         {text}
       </p>
       {status?.mode !== "off" && status?.model_state === "unavailable" && onOpenSettings && (

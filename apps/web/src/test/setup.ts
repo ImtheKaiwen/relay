@@ -23,3 +23,4 @@ window.ResizeObserver ??= class {
     return undefined;
   }
 };
+window.innerWidth = 1280;

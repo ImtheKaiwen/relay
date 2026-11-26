@@ -1,67 +1,107 @@
 /*
- * Relay semantic colour tokens: the ONE source of truth for light and dark.
- * Palette and computed contrast: documents/WP05A_DESIGN_SYSTEM.md section 4.
- * Legacy `--kw-*` colour names are one-way aliases of these, so screens that have not been
- * migrated follow the same palette. There is no second theme system.
+ * Relay design tokens: PREMIUM MONOCHROME. Black, white and grays only; the ONE source of truth
+ * for light and dark (documents/WP05C_VISUAL_QUALITY.md).
+ *
+ * Colour is allowed only where it carries meaning: --destructive (error, danger) and --warning
+ * (important warning). Both are always paired with an icon and text. Success is neutral.
+ *
+ * Two values differ from the brief's starting palette after contrast checks: dark muted text is
+ * lighter (>= 4.5:1 on elevated surfaces), and control boundaries (--input) are separate from the
+ * decorative --border so inputs and outline buttons reach 3:1.
  */
 :root {
   color-scheme: light;
-  --background: #f6f7f9;
-  --foreground: #0e1a2e;
+  --background: #fafafa;
+  --foreground: #171717;
   --card: #ffffff;
-  --card-foreground: #0e1a2e;
+  --card-foreground: #171717;
   --popover: #ffffff;
-  --popover-foreground: #0e1a2e;
-  --primary: #1f5edb;
+  --popover-foreground: #171717;
+  --elevated: #f0f0f0;
+  --sidebar: #f4f4f4;
+  --sidebar-foreground: #171717;
+  --sidebar-accent: #e8e8e8;
+  --sidebar-accent-foreground: #171717;
+  --sidebar-border: #dcdcdc;
+  --hover: #e8e8e8;
+  --primary: #171717;
   --primary-foreground: #ffffff;
-  --secondary: #e9edf4;
-  --secondary-foreground: #0e1a2e;
-  --muted: #eef0f4;
-  --muted-foreground: #52607a;
-  --accent: #e6edfb;
-  --accent-foreground: #0e1a2e;
+  --secondary: #f0f0f0;
+  --secondary-foreground: #171717;
+  --muted: #f0f0f0;
+  --muted-foreground: #525252;
+  --subtle-foreground: #666666;
+  --accent: #e8e8e8;
+  --accent-foreground: #171717;
   --destructive: #b3261e;
   --destructive-foreground: #ffffff;
-  --warning: #8a5300;
-  --success: #1b6e3c;
-  --border: #d7dce5; /* decorative separators only */
-  --input: #7a8398; /* control boundaries: 3:1 or better */
-  --ring: #1f5edb;
-  --radius: 0.625rem;
+  --warning: #855200;
+  --border: #d4d4d4;
+  --input: #8a8a8a;
+  --ring: #171717;
+  --stage-floor: #e8e8e8;
+  --stage-light: #ececec;
+  --orb-light: #b4b4b4;
+  --orb-mid: #484848;
+  --orb-deep: #0d0d0d;
+  --orb-glow: #3a3a3a;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 8px 24px rgb(0 0 0 / 0.06);
+  --radius: 0.75rem;
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --background: #0b0d11;
-  --foreground: #edf0f5;
-  --card: #14171e;
-  --card-foreground: #edf0f5;
-  --popover: #1a1e27;
-  --popover-foreground: #edf0f5;
-  --primary: #5c93ff;
-  --primary-foreground: #06101f;
-  --secondary: #1e2430;
-  --secondary-foreground: #edf0f5;
-  --muted: #191d26;
-  --muted-foreground: #a6b0c0;
-  --accent: #16233f;
-  --accent-foreground: #edf0f5;
+  --background: #090909;
+  --foreground: #f5f5f5;
+  --card: #141414;
+  --card-foreground: #f5f5f5;
+  --popover: #202020;
+  --popover-foreground: #f5f5f5;
+  --elevated: #202020;
+  --sidebar: #0f0f0f;
+  --sidebar-foreground: #f5f5f5;
+  --sidebar-accent: #222222;
+  --sidebar-accent-foreground: #f5f5f5;
+  --sidebar-border: #2a2a2a;
+  --hover: #303030;
+  --primary: #f5f5f5;
+  --primary-foreground: #111111;
+  --secondary: #202020;
+  --secondary-foreground: #f5f5f5;
+  --muted: #202020;
+  --muted-foreground: #a3a3a3;
+  --subtle-foreground: #919191;
+  --accent: #303030;
+  --accent-foreground: #f5f5f5;
   --destructive: #ff8a80;
   --destructive-foreground: #2a0705;
   --warning: #f2b65a;
-  --success: #6fd39a;
-  --border: #2a303b;
-  --input: #6b7487;
-  --ring: #7fabff;
+  --border: #383838;
+  --input: #6e6e6e;
+  --ring: #ffffff;
+  --stage-floor: #181818;
+  --stage-light: #242424;
+  --orb-light: #ffffff;
+  --orb-mid: #bcbcbc;
+  --orb-deep: #4a4a4a;
+  --orb-glow: #ffffff;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 30px rgb(0 0 0 / 0.35);
 }
 
-/* One-way aliases for not-yet-migrated screens (the legacy package scopes with :where()). */
+/*
+ * Every colour name of the legacy token package is overridden here, one way, with a neutral or
+ * semantic value: its blue "info", coloured chart series and tinted surfaces never reach the UI.
+ * (The package scopes with :where(), so this selector wins.) Spacing and type tokens still come
+ * from the package.
+ */
 :root.kaiwen-scope {
   --kw-surface-canvas: var(--background);
   --kw-surface-default: var(--card);
+  --kw-surface-subtle: var(--elevated);
+  --kw-surface-hover: var(--hover);
   --kw-text-primary: var(--foreground);
   --kw-text-secondary: var(--muted-foreground);
-  --kw-text-tertiary: var(--muted-foreground);
+  --kw-text-tertiary: var(--subtle-foreground);
   --kw-border-subtle: var(--border);
   --kw-border-strong: var(--input);
   --kw-action-primary-bg: var(--primary);
@@ -69,6 +109,24 @@
   --kw-action-danger-bg: var(--destructive);
   --kw-action-danger-fg: var(--destructive-foreground);
   --kw-focus-ring: var(--ring);
+  --kw-skeleton-base: var(--elevated);
+  --kw-skeleton-highlight: var(--hover);
+  --kw-shadow-raised: var(--shadow);
   --kw-status-error: var(--destructive);
+  --kw-status-error-border: var(--destructive);
+  --kw-status-error-surface: var(--card);
   --kw-status-warning: var(--warning);
+  --kw-status-warning-border: var(--warning);
+  --kw-status-warning-surface: var(--card);
+  --kw-status-info: var(--foreground);
+  --kw-status-info-border: var(--input);
+  --kw-status-info-surface: var(--elevated);
+  --kw-status-success: var(--foreground);
+  --kw-status-success-border: var(--input);
+  --kw-status-success-surface: var(--elevated);
+  --kw-chart-series-primary: var(--foreground);
+  --kw-chart-series-secondary: var(--muted-foreground);
+  --kw-chart-series-tertiary: var(--subtle-foreground);
+  --kw-chart-series-quaternary: var(--input);
+  --kw-chart-series-quinary: var(--border);
 }
