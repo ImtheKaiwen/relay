@@ -16,13 +16,8 @@ from pathlib import Path
 
 import pytest
 
-from relay_runtime.providers.catalog import ProviderCatalog
 from relay_runtime.providers.openai_gateway import (
     ASSISTANT_INSTRUCTIONS,
-    ASSISTANT_INSTRUCTIONS_NO_TOOLS,
-    OPENAI_GPT_LIVE_DESCRIPTOR,
-    OPENAI_GPT_LIVE_PROVIDER_ID,
-    OPENAI_REALTIME_DESCRIPTOR,
 )
 from tests.mock_openai import MockRealtimeServer, ToolScript
 from tests.test_gateway_live_integration import (
@@ -158,19 +153,3 @@ async def test_tools_and_turkish_guidance_reach_openai_in_the_session_update(
         assert "tasks_add" in session["instructions"] == ASSISTANT_INSTRUCTIONS
     finally:
         await _teardown(h)
-
-
-def test_gpt_live_is_toolless_says_so_and_never_declares_tools() -> None:
-    assert OPENAI_REALTIME_DESCRIPTOR.capabilities.tool_calling is True
-    assert OPENAI_GPT_LIVE_DESCRIPTOR.capabilities.tool_calling is False
-    assert (
-        "YOK" in ASSISTANT_INSTRUCTIONS_NO_TOOLS
-        and "gpt-realtime" in ASSISTANT_INSTRUCTIONS_NO_TOOLS
-    )
-    catalog = ProviderCatalog(
-        allow_live=True, get_api_key=lambda: FAKE_KEY, tool_schemas=lambda: [{"name": "x"}]
-    )
-    caps = {
-        e["provider_id"]: e["capabilities"]["tool_calling"] for e in catalog.snapshot()["providers"]
-    }
-    assert caps[OPENAI_GPT_LIVE_PROVIDER_ID] is False

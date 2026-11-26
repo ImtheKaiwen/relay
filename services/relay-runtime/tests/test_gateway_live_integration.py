@@ -390,7 +390,7 @@ def _catalog(key: str | None = FAKE_KEY, allow_live: bool = True) -> ProviderCat
 
 @pytest.mark.security
 def test_live_requires_consent_key_and_budget() -> None:
-    consent = LiveConsent(notice_version="live-cost-v1", max_duration_s=30)
+    consent = LiveConsent(notice_version="live-cost-v2", max_duration_s=30)
     assert (
         _catalog(allow_live=False)
         .select(OPENAI_REALTIME_PROVIDER_ID, "gpt-realtime", session_id="s")

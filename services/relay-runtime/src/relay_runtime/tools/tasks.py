@@ -87,6 +87,9 @@ async def tasks_add(context: AgentContext, arguments: BaseModel) -> dict[str, An
         due_at=arguments.due_at,
         idempotency_key=f"{context.session_id}:{call_id}",
     )
+    # Success is reported only after the row is read back from SQLite.
+    if not await _repo(context).exists(_owner(context), task.task_id):
+        raise RuntimeError("task was not persisted")
     return {"task": task.public(), "created": created}
 
 

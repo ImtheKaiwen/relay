@@ -337,3 +337,19 @@ Gerçek temiz VM, gerçek mikrofonla duygu gözlemi, ücretli OpenAI/Agent testi
   - Araç açıklamaları ve `gpt-realtime` talimatı Türkçe doğal ifadeler için iyileştirildi (sabit anahtar kelime yok).
 - **Testler (ücretsiz, gerçek Gateway adaptörü + gerçek Agent + gerçek SQLite, yalnız OpenAI sunucusu sahte):** üç ekleme komutu için onay→kayıt→snapshot→sonuç sırası, ret → kayıt yok, "göster" → onaysız liste, `session.update` içinde araçlar/talimat, GPT-Live araçsız. **Modelin Türkçe cümleyi araç çağrısına çevirmesi sahte sunucuda betiklenir; bunu yalnız gerçek `gpt-realtime` oturumu kanıtlar → `NOT_TESTED`.**
 - **Açık risk (korundu):** önceki raporlanan, bir koşuda 181 sn süren nadir uninstall takılması; nedeni kanıtlanmadı, release risk listesinde durur.
+
+---
+
+## WP-04.4 — GPT-Live delegation + Kaiwen Agent
+
+- **Kullanıcı doğrulaması:** `gpt-realtime` ile sesli görev ekleme gerçek oturumda başarılı (kullanıcı beyanı). **Kayıtla doğrulanmadı:** 2026-11-26 kontrolünde `%APPDATA%pp.relay.desktopelay.db` içinde 0 görev var ve dosya 24.11'den beri yazılmamış; bu fark açıklanana kadar SQLite kabul ölçütü açık sayılır.
+- **Yöntem: Responses delegation.** Relay'de ikinci bir model istemcisi, SDK veya anahtar gerekmez (AGENTS.md "Gateway semantik kanalı"); bağlamı Live hazırlar; fonksiyon çağrıları aynı sokette gelir ve mevcut Agent yürütür. Client delegation, olayda görev metni olmadığından Relay'in kendi bağlam ve model hattını kurmasını gerektirirdi.
+- **Gateway:** [kaiwen-gateway#83](https://github.com/ImtheKaiwen/kaiwen-gateway/pull/83) (ADR-0009). İncelemedeki üç bulgu (kesilen turun geç çağrısı, çıktıdan önce devam, sınırsız çağrı dizini) düzeltildi; merge commit `74928535ab91673dee66edb73c0ee6c261bf0d30` pinlendi.
+- **Relay:** backend `gpt-6-luna` (reasoning low, 1000 çıktı token sınırı, sıralı çağrı); 12. arka plan yanıtı tamamlanınca oturum kapanır (bekleyen onay biter ve kaydedilir, ama yeni yanıt istenmez; sağlayıcının kapanış anında başlattığı yanıt yine ücretlenebilir); `tasks.add` kaydı SQLite'tan geri okunmadan başarı dönmez; ayar reddinde araçlar kapatılır ve görünür hata; onay metni `live-cost-v2`.
+- **Maliyet (resmi sayfalar, 2026-11-26):** GPT-Live $0.05/aktif dk ($0.02 standby); `gpt-6-luna` $0.10 girdi / $0.01 önbellekli / $0.50 çıktı (1M token). Görev başına arka plan maliyetinin küçük olması beklenir ama **ölçülmedi**; Relay token kullanımını okumuyor.
+- **Sınırlar:** Live'da delege işi iptal eden komut yok: "sözünü kes" ve süre/oturum sonu bekleyen onayı iptal eder, sesle "vazgeç" demek bekleyen onay kartını kapatmaz. Yeni bir istek eski onayı otomatik iptal etmez. Sağlayıcı "şema kabul edildi" onayı göndermez; yalnız ret bildirilir.
+- **Doğrulama:** mock GPT-Live WebSocket + gerçek Gateway/Agent/SQLite testleri. Gerçek GPT-Live oturumu (devretme, backend çağrısı, sesli sonuç, model erişimi) **NOT_VERIFIED**.
+
+### Veritabanı tutarsızlığının nedeni (2026-11-26)
+
+Ajan kabuğu paketli (MSIX) Claude uygulamasının alt süreci olduğundan `%APPDATA%`/`%LOCALAPPDATA%` erişimi `%LOCALAPPDATA%\Packages\Claude_*\LocalCache` altındaki özel kopyaya yönlendiriliyor. Önceki "veritabanınızda 0 görev" ve "bilgisayarınıza kuruldu" ifadeleri bu kopyaya aittir; kullanıcının gerçek verisi/kurulumu için **geçersizdir**. Kanıt: kopya `LocalCache\Roamingpp.relay.desktop` altında duruyor ve çalışan Relay (explorer.exe alt süreci) ajanın gördüğü `relay.db`'yi açık tutmuyor. Gerçek durum yalnız kullanıcının kendi PowerShell'inde `scripts/windows/relay-user-check.ps1` ile okunur.

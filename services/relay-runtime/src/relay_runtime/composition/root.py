@@ -37,6 +37,7 @@ from relay_runtime.emotion.contract import EmotionMode
 from relay_runtime.emotion.engine import EmotionEngine, EmotionEvent, ModeRequest
 from relay_runtime.emotion.inference import EmotionModelAdapter, UnavailableAdapter
 from relay_runtime.ipc.ws_server import UiConnection
+from relay_runtime.observability.diagnostics import Diagnostics
 from relay_runtime.observability.metrics import RuntimeMetrics
 from relay_runtime.observability.redaction import GLOBAL_SECRETS
 from relay_runtime.providers.catalog import ProviderCatalog
@@ -95,6 +96,12 @@ class RuntimeApp:
         self.metrics = RuntimeMetrics()
         self.secrets = SecretHolder()
         self.repository = TasksRepository(options.data_dir / "relay.db")
+        self.diagnostics = Diagnostics(options.data_dir)
+        self.diagnostics.record(
+            "runtime.started",
+            database=str((options.data_dir / "relay.db").resolve()),
+            version=__version__,
+        )
         self.approval_gate = InteractiveApprovalGate(
             self._publish_approval, ttl_seconds=options.approval_ttl_s
         )
@@ -159,7 +166,37 @@ class RuntimeApp:
         if self.connection is not None:
             self.connection.send_event(event_type, payload, session_id=session_id, turn_id=turn_id)
 
+    def _diagnose(self, event_type: str, data: dict[str, Any], session: list[LiveSession]) -> None:
+        match event_type:
+            case "tool.stage":
+                self.diagnostics.record(
+                    event_type, tool_name=data["tool_name"], stage=data["stage"]
+                )
+            case "tool.completed":
+                self.diagnostics.record(
+                    event_type,
+                    tool_name=data["tool_name"],
+                    outcome=data["outcome"],
+                    code=data["error_code"],
+                )
+            case "tasks.snapshot":
+                self.diagnostics.record(event_type, count=len(data["tasks"]))
+            case "error.public":
+                self.diagnostics.record(event_type, code=data["code"])
+            case "session.state" if data["state"] in {"ready", "stopped"}:
+                capabilities = data.get("capabilities") or {}
+                self.diagnostics.record(
+                    event_type,
+                    state=data["state"],
+                    reason=data["reason"],
+                    tool_mode=capabilities.get("tool_mode"),
+                    **(session[0].provider_summary() if session else {}),
+                )
+            case _:
+                pass  # transcripts, emotion and audio are never recorded
+
     async def _publish_approval(self, event: ApprovalEvent) -> None:
+        self.diagnostics.record(event.kind, status=event.payload.get("status"))
         self._send(event.kind, event.payload, session_id=event.session_id, turn_id=event.turn_id)  # type: ignore[arg-type]
 
     async def _publish_emotion(self, event: EmotionEvent) -> None:
@@ -277,8 +314,10 @@ class RuntimeApp:
             return
         connection = self.connection
         assert connection is not None
+        started: list[LiveSession] = []
 
         async def emit(event_type: EventType, data: dict[str, Any], turn_id: int | None) -> None:
+            self._diagnose(event_type, data, started)
             self._send(event_type, data, session_id=session_id, turn_id=turn_id)
 
         session = LiveSession(
@@ -295,6 +334,10 @@ class RuntimeApp:
             on_stopped=self._session_stopped,
         )
         self.session = session
+        started.append(session)
+        self.diagnostics.record(
+            "session.requested", provider_id=payload.provider_id, model_id=payload.model_id
+        )
         try:
             await session.start()
         except Exception:

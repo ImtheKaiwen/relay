@@ -73,16 +73,32 @@ ASSISTANT_INSTRUCTIONS: Final[str] = (
     "tahmin yürütme."
 )
 
-# GPT-Live is declared without tools (no verified client-delegation contract, ADR-0008). Telling
-# it the truth keeps it from announcing a to-do it cannot create; this is an instruction, not a
-# guarantee, so the UI also shows a permanent warning for tool-less sessions.
-ASSISTANT_INSTRUCTIONS_NO_TOOLS: Final[str] = (
-    "Sen Relay adlı, Türkçe konuşan bir masaüstü sesli asistansın. Kısa ve net yanıt ver. "
-    "Bu oturumda görev ekleme, listeleme veya başka hiçbir araç/eylem yeteneğin YOK. "
-    "Kullanıcı görev eklemeni veya bir işlem yapmanı isterse bunu yapamadığını açıkça söyle "
-    "ve bu işlem için gpt-realtime modelinin seçilmesi gerektiğini belirt. Hiçbir zaman "
-    "'eklendi' veya 'yaptım' deme. Kullanıcının duygusu hakkında tahmin yürütme."
+# GPT-Live delegates reasoning and tool choice to a Responses backend (Gateway ADR-0009). The
+# voice model only talks; the backend proposes calls; Relay's Agent validates, asks the user
+# and executes. These prompts are guidance, not enforcement: a spoken "added" is never treated
+# as success, only the SQLite row and the Tasks panel are.
+LIVE_VOICE_INSTRUCTIONS: Final[str] = (
+    "Sen Relay adlı, Türkçe konuşan bir masaüstü sesli asistansın. Kısa ve net konuş. "
+    "Kullanıcı yapılacaklar/görevler listesine bir şey eklemek, görev oluşturmak veya listeyi "
+    "görmek istediğinde (düzeltme ve iptaller dahil) bunu arka plana devret; selamlaşma ve "
+    "kısa açıklamalar için devretme. Görev ekleme kullanıcının ekrandaki onayını bekler. "
+    "Arka plandan doğrulanmış sonuç gelmeden asla 'ekledim' veya 'yapıldı' deme; "
+    "beklerken onay beklendiğini söyleyebilirsin. Kullanıcının duygusu hakkında tahmin "
+    "yürütme."
 )
+LIVE_BACKEND_INSTRUCTIONS: Final[str] = (
+    "You are the task backend of a live Turkish voice conversation. Transcripts can contain "
+    "mistakes and later corrections; use the latest context. Use tasks_add to add one task "
+    "(title: the short task name in the user's language, without the request wording) and "
+    "tasks_list to read the list. Never claim a task was saved unless the tool output has "
+    "ok=true. If ok=false, say it was NOT saved (the user may have declined). Do not retry a "
+    "declined or cancelled call. Answer briefly in Turkish with the facts to say aloud."
+)
+# Start with the model OpenAI's delegation guide recommends; low effort keeps it fast and cheap.
+LIVE_BACKEND_MODEL: Final[str] = "gpt-6-luna"
+LIVE_BACKEND_MAX_OUTPUT_TOKENS: Final[int] = 1000
+# Cost guard: delegated backend responses per paid session before Relay ends it.
+MAX_BACKEND_RESPONSES_PER_SESSION: Final[int] = 12
 
 OPENAI_REALTIME_DESCRIPTOR: Final[ProviderDescriptor] = ProviderDescriptor(
     provider_id=OPENAI_REALTIME_PROVIDER_ID,
@@ -107,19 +123,19 @@ OPENAI_REALTIME_DESCRIPTOR: Final[ProviderDescriptor] = ProviderDescriptor(
 OPENAI_GPT_LIVE_DESCRIPTOR: Final[ProviderDescriptor] = ProviderDescriptor(
     provider_id=OPENAI_GPT_LIVE_PROVIDER_ID,
     display_name="OpenAI GPT-Live (Gateway)",
-    transport="kaiwen-gateway OpenAIGPTLiveMediaAdapter + semantic channel (wss /v1/live/sessions)",
+    transport="kaiwen-gateway GPT-Live adapter + Responses delegation (wss /v1/live/sessions)",
     models=("gpt-live-1", "gpt-live-1.1"),
     capabilities=ProviderCapabilities(
         audio_in=True,
         audio_out=True,
-        tool_calling=False,  # no verified client-delegation tool contract (ADR-0008)
+        tool_calling=True,  # via Responses delegation; not yet live-verified
         text_input=False,
         transcripts=True,
         interruption=True,
     ),
     verification="not_verified",
     requires_api_key=True,
-    notes=("mock_verified_only", "tools_unsupported"),
+    notes=("mock_verified_only", "delegated_tools", "backend_model_billed_separately"),
     pricing=tuple(GPT_LIVE_PRICING.values()),
     live=True,
 )
@@ -165,6 +181,7 @@ class GatewaySemanticProvider:
         adapter: AIRealtimeMediaPort,
         *,
         tool_names: dict[str, str] | None = None,
+        max_backend_responses: int | None = None,
     ) -> None:
         if not isinstance(adapter, SemanticRealtimePort):
             raise TypeError("adapter does not implement SemanticRealtimePort")
@@ -175,6 +192,14 @@ class GatewaySemanticProvider:
         self._revision = 0
         self._closed = False
         self.malformed_tool_calls = 0
+        self._max_backend_responses = max_backend_responses
+        self.backend_responses = 0
+        self.error_codes: list[str] = []  # sanitized provider codes, for diagnostics
+
+    @property
+    def tools_available(self) -> bool:
+        """False once the Gateway withdrew tool support (e.g. backend settings rejected)."""
+        return self._semantic.semantic_capabilities.tool_calls
 
     @property
     def descriptor(self) -> ProviderDescriptor:
@@ -222,6 +247,14 @@ class GatewaySemanticProvider:
                 speaker=event.role, text_delta=event.text, revision=self._revision
             )
         if isinstance(event, ResponseLifecycleEvent):
+            limit = self._max_backend_responses
+            if event.phase == "started":
+                self.backend_responses += 1
+                if limit is not None and self.backend_responses > limit:
+                    return ProviderFailure(code="BACKEND_BUDGET_EXCEEDED", recoverable=False)
+            elif limit is not None and self.backend_responses >= limit:
+                # The last allowed response finished: close before another one can start.
+                return ProviderFailure(code="BACKEND_BUDGET_REACHED", recoverable=False)
             if event.phase == "completed":
                 return ResponseDone(status="completed")
             if event.phase == "cancelled":
@@ -230,6 +263,8 @@ class GatewaySemanticProvider:
                 return ResponseDone(status="failed")
             return None
         if isinstance(event, ProviderErrorEvent):
+            if len(self.error_codes) < 8:
+                self.error_codes.append(event.code[:64])
             return ProviderFailure(code=event.code[:64], recoverable=not event.fatal)
         return None
 
@@ -263,6 +298,7 @@ def build_gateway_provider(
     api_key: str,
     model: str,
     tool_schemas: Iterable[dict[str, Any]] = (),
+    endpoint_url: str | None = None,  # loopback mock in tests; None = the official endpoint
 ) -> GatewaySemanticProvider:
     """Construct the real Gateway adapter (no network I/O until media starts)."""
     if provider_id == OPENAI_REALTIME_PROVIDER_ID:
@@ -286,19 +322,36 @@ def build_gateway_provider(
         return GatewaySemanticProvider(OPENAI_REALTIME_DESCRIPTOR, realtime, tool_names=reverse)
     if provider_id == OPENAI_GPT_LIVE_PROVIDER_ID:
         from kaiwen_gateway.adapters.openai_gpt_live import (  # noqa: PLC0415 - optional transport
+            DEFAULT_OPENAI_GPT_LIVE_URL,
             OpenAIGPTLiveConfig,
             OpenAIGPTLiveMediaAdapter,
+            ResponsesDelegationConfig,
         )
 
+        declarations, reverse = build_tool_declarations(tool_schemas)
         live = OpenAIGPTLiveMediaAdapter(
             call_id=session_id,
             tenant_id=LOCAL_TENANT,
             config=OpenAIGPTLiveConfig(
+                endpoint_url=endpoint_url or DEFAULT_OPENAI_GPT_LIVE_URL,
                 api_key=api_key,
                 model=model,
-                instructions=ASSISTANT_INSTRUCTIONS_NO_TOOLS,
+                instructions=LIVE_VOICE_INSTRUCTIONS,
                 enable_semantic_events=True,
+                responses_delegation=ResponsesDelegationConfig(
+                    model=LIVE_BACKEND_MODEL,
+                    tools=declarations,
+                    instructions=LIVE_BACKEND_INSTRUCTIONS,
+                    reasoning_effort="low",
+                    max_output_tokens=LIVE_BACKEND_MAX_OUTPUT_TOKENS,
+                    parallel_tool_calls=False,
+                ),
             ),
         )
-        return GatewaySemanticProvider(OPENAI_GPT_LIVE_DESCRIPTOR, live)
+        return GatewaySemanticProvider(
+            OPENAI_GPT_LIVE_DESCRIPTOR,
+            live,
+            tool_names=reverse,
+            max_backend_responses=MAX_BACKEND_RESPONSES_PER_SESSION,
+        )
     raise ValueError("unknown gateway provider")

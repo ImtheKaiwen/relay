@@ -102,7 +102,7 @@ class ToolCallCancelled:
     """Provider says the call can no longer take a result (barge-in or session end)."""
 
     call_id: str
-    reason: Literal["turn_interrupted", "session_closed"]
+    reason: Literal["turn_interrupted", "session_closed", "backend_failed"]
 
 
 @dataclass(frozen=True, slots=True)

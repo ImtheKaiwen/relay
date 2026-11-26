@@ -32,7 +32,7 @@
 ## 4. Canlı OpenAI görüşmesi (ÜCRETLİ; yalnız siz başlatırsınız)
 Bakiye ~1,50 USD için kısa tutun. Maliyet tahmini gerçek fatura üst sınırı **değildir**.
 1. Ayarlar'da API anahtarının tanımlı olduğunu görün (anahtar gösterilmez; `.env` kullanılmaz, Windows Kimlik Bilgisi Yöneticisi).
-2. Model: **`gpt-realtime`** (araç çağrısı için doğrulanmış tek seçenek). GPT-Live'da araç yok.
+2. Model: `gpt-realtime` (görev ekleme doğrulandı) veya `gpt-live-1.1` (görevler arka plana devredilir; WP-04.4 canlı testi). Kısa süre seçin (60 sn).
 3. Canlı test kartı: süre **15 sn**, maliyet onay kutusu → **Canlı testi başlat**.
 4. **Mikrofonu aç** → kısa bir şey söyleyin ("Merhaba, nasılsın?"). Asistan sesini kulaklıktan duyun.
 5. Asistan konuşurken araya girin: eski yanıt susmalı.

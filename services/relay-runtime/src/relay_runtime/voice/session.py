@@ -86,6 +86,8 @@ class LiveSession:
         self._limit_task: asyncio.Task[None] | None = None
         self._on_stopped = on_stopped
         self._withdrawn_calls: set[str] = set()
+        self._budget_reached = False  # no further backend response may be requested
+        self._budget_stop: asyncio.Task[None] | None = None
 
     # ------------------------------------------------------------------ properties
     @property
@@ -104,14 +106,29 @@ class LiveSession:
     def bridge(self) -> VoiceBridgeSession:
         return self._bridge
 
+    def provider_summary(self) -> dict[str, Any]:
+        """Content-free counters of the provider side, for diagnostics."""
+        codes = getattr(self._provider, "error_codes", [])
+        return {
+            "backend_responses": int(getattr(self._provider, "backend_responses", 0)),
+            "provider_error_codes": ",".join(codes),
+        }
+
     def capabilities(self) -> dict[str, Any]:
         caps = self._provider.descriptor.public()["capabilities"]
+        # A provider can lose tool support mid-session (backend settings rejected).
+        tools = bool(caps["tool_calling"]) and bool(
+            getattr(self._provider, "tools_available", True)
+        )
+        delegated = "delegated_tools" in self._provider.descriptor.notes
         return {
             **caps,
+            "tool_calling": tools,
+            "tool_mode": ("responses_delegation" if delegated else "native") if tools else "none",
             "provider_id": self._provider.descriptor.provider_id,
             "verification": self._provider.descriptor.verification,
             "audio": {"format": "pcm16le", "sample_rate_hz": SAMPLE_RATE_HZ, "frame_ms": 20},
-            "tools": list(self._tools.tool_names) if caps["tool_calling"] else [],
+            "tools": list(self._tools.tool_names) if tools else [],
         }
 
     async def _state(self, state: str, reason: str | None = None) -> None:
@@ -284,15 +301,32 @@ class LiveSession:
             elif isinstance(event, ResponseDone):
                 await self._state("listening")
             else:  # ProviderFailure
+                if event.code == "BACKEND_BUDGET_EXCEEDED":
+                    await self.stop("live_limit_reached")
+                    return
+                if event.code == "BACKEND_BUDGET_REACHED":
+                    self._budget_reached = True
+                    if not self._tool_tasks:
+                        await self.stop("live_limit_reached")
+                        return
+                    continue  # let the pending approval finish, then stop
+                code = ErrorCode.PROVIDER_UNAVAILABLE
+                if event.code == "responses_validation_failed":
+                    code = ErrorCode.TOOL_BACKEND_UNAVAILABLE
+                elif event.code == "backend_response_failed":
+                    code = ErrorCode.TOOL_FAILED
+                logger.warning("provider reported error code %s", event.code[:64])
                 await self._emit(
                     "error.public",
                     {
-                        "code": ErrorCode.PROVIDER_UNAVAILABLE.value,
+                        "code": code.value,
                         "recoverable": event.recoverable,
-                        "message_key": "error.PROVIDER_UNAVAILABLE",
+                        "message_key": f"error.{code.value}",
                     },
                     self.turn_id,
                 )
+                if code is ErrorCode.TOOL_BACKEND_UNAVAILABLE:
+                    await self._state("listening", "tool_backend_rejected")  # new capabilities
 
     def _spawn_tool(self, event: ToolCallProposed) -> None:
         if len(self._tool_tasks) >= MAX_CONCURRENT_TOOL_CALLS:
@@ -301,7 +335,12 @@ class LiveSession:
         else:
             task = asyncio.create_task(self._handle_tool(event, self.turn_id))
         self._tool_tasks.add(task)
-        task.add_done_callback(self._tool_tasks.discard)
+        task.add_done_callback(self._tool_done)
+
+    def _tool_done(self, task: asyncio.Task[None]) -> None:
+        self._tool_tasks.discard(task)
+        if self._budget_reached and self._active and not self._tool_tasks:
+            self._budget_stop = asyncio.create_task(self.stop("live_limit_reached"))
 
     async def _reject_busy(self, event: ToolCallProposed) -> None:
         await self._provider.submit_tool_result(
@@ -350,7 +389,10 @@ class LiveSession:
                 "tasks.snapshot", {"tasks": (await self._tools.tasks_snapshot())[:50]}, turn_id
             )
             await self._stage(outcome.call_id, outcome.tool_name, "tasks_snapshot_sent")
-        if self._active and outcome.call_id not in self._withdrawn_calls:
+        if self._budget_reached:
+            # Delivering the result would start another paid backend response.
+            await self._stage(outcome.call_id, outcome.tool_name, "result_not_delivered")
+        elif self._active and outcome.call_id not in self._withdrawn_calls:
             delivered = await self._provider.submit_tool_result(
                 outcome.call_id, outcome.provider_output
             )

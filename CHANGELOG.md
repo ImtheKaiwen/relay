@@ -35,7 +35,7 @@ Henüz yayınlanmış bir sürüm yoktur; doğrulanmamış bir release oluşturu
 
 ### Known limitations
 - Gerçek OpenAI ile canlı görüşme ve araç çağırma henüz doğrulanmadı (yalnız mock testleri).
-- GPT-Live modellerinde araç çağırma desteklenmiyor.
+- GPT-Live modelleri görevleri Responses delegation ile yürütür (arka plan modeli ayrıca ücretlendirilir; gerçek oturumda henüz doğrulanmadı).
 - Kurulum paketi kod imzası taşımıyor; Windows SmartScreen uyarı verebilir.
 
 ## [Unreleased] — WP-03 ekleri

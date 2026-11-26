@@ -78,6 +78,12 @@ export function LiveTestConsent({ provider, modelId, disabled, onStart }: Props)
         )}
       </div>
 
+      {pricing?.notes.includes("backend_tokens_billed_separately") && (
+        <p className="caption" data-testid="backend-cost-notice">
+          {tr.liveTest.backendCost}
+        </p>
+      )}
+
       <label className="stack caption">
         {tr.liveTest.duration}
         <select

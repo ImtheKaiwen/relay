@@ -291,6 +291,11 @@ export function LiveSession({ runtime, model, onOpenSettings }: Props) {
                 {tr.live.noToolsNotice}
               </p>
             )}
+            {sessionActive && state.capabilities?.tool_mode === "responses_delegation" && (
+              <p className="caption" data-testid="delegation-notice">
+                {tr.live.delegationNotice}
+              </p>
+            )}
             {state.approvals.map((approval) => (
               <ApprovalCard key={approval.approval_id} approval={approval} onDecide={decide} />
             ))}
