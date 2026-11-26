@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@relay/ui": "workspace:*",
+    "@relay/vehicle": "workspace:*",
     "lucide-react": "1.68.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"

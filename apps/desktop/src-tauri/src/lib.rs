@@ -7,13 +7,15 @@ mod credentials;
 mod emotion_config;
 mod security;
 mod sidecar;
+mod vehicle;
 
 use commands::AppState;
 use credentials::{store_for, vault_allowed, CredentialStore, PRODUCTION_IDENTIFIER};
 use sidecar::{SidecarLaunch, Supervisor};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use tauri::{Manager, RunEvent};
+use tauri::{Manager, RunEvent, WindowEvent};
 
 const RELEASE_ORIGINS: [&str; 3] = [
     "http://tauri.localhost",
@@ -129,6 +131,14 @@ fn restrict_launch(mut launch: SidecarLaunch, identifier: &str, ui_lab: bool) ->
     launch
 }
 
+fn minimise_script(minimised: bool) -> &'static str {
+    if minimised {
+        "window.dispatchEvent(new CustomEvent('relay:window',{detail:{minimised:true}}))"
+    } else {
+        "window.dispatchEvent(new CustomEvent('relay:window',{detail:{minimised:false}}))"
+    }
+}
+
 /// The shipped application never exposes a WebView2 debugging port: browser switches from the
 /// environment are dropped before any WebView exists. Debug, lab and test builds keep them for
 /// controlled probes.
@@ -143,7 +153,22 @@ pub fn run() {
     if scrubs_browser_arguments(&identifier, UI_LAB, cfg!(debug_assertions)) {
         std::env::remove_var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS");
     }
+    // WebView2 keeps a minimised page "visible"; tell it, so render loops can stop. The script is
+    // fixed text: nothing from outside is ever interpolated into it.
+    let minimised = Arc::new(AtomicBool::new(false));
     let app = tauri::Builder::default()
+        .on_window_event(move |window, event| {
+            if !matches!(event, WindowEvent::Resized(_) | WindowEvent::Focused(_)) {
+                return;
+            }
+            let now = window.is_minimized().unwrap_or(false);
+            if minimised.swap(now, Ordering::Relaxed) == now {
+                return;
+            }
+            if let Some(webview) = window.get_webview_window(window.label()) {
+                let _ = webview.eval(minimise_script(now));
+            }
+        })
         // Must be first: a second launch focuses the existing window instead of
         // starting a second sidecar (T-002).
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -193,6 +218,8 @@ pub fn run() {
             commands::emotion_config_pick_model_dir,
             commands::emotion_config_pick_python,
             commands::emotion_config_save,
+            commands::vehicle_manifest,
+            commands::vehicle_model,
         ])
         .build(context)
         .expect("failed to build Relay");

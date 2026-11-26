@@ -375,3 +375,10 @@ Ajan kabuğu paketli (MSIX) Claude uygulamasının alt süreci olduğundan `%APP
 - **R2 çalışma alanı:** daraltılabilir shadcn Sidebar, sayfa kaydı (Garaj, Görevler, Konuşmalar, Etkinlik, Ayarlar), isteğe bağlı boyutlandırılabilir transkript paneli, her sayfada Voice Dock ve global onay kartı; Toast'a eylem ve yığın. Tek oturum denetleyicisi ve arka uç değişmedi.
 - **R2 son düzeltmeler:** transkript paneli yalnız çalışma alanında 640 px kalıyorsa yanda durur (yoksa Sheet); bildirim sayfa başlığında tek satır, hiçbir şeyi örtmez.
 - **Son kabul:** hitap "siz" ile tutarlı; Sheet kapanınca odak geri döner; `ui_accept.py` kabul denetimi; WP-05D teknik notu (3D eklenmedi).
+
+## WP-05D.1 — Gerçek 3D araç (temel)
+
+- `packages/vehicle` (three.js): isteğe bağlı çizim, kamera görünümleri, yükleme/hata/bağlam kaybı durumları; modelden bağımsız parça manifesti.
+- Model yerel dosyadır (kullanım hakları belirsiz): repoda ve installer'da yoktur. CSP değişmedi.
+- Rapor: `documents/WP05D1_3D_FOUNDATION_REPORT.md`. Araç kontrolü, agent tool'u ve sesli komut eklenmedi.
+

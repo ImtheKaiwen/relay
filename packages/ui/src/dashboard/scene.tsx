@@ -2,7 +2,7 @@
  * The stand-in for the 3D vehicle until WP-05D: a brand-neutral side profile on a studio floor.
  * The floor rings mark where the model will turn. Neutral decoration plus one honest sentence.
  */
-export function StagePlaceholder() {
+export function StagePlaceholder({ note = "3D araç sahnesi sonraki aşamada eklenecek." }: { note?: string }) {
   const line = { fill: "none", stroke: "var(--input)", strokeLinejoin: "round", strokeLinecap: "round" } as const;
   const faint = { fill: "none", stroke: "var(--border)" } as const;
   return (
@@ -52,7 +52,7 @@ export function StagePlaceholder() {
         ))}
       </svg>
       <p data-slot="stage-note" className="shrink-0 text-center text-sm text-muted-foreground">
-        3D araç sahnesi sonraki aşamada eklenecek.
+        {note}
       </p>
     </div>
   );

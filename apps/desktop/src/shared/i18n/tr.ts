@@ -364,7 +364,7 @@ export const tr = {
     restart: "Runtime'ı yeniden başlat",
     about: "Hakkında",
     aboutBody:
-      "Relay teknoloji demosudur; üretim ürünü değildir. Teknik bağımlılıklar: kaiwen-agent 0.8.0b1, kaiwen-gateway 0.1.0b2, @imthekaiwen/tokens 0.2.0 (MIT). Yazı tipi: Inter (SIL OFL 1.1).",
+      "Relay teknoloji demosudur; üretim ürünü değildir. Teknik bağımlılıklar: kaiwen-agent 0.8.0b1, kaiwen-gateway 0.1.0b2, @imthekaiwen/tokens 0.2.0 (MIT). Yazı tipi: Inter (SIL OFL 1.1). 3D: three.js (MIT).",
   },
   recovery: {
     title: "Yerel runtime'a ulaşılamıyor",

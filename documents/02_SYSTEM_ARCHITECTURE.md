@@ -287,3 +287,7 @@ OpenAI (wss) ⇄ Gateway OpenAIRealtimeMediaAdapter ─┬─ media: AIRealtimeM
   3. `live_consent`.
   4. Açılış başına bütçe.
   Süre sınırı ise `LiveSession` içindeki bir zamanlayıcıyla uygulanır.
+
+## WP-05D.1 eki: 3D araç
+
+`packages/vehicle` (three.js) yalnız sunumdur: ses, onay ve agent yollarına dokunmaz. Araç, anlamsal parça manifestiyle tanımlanır; model uygulamanın parçası değildir. Ayrıntı: `WP05D1_3D_FOUNDATION_REPORT.md`.

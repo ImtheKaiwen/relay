@@ -28,7 +28,7 @@ export function VehicleStage({
           {scene ?? <StagePlaceholder />}
         </div>
         {overlay && (
-          <div data-slot="stage-overlay" className="absolute inset-0 flex flex-col items-center gap-3 overflow-auto p-4 *:max-w-xl [&>*:not([data-slot=badge])]:w-full">
+          <div data-slot="stage-overlay" className="pointer-events-none absolute inset-0 flex flex-col items-center gap-3 overflow-auto p-4 *:pointer-events-auto *:max-w-xl [&>*:not([data-slot=badge])]:w-full">
             {overlay}
           </div>
         )}

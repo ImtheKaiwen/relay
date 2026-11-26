@@ -57,6 +57,23 @@ fn runtime_sync(connected: bool, outcome: impl FnOnce() -> Result<(), String>) -
     }
 }
 
+/// The local vehicle's description, or `None` when this installation has no model.
+#[tauri::command]
+pub fn vehicle_manifest(state: State<'_, AppState>) -> Result<Option<String>, String> {
+    crate::vehicle::manifest(&state.data_dir).map_err(str::to_owned)
+}
+
+/// The model bytes, handed over IPC (no asset protocol, no CSP change).
+#[tauri::command]
+pub async fn vehicle_model(state: State<'_, AppState>) -> Result<tauri::ipc::Response, String> {
+    let data_dir = state.data_dir.clone();
+    tauri::async_runtime::spawn_blocking(move || crate::vehicle::model(&data_dir))
+        .await
+        .map_err(|_| "VEHICLE_UNREADABLE".to_owned())?
+        .map(tauri::ipc::Response::new)
+        .map_err(str::to_owned)
+}
+
 #[tauri::command]
 pub fn app_info() -> AppInfo {
     AppInfo {

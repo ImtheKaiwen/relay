@@ -3,6 +3,7 @@
  * Components never call `invoke()` directly. The API key travels UI -> Rust once
  * (credential_save) and is never returned by any command (06 §4).
  */
+import { parseManifest, type VehicleAsset } from "@relay/vehicle";
 import { invoke } from "@tauri-apps/api/core";
 
 export type RuntimeLifecycle = "starting" | "healthy" | "restarting" | "failed" | "stopped";
@@ -58,6 +59,8 @@ export interface DesktopHostClient {
   pickEmotionPython(): Promise<string | null>;
   /** Validates, persists and applies (restarts the runtime). null clears a field. */
   saveEmotionConfig(modelDir: string | null, python: string | null): Promise<EmotionConfigView>;
+  /** The local 3D vehicle, or null when this installation has none. */
+  vehicleModel(): Promise<VehicleAsset | null>;
 }
 
 export class HostError extends Error {
@@ -116,6 +119,13 @@ export class TauriHostClient implements DesktopHostClient {
   saveEmotionConfig(modelDir: string | null, python: string | null): Promise<EmotionConfigView> {
     return this.call<EmotionConfigView>("emotion_config_save", { modelDir, python });
   }
+
+  async vehicleModel(): Promise<VehicleAsset | null> {
+    const manifest = await this.call<string | null>("vehicle_manifest");
+    if (manifest === null) return null;
+    const parsed = parseManifest(manifest);
+    return { manifest: parsed, glb: await this.call<ArrayBuffer>("vehicle_model") };
+  }
 }
 
 /**
@@ -125,6 +135,10 @@ export class TauriHostClient implements DesktopHostClient {
 export class MockHostClient implements DesktopHostClient {
   readonly kind = "mock" as const;
   private configured = false;
+
+  vehicleModel(): Promise<VehicleAsset | null> {
+    return Promise.resolve(null);
+  }
 
   appInfo(): Promise<AppInfo> {
     return Promise.resolve({ version: "0.1.0-dev.0", host: "mock" });

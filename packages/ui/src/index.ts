@@ -6,6 +6,7 @@ export { Tabs, TabsContent, TabsList, TabsTrigger } from "./components/tabs";
 export { ThemeToggle } from "./components/theme-toggle";
 export { Hint } from "./components/tooltip";
 export { VehicleStage, VoiceDock } from "./dashboard/layout";
+export { StagePlaceholder } from "./dashboard/scene";
 export { ActivityList, type ActivityView, type LineView, TaskList, type TaskView, Transcript } from "./dashboard/lists";
 export { type LevelSource } from "./voice/canvas";
 export { Orb, type OrbVisual } from "./voice/orb";

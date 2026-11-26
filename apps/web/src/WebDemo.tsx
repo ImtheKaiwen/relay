@@ -25,8 +25,12 @@ import {
   Waveform,
   WorkspacePages,
 } from "@relay/ui";
+import { localHttpSource, VehicleViewer } from "@relay/vehicle";
 import { Hand, Mic, Play, Square } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+
+/** Served by the local dev/preview server only (vite.config.ts); a build never contains it. */
+const vehicle = localHttpSource("/__vehicle");
 
 type Scene = "idle" | "listening" | "thinking" | "speaking" | "approval";
 
@@ -118,6 +122,7 @@ export function WebDemo() {
     garage: () => (
       <div className="garage">
         <VehicleStage
+          scene={<VehicleViewer source={vehicle} />}
           controls={
             <div data-slot="demo-scenes" role="group" aria-label="Demo durumları" className="flex flex-wrap justify-center gap-2">
               {(Object.keys(STATUS) as Scene[]).map((value) => (

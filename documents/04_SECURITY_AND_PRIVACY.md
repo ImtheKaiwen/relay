@@ -192,3 +192,7 @@ Kullanıcı için iki farklı anahtar: (a) `Duygu analizini etkinleştir`, (b) `
 
 - **Stil nonce (WP-05B):** release CSP değişmedi (`style-src 'self'`; `unsafe-inline`/`unsafe-eval` yok). Çalışma anında `<style>` oluşturan arayüz kitaplıklarına Tauri'nin yükleme başına ürettiği nonce verilir (`packages/ui/src/csp/nonce.ts`). Nonce alamayan kitaplık eklenmez (Sonner bu yüzden reddedildi). Doğrulama: `scripts/windows/csp_probe.py`.
 - **Probe/test yalıtımı (WP-05B):** kimlik kasası yalnız yayınlanan uygulama kimliğinde açılır; `ui-lab` derlemesinde kasa, sidecar ve ücretli sağlayıcı yoktur ve lab ön yüzü bu özellik olmadan derlenmez. Yayınlanan sürüm WebView2 tarayıcı anahtarlarını ortamdan siler.
+
+## WP-05D.1 eki: yerel araç modeli
+
+`vehicle_manifest` ve `vehicle_model` komutları yalnız `<uygulama verisi>/vehicle/` içindeki iki sabit adlı dosyayı okur (yol argümanı yok, sembolik bağ reddedilir, boyut sınırlı). GLB kendi içinde tam ve sıkıştırmasız olmalıdır; dış URI reddedilir. CSP değişmemiştir; 3D için `unsafe-eval`, `wasm-unsafe-eval`, `blob:` eklenmemiştir. Küçültme bildirimi host'un sabit metinli olayıdır.
