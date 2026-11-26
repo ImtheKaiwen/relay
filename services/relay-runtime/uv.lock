@@ -101,7 +101,7 @@ wheels = [
 [[package]]
 name = "kaiwen-gateway"
 version = "0.1.0b2"
-source = { git = "https://github.com/ImtheKaiwen/kaiwen-gateway?rev=22e9019c9e9e16c67f4c3fc9d3ad6725a4ccd0d7#22e9019c9e9e16c67f4c3fc9d3ad6725a4ccd0d7" }
+source = { git = "https://github.com/ImtheKaiwen/kaiwen-gateway?rev=74928535ab91673dee66edb73c0ee6c261bf0d30#74928535ab91673dee66edb73c0ee6c261bf0d30" }
 
 [package.optional-dependencies]
 openai = [
@@ -700,7 +700,7 @@ package = [
 [package.metadata]
 requires-dist = [
     { name = "kaiwen-agent", specifier = "==0.8.0b1" },
-    { name = "kaiwen-gateway", extras = ["openai"], git = "https://github.com/ImtheKaiwen/kaiwen-gateway?rev=22e9019c9e9e16c67f4c3fc9d3ad6725a4ccd0d7" },
+    { name = "kaiwen-gateway", extras = ["openai"], git = "https://github.com/ImtheKaiwen/kaiwen-gateway?rev=74928535ab91673dee66edb73c0ee6c261bf0d30" },
     { name = "numpy", marker = "extra == 'emotion'", specifier = ">=1.26,<3" },
     { name = "onnxruntime", marker = "extra == 'emotion'", specifier = ">=1.20,<2" },
     { name = "pydantic", specifier = ">=2.10,<3" },
