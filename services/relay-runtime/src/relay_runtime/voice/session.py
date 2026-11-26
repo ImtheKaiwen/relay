@@ -104,6 +104,14 @@ class LiveSession:
     def bridge(self) -> VoiceBridgeSession:
         return self._bridge
 
+    def provider_summary(self) -> dict[str, Any]:
+        """Content-free counters of the provider side, for diagnostics."""
+        codes = getattr(self._provider, "error_codes", [])
+        return {
+            "backend_responses": int(getattr(self._provider, "backend_responses", 0)),
+            "provider_error_codes": ",".join(codes),
+        }
+
     def capabilities(self) -> dict[str, Any]:
         caps = self._provider.descriptor.public()["capabilities"]
         # A provider can lose tool support mid-session (backend settings rejected).

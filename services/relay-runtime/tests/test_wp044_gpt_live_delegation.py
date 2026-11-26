@@ -369,5 +369,9 @@ async def test_backend_response_budget_ends_the_paid_session(
             f"d{index}", {"type": "response.created", "response": {"id": f"r{index}"}}
         )
     await until(lambda: not harness.session.active)
+    assert (
+        harness.session.provider_summary()["backend_responses"]
+        == MAX_BACKEND_RESPONSES_PER_SESSION + 1
+    )
     assert any(p.get("reason") == "live_limit_reached" for p in harness.of("session.state"))
     assert await harness.repo.count() == 0

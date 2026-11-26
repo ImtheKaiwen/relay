@@ -194,6 +194,7 @@ class GatewaySemanticProvider:
         self.malformed_tool_calls = 0
         self._max_backend_responses = max_backend_responses
         self.backend_responses = 0
+        self.error_codes: list[str] = []  # sanitized provider codes, for diagnostics
 
     @property
     def tools_available(self) -> bool:
@@ -246,9 +247,10 @@ class GatewaySemanticProvider:
                 speaker=event.role, text_delta=event.text, revision=self._revision
             )
         if isinstance(event, ResponseLifecycleEvent):
-            if event.phase == "started" and self._max_backend_responses is not None:
+            if event.phase == "started":
                 self.backend_responses += 1
-                if self.backend_responses > self._max_backend_responses:
+                limit = self._max_backend_responses
+                if limit is not None and self.backend_responses > limit:
                     return ProviderFailure(code="BACKEND_BUDGET_EXCEEDED", recoverable=False)
             if event.phase == "completed":
                 return ResponseDone(status="completed")
@@ -258,6 +260,8 @@ class GatewaySemanticProvider:
                 return ResponseDone(status="failed")
             return None
         if isinstance(event, ProviderErrorEvent):
+            if len(self.error_codes) < 8:
+                self.error_codes.append(event.code[:64])
             return ProviderFailure(code=event.code[:64], recoverable=not event.fatal)
         return None
 

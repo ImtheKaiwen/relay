@@ -87,7 +87,11 @@ def test_sidecar_bootstrap_health_credential_shutdown(tmp_path: Path) -> None:
     combined = out + err
     assert CANARY_KEY.encode() not in combined
     assert token.encode() not in combined
-    assert not any(p.suffix in {".log", ".txt"} for p in (tmp_path / "data").iterdir())
+    # The only log file is the content-free diagnostics trace (WP-04.4).
+    logs = [p.name for p in (tmp_path / "data").iterdir() if p.suffix in {".log", ".txt"}]
+    assert logs == ["diagnostics.log"]
+    trace = (tmp_path / "data" / "diagnostics.log").read_bytes()
+    assert CANARY_KEY.encode() not in trace and token.encode() not in trace
     db = (tmp_path / "data" / "relay.db").read_bytes()
     assert CANARY_KEY.encode() not in db and token.encode() not in db
 
