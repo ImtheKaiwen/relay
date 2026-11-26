@@ -342,7 +342,7 @@ Gerçek temiz VM, gerçek mikrofonla duygu gözlemi, ücretli OpenAI/Agent testi
 
 ## WP-04.4 — GPT-Live delegation + Kaiwen Agent
 
-- **Kullanıcı doğrulaması:** `gpt-realtime` ile sesli görev ekleme gerçek oturumda başarılı (kullanıcı beyanı).
+- **Kullanıcı doğrulaması:** `gpt-realtime` ile sesli görev ekleme gerçek oturumda başarılı (kullanıcı beyanı). **Kayıtla doğrulanmadı:** 2026-11-26 kontrolünde `%APPDATA%pp.relay.desktopelay.db` içinde 0 görev var ve dosya 24.11'den beri yazılmamış; bu fark açıklanana kadar SQLite kabul ölçütü açık sayılır.
 - **Yöntem: Responses delegation.** Relay'de ikinci bir model istemcisi, SDK veya anahtar gerekmez (AGENTS.md "Gateway semantik kanalı"); bağlamı Live hazırlar; fonksiyon çağrıları aynı sokette gelir ve mevcut Agent yürütür. Client delegation, olayda görev metni olmadığından Relay'in kendi bağlam ve model hattını kurmasını gerektirirdi.
 - **Gateway:** [kaiwen-gateway#83](https://github.com/ImtheKaiwen/kaiwen-gateway/pull/83) (ADR-0009). Relay pin'i bu PR'ın commit'i `22e9019c9e9e16c67f4c3fc9d3ad6725a4ccd0d7`; PR merge edilince merge commit'ine yeniden pinlenmeli.
 - **Relay:** backend `gpt-6-luna` (reasoning low, 1000 çıktı token sınırı, sıralı çağrı); oturum başına en fazla 12 arka plan yanıtı; `tasks.add` kaydı SQLite'tan geri okunmadan başarı dönmez; ayar reddinde araçlar kapatılır ve görünür hata; onay metni `live-cost-v2`.
