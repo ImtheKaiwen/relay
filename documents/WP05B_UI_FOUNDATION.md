@@ -31,7 +31,7 @@ Bağımlılıklar: `radix-ui` 1.8.1, `class-variance-authority`, `clsx`, `tailwi
 
 Politika **değişmedi**: `style-src 'self'`, `script-src 'self'`; `unsafe-inline`/`unsafe-eval` eklenmedi.
 
-Yöntem: `index.html` içine boş `<style data-csp-nonce>`; Tauri her yüklemede nonce ekliyor; `initStyleNonce()` bunu `get-nonce`'a, Radix viewport'larına `nonce` prop'u ile veriyor. Doğrulama: `scripts/windows/csp_probe.py`, `VITE_UI_LAB=1` ile derlenen, `app.relay.csptest` kimlikli uygulama; gerçek fare/klavye olayları.
+Yöntem: `index.html` içine boş `<style data-csp-nonce>`; Tauri her yüklemede nonce ekliyor; `initStyleNonce()` bunu `get-nonce`'a, Radix viewport'larına `nonce` prop'u ile veriyor. Doğrulama: `scripts/windows/csp_probe.py`, `VITE_UI_LAB=1` + `--features ui-lab` ile derlenen, `app.relay.csptest` kimlikli uygulama; gerçek fare/klavye olayları.
 
 | Kontrol | Sonuç |
 |---|---|
@@ -49,6 +49,19 @@ Yöntem: `index.html` içine boş `<style data-csp-nonce>`; Tauri her yüklemede
 **Sonner reddedildi:** stil sayfasını nonce'suz ekliyor; release CSP engelledi ve bildirim stilsiz göründü. Yerine Radix Toast.
 
 **NOT_TESTED:** Narrator/ekran okuyucu; %200 DPI; kurulu installer üzerinden aynı deneme (installer üretilmedi).
+
+## 4a. Probe yalıtımı (merge öncesi düzeltme)
+
+**Kusur:** `VITE_UI_LAB` yalnız ön yüzü değiştiriyordu; host tam üretim host'uydu ve kimlik kaydı adı koda sabit (`app.relay.desktop`). Ayrı Tauri identifier hiçbir koruma sağlamıyordu: deneme uygulaması kullanıcının anahtarını okuyup yerel runtime'a aktardı (oturum başlatılmadı).
+
+**Düzeltme (üç bağımsız engel):**
+1. `ui-lab` Cargo özelliği: boş kimlik deposu (kaydetme/silme hata döner), sidecar yok, ücretli sağlayıcı yok.
+2. Kasa yalnız `app.relay.desktop` kimliğinde açılır; başka her identifier boş depo alır ve ücretli sağlayıcı sunulmaz.
+3. `VITE_UI_LAB=1`, `--features ui-lab` olmadan **derlenmez** (`build.rs`); bayrak yalnız süreç ortamından okunur.
+
+Yayınlanan sürüm ayrıca `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` değişkenini siler; uzaktan hata ayıklama yalnız debug/lab/test derlemelerinde mümkündür.
+
+**Kanıt:** Rust testleri (iki özellik kümesi); paketli lab'da `credential_status.configured=false`, runtime `stopped`, `relay-runtime` süreci yok; test identifier'lı normal build'de de `configured=false`; CI temiz makinede kurulu üretim sürümüne hata ayıklama anahtarının ulaşmadığını denetler (`installer-smoke.ps1 -CheckNoDebugPort`). Bu makinede üretim identifier'lı build, gerçek kaydı okuyacağı için **bilerek çalıştırılmadı**.
 
 ## 5. `LiveSession`
 

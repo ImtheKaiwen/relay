@@ -23,9 +23,11 @@ function render(screen: ReactNode): void {
   );
 }
 
-// `VITE_UI_LAB=1` builds the shared-component probe used to verify the packaged CSP. It is a
-// static condition, so normal builds contain neither the screen nor its dependencies.
-if (import.meta.env.VITE_UI_LAB === "1") {
+// `VITE_UI_LAB=1` builds the shared-component probe used to verify the packaged CSP; the host
+// must be built with `--features ui-lab` (build.rs enforces it). The condition is static, so
+// normal builds contain neither the screen nor its dependencies.
+declare const __RELAY_UI_LAB__: boolean;
+if (__RELAY_UI_LAB__) {
   void import("@relay/ui/showcase").then(({ Showcase }) => {
     render(<Showcase platformLabel="Tauri paket denemesi (arayüz laboratuvarı)" showCspCounter />);
   });

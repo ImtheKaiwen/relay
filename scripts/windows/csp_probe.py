@@ -1,6 +1,8 @@
 """Drive the packaged UI-lab build through WebView2's debug port and report CSP behaviour.
 
-    VITE_UI_LAB=1 pnpm exec tauri build --no-bundle --config '{"identifier":"app.relay.csptest"}'
+    VITE_UI_LAB=1 pnpm exec tauri build --no-bundle --features ui-lab \
+        --config '{"identifier":"app.relay.csptest"}'
+    # `ui-lab` removes the credential vault and the runtime; the build fails without it.
     # start the exe with WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9334, then:
     uv run --project services/relay-runtime python scripts/windows/csp_probe.py <report-dir>
 
@@ -100,8 +102,49 @@ for _ in range(40):
     if page.js("!!document.querySelector('[data-slot=showcase]')"):
         break
     time.sleep(0.25)
+# Contrast and focus visibility, measured from computed styles. Colours are resolved through a
+# canvas so oklab()/color-mix() values are read as sRGB, composited on the page background.
+MEASURE = """
+(() => {
+  const ctx = document.createElement('canvas').getContext('2d', {willReadFrequently: true});
+  const rgb = (colour, under) => {
+    ctx.clearRect(0, 0, 1, 1);
+    for (const c of [under, colour]) { ctx.fillStyle = c; ctx.fillRect(0, 0, 1, 1); }
+    return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3);
+  };
+  const lum = (v) => v.map(x => x / 255).map(x => x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)
+    .reduce((a, x, i) => a + x * [0.2126, 0.7152, 0.0722][i], 0);
+  const ratio = (a, b) => { const [h, l] = [lum(a), lum(b)].sort((x, y) => y - x); return +((h + 0.05) / (l + 0.05)).toFixed(2); };
+  const body = getComputedStyle(document.body).backgroundColor;
+  const card = getComputedStyle(document.querySelector('[data-slot=card]')).backgroundColor;
+  const out = {};
+  for (const b of document.querySelectorAll('button[data-slot=button], button[data-slot=select-trigger]')) {
+    const s = getComputedStyle(b);
+    const bg = rgb(s.backgroundColor, card);
+    out[b.textContent.trim()] = {text: ratio(rgb(s.color, `rgb(${bg})`), bg)};
+  }
+  const trigger = getComputedStyle(document.querySelector('[data-slot=select-trigger]'));
+  out.control_border_on_card = ratio(rgb(trigger.borderTopColor, card), rgb(card, body));
+  return out;
+})()
+"""
+FOCUS = (
+    "(() => { const e = document.activeElement, s = getComputedStyle(e);"
+    " return {name: e.textContent.trim().slice(0, 20), visible: e.matches(':focus-visible'),"
+    " outline: s.outlineStyle + ' ' + s.outlineWidth, ring: s.boxShadow !== 'none'}; })()"
+)
+
 report: dict[str, Any] = {}
 report["url"] = page.js("location.href")
+# Credential isolation, read-only: the lab host must report no key and no runtime. (Save and
+# delete are never invoked here, so a broken build could not damage a real stored key.)
+report["lab_credential_status"] = page.js(
+    "window.__TAURI_INTERNALS__.invoke('credential_status')"
+)
+report["lab_runtime_status"] = page.js("window.__TAURI_INTERNALS__.invoke('runtime_status')")
+report["lab_runtime_connection"] = page.js(
+    "window.__TAURI_INTERNALS__.invoke('runtime_connection')"
+)
 report["nonce_present"] = page.js(
     "!!document.querySelector('style[data-csp-nonce]')?.nonce"
 )
@@ -116,6 +159,14 @@ report["stylesheet_applied"] = page.js(
     "getComputedStyle(document.querySelector('[data-slot=button]')).borderRadius"
 )
 page.shot("01-start")
+
+report["contrast_light"] = page.js(MEASURE)
+focus = []
+for _ in range(4):
+    page.key("Tab", 9)
+    focus.append(page.js(FOCUS))
+report["keyboard_focus"] = focus
+page.js("document.activeElement.blur(); 1")
 
 # Dialog: focus trap, scroll lock, Escape.
 page.click(BUTTON.format("Diyaloğu aç"))
@@ -167,6 +218,8 @@ page.key("ArrowDown", 40)
 page.key("ArrowDown", 40)
 page.key("Enter", 13, "\r")
 report["theme_after_select"] = page.js("document.documentElement.dataset.theme")
+time.sleep(0.3)
+report["contrast_dark"] = page.js(MEASURE)
 report["dark_background"] = page.js("getComputedStyle(document.body).backgroundColor")
 
 # Scroll area.

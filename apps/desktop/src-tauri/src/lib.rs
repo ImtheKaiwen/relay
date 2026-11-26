@@ -9,7 +9,7 @@ mod security;
 mod sidecar;
 
 use commands::AppState;
-use credentials::{CredentialStore, OsCredentialStore};
+use credentials::{store_for, vault_allowed, CredentialStore, PRODUCTION_IDENTIFIER};
 use sidecar::{SidecarLaunch, Supervisor};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -111,8 +111,38 @@ fn packaged_sidecar_path(exe_dir: &std::path::Path) -> PathBuf {
     exe_dir.join("relay-runtime").join(name)
 }
 
+/// The shared-component probe build (`--features ui-lab`): no vault, no runtime, no provider.
+const UI_LAB: bool = cfg!(feature = "ui-lab");
+
+/// Without the shipped identity (lab or test build) the sidecar gets no key, may not offer paid
+/// providers, and in the UI lab is not launched at all.
+fn restrict_launch(mut launch: SidecarLaunch, identifier: &str, ui_lab: bool) -> SidecarLaunch {
+    if !vault_allowed(identifier, ui_lab) {
+        launch.allow_live = false;
+    }
+    if ui_lab {
+        launch.program = PathBuf::new();
+        launch.args.clear();
+        launch.emotion_model_dir = None;
+        launch.emotion_python = None;
+    }
+    launch
+}
+
+/// The shipped application never exposes a WebView2 debugging port: browser switches from the
+/// environment are dropped before any WebView exists. Debug, lab and test builds keep them for
+/// controlled probes.
+fn scrubs_browser_arguments(identifier: &str, ui_lab: bool, debug: bool) -> bool {
+    !debug && !ui_lab && identifier == PRODUCTION_IDENTIFIER
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let context = tauri::generate_context!();
+    let identifier = context.config().identifier.clone();
+    if scrubs_browser_arguments(&identifier, UI_LAB, cfg!(debug_assertions)) {
+        std::env::remove_var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS");
+    }
     let app = tauri::Builder::default()
         // Must be first: a second launch focuses the existing window instead of
         // starting a second sidecar (T-002).
@@ -122,12 +152,12 @@ pub fn run() {
                 let _ = window.set_focus();
             }
         }))
-        .setup(|app| {
+        .setup(move |app| {
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
-            let vault: Arc<dyn CredentialStore> = Arc::new(OsCredentialStore);
+            let vault: Arc<dyn CredentialStore> = store_for(&identifier, UI_LAB);
             let source = Arc::clone(&vault);
-            let launch = launch_config(data_dir.clone());
+            let launch = restrict_launch(launch_config(data_dir.clone()), &identifier, UI_LAB);
             let supervisor = Supervisor::new(
                 launch.clone(),
                 Box::new(move || source.load().ok().flatten()),
@@ -144,9 +174,11 @@ pub fn run() {
                 data_dir,
             });
             // Never block the window on sidecar readiness (06 §3).
-            std::thread::spawn(move || {
-                let _ = supervisor.start();
-            });
+            if !UI_LAB {
+                std::thread::spawn(move || {
+                    let _ = supervisor.start();
+                });
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -162,7 +194,7 @@ pub fn run() {
             commands::emotion_config_pick_python,
             commands::emotion_config_save,
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("failed to build Relay");
 
     app.run(|handle, event| {
@@ -174,8 +206,30 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::packaged_sidecar_path;
-    use std::path::Path;
+    use super::{launch_config, packaged_sidecar_path, restrict_launch, scrubs_browser_arguments};
+    use std::path::{Path, PathBuf};
+
+    #[test]
+    fn lab_and_test_builds_cannot_reach_a_paid_provider_and_the_lab_has_no_sidecar() {
+        let base = launch_config(PathBuf::from("data"));
+        let lab = restrict_launch(base.clone(), "app.relay.desktop", true);
+        assert!(!lab.allow_live);
+        assert_eq!(lab.program, PathBuf::new());
+        assert!(lab.emotion_model_dir.is_none());
+        let test = restrict_launch(base.clone(), "app.relay.csptest", false);
+        assert!(!test.allow_live);
+        let shipped = restrict_launch(base.clone(), "app.relay.desktop", false);
+        assert_eq!(shipped.allow_live, base.allow_live);
+        assert_eq!(shipped.program, base.program);
+    }
+
+    #[test]
+    fn only_the_shipped_release_build_drops_webview_debug_switches() {
+        assert!(scrubs_browser_arguments("app.relay.desktop", false, false));
+        assert!(!scrubs_browser_arguments("app.relay.csptest", false, false));
+        assert!(!scrubs_browser_arguments("app.relay.desktop", true, false));
+        assert!(!scrubs_browser_arguments("app.relay.desktop", false, true));
+    }
 
     #[test]
     fn packaged_sidecar_is_resolved_inside_the_install_dir() {

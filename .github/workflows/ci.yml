@@ -85,6 +85,19 @@ jobs:
         env:
           RELAY_RUNTIME_PYTHON: ${{ github.workspace }}/services/relay-runtime/.venv/Scripts/python.exe
         run: cargo test --locked -- --include-ignored
+      # UI lab isolation: the probe build must not be able to open the credential vault, and a
+      # lab frontend without the isolated host must not build at all.
+      - working-directory: apps/desktop/src-tauri
+        run: cargo clippy --all-targets --locked --features ui-lab -- -D warnings
+      - working-directory: apps/desktop/src-tauri
+        run: cargo test --locked --features ui-lab credentials
+      - working-directory: apps/desktop/src-tauri
+        shell: bash
+        run: |
+          if VITE_UI_LAB=1 cargo check --locked 2>build.log; then
+            echo "lab frontend built without the isolated host"; exit 1
+          fi
+          grep -q "requires .--features ui-lab" build.log
 
   package:
     name: Windows package (sidecar + NSIS installer)
@@ -127,7 +140,7 @@ jobs:
         shell: pwsh
         run: |
           $installer = (Get-ChildItem apps/desktop/src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1).FullName
-          ./scripts/windows/installer-smoke.ps1 -Installer $installer
+          ./scripts/windows/installer-smoke.ps1 -Installer $installer -CheckNoDebugPort
       - name: Installer checksum (proves the build even if the artifact cannot be stored)
         id: installer
         shell: pwsh
