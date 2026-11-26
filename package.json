@@ -2,11 +2,15 @@
   "name": "relay",
   "private": true,
   "packageManager": "pnpm@11.9.0",
-  "engines": { "node": ">=22.12.0" },
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "scripts": {
     "dev": "pnpm --filter @relay/desktop tauri dev",
-    "lint": "pnpm --filter @relay/desktop lint",
-    "typecheck": "pnpm --filter @relay/desktop typecheck",
-    "test": "pnpm --filter @relay/desktop test"
+    "dev:web": "pnpm --filter @relay/web dev",
+    "build:web": "pnpm --filter @relay/web build",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test"
   }
 }

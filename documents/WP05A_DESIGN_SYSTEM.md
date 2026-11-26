@@ -148,3 +148,5 @@ CSS geçişleri yeterli; ek animasyon kütüphanesi gerekmez. `prefers-reduced-m
 - 3D yüklenmezse/WebGL yoksa sahne yerine durağan görsel veya boş durum; ses, görev ve onay **tam çalışır**.
 
 Diğer ekranlar: Splash (kelime işareti), Onboarding (3 adım: tanıtım → izinler → model), API key, Model, Ayarlar (sekmeli: Genel, Ses, Gizlilik/Duygu, Model, Hakkında), Recovery (tek birincil eylem), boş/yükleniyor durumları.
+
+> **WP-05B güncellemesi:** Sonner release CSP altında doğrulandı ve reddedildi; bildirimler Radix Toast ile. `<style>` enjekte eden Radix parçaları nonce ile çalışıyor (K3: nonce). Ayrıntı: `WP05B_UI_FOUNDATION.md`.

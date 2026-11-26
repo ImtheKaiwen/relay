@@ -1,0 +1,74 @@
+/*
+ * Relay semantic colour tokens: the ONE source of truth for light and dark.
+ * Palette and computed contrast: documents/WP05A_DESIGN_SYSTEM.md section 4.
+ * Legacy `--kw-*` colour names are one-way aliases of these, so screens that have not been
+ * migrated follow the same palette. There is no second theme system.
+ */
+:root {
+  color-scheme: light;
+  --background: #f6f7f9;
+  --foreground: #0e1a2e;
+  --card: #ffffff;
+  --card-foreground: #0e1a2e;
+  --popover: #ffffff;
+  --popover-foreground: #0e1a2e;
+  --primary: #1f5edb;
+  --primary-foreground: #ffffff;
+  --secondary: #e9edf4;
+  --secondary-foreground: #0e1a2e;
+  --muted: #eef0f4;
+  --muted-foreground: #52607a;
+  --accent: #e6edfb;
+  --accent-foreground: #0e1a2e;
+  --destructive: #b3261e;
+  --destructive-foreground: #ffffff;
+  --warning: #8a5300;
+  --success: #1b6e3c;
+  --border: #d7dce5; /* decorative separators only */
+  --input: #7a8398; /* control boundaries: 3:1 or better */
+  --ring: #1f5edb;
+  --radius: 0.625rem;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #0b0d11;
+  --foreground: #edf0f5;
+  --card: #14171e;
+  --card-foreground: #edf0f5;
+  --popover: #1a1e27;
+  --popover-foreground: #edf0f5;
+  --primary: #5c93ff;
+  --primary-foreground: #06101f;
+  --secondary: #1e2430;
+  --secondary-foreground: #edf0f5;
+  --muted: #191d26;
+  --muted-foreground: #a6b0c0;
+  --accent: #16233f;
+  --accent-foreground: #edf0f5;
+  --destructive: #ff8a80;
+  --destructive-foreground: #2a0705;
+  --warning: #f2b65a;
+  --success: #6fd39a;
+  --border: #2a303b;
+  --input: #6b7487;
+  --ring: #7fabff;
+}
+
+/* One-way aliases for not-yet-migrated screens (the legacy package scopes with :where()). */
+:root.kaiwen-scope {
+  --kw-surface-canvas: var(--background);
+  --kw-surface-default: var(--card);
+  --kw-text-primary: var(--foreground);
+  --kw-text-secondary: var(--muted-foreground);
+  --kw-text-tertiary: var(--muted-foreground);
+  --kw-border-subtle: var(--border);
+  --kw-border-strong: var(--input);
+  --kw-action-primary-bg: var(--primary);
+  --kw-action-primary-fg: var(--primary-foreground);
+  --kw-action-danger-bg: var(--destructive);
+  --kw-action-danger-fg: var(--destructive-foreground);
+  --kw-focus-ring: var(--ring);
+  --kw-status-error: var(--destructive);
+  --kw-status-warning: var(--warning);
+}

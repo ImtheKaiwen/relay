@@ -78,7 +78,9 @@ pnpm dev   # Tauri penceresi + dev sidecar (repo içi .venv)
 | Bileşen | Komutlar |
 |---|---|
 | Python runtime | `uv run ruff check .` · `uv run pyright` · `uv run pytest` |
-| Frontend | `pnpm --filter @relay/desktop lint` · `typecheck` · `test` |
+| Frontend (tüm paketler) | `pnpm lint` · `pnpm typecheck` · `pnpm test` |
+| Web önizlemesi (demo, anahtarsız) | `pnpm dev:web` → http://localhost:1421 · derleme `pnpm build:web` |
+| Paketli CSP denemesi (Windows) | `scripts/windows/csp_probe.py` başındaki komutlar |
 | Rust host | `cargo fmt --check` · `cargo clippy --all-targets -- -D warnings` · `cargo test -- --include-ignored` (`RELAY_RUNTIME_PYTHON` gerekir) |
 | Sidecar paketi | `cd services/relay-runtime; uv sync --group package; uv run pyinstaller packaging/relay-runtime.spec --noconfirm --distpath dist --workpath build/pyinstaller` |
 | Paketli sidecar smoke | `RELAY_RUNTIME_EXE=<repo>/services/relay-runtime/dist/relay-runtime/relay-runtime.exe uv run pytest -m packaged` |

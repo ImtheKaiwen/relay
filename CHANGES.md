@@ -353,3 +353,11 @@ Gerçek temiz VM, gerçek mikrofonla duygu gözlemi, ücretli OpenAI/Agent testi
 ### Veritabanı tutarsızlığının nedeni (2026-11-26)
 
 Ajan kabuğu paketli (MSIX) Claude uygulamasının alt süreci olduğundan `%APPDATA%`/`%LOCALAPPDATA%` erişimi `%LOCALAPPDATA%\Packages\Claude_*\LocalCache` altındaki özel kopyaya yönlendiriliyor. Önceki "veritabanınızda 0 görev" ve "bilgisayarınıza kuruldu" ifadeleri bu kopyaya aittir; kullanıcının gerçek verisi/kurulumu için **geçersizdir**. Kanıt: kopya `LocalCache\Roamingpp.relay.desktop` altında duruyor ve çalışan Relay (explorer.exe alt süreci) ajanın gördüğü `relay.db`'yi açık tutmuyor. Gerçek durum yalnız kullanıcının kendi PowerShell'inde `scripts/windows/relay-user-check.ps1` ile okunur.
+
+---
+
+## WP-05B — Ortak arayüz temeli
+
+- `packages/ui` (shadcn/Radix + Tailwind 4, tek token/tema katmanı), minimal `apps/web` (`pnpm dev:web`, demo), `LiveSession` mantık/görünüm ayrımı, CI tüm paketleri denetliyor.
+- Release CSP değişmedi; nonce yöntemi paketli uygulamada doğrulandı (ihlal 0, pozitif kontrol engellendi). Sonner reddedildi, Radix Toast.
+- Mikrofon, ses, Agent, duygu ve görevlerin kurulu uygulamada yeniden doğrulanması **NOT_TESTED** (kullanıcı testi). Ayrıntı: `documents/WP05B_UI_FOUNDATION.md`.

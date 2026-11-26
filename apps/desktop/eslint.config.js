@@ -37,6 +37,9 @@ export default tseslint.config(
     rules: {
       "no-restricted-properties": "off",
       "@typescript-eslint/no-non-null-assertion": "off",
+      // jsdom polyfills: these globals are typed as always present.
+      "@typescript-eslint/no-unnecessary-condition": "off",
+      "@typescript-eslint/unbound-method": "off",
     },
   },
   {
