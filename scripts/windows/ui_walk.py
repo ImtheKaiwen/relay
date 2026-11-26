@@ -112,18 +112,34 @@ def theme(value: str) -> None:
     time.sleep(0.25)
 
 
-# The voice dock must never be covered by the side panel, and its controls must be reachable.
+# The voice dock must never be covered, cut off or unreachable, on any page.
 OVERLAP = (
-    "(() => { const d = document.querySelector('[data-slot=voice-dock]'),"
-    " s = document.querySelector('[data-slot=dashboard-side]'); if (!d || !s) return null;"
-    " const a = d.getBoundingClientRect(), b = s.getBoundingClientRect();"
-    " const overlap = a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;"
+    "(() => { const d = document.querySelector('[data-slot=voice-dock]'); if (!d) return null;"
+    " const a = d.getBoundingClientRect();"
+    " const overlap = [...document.querySelectorAll('[data-slot=approval], [data-slot=transcript-panel], [data-slot=sidebar]')]"
+    ".some(e => { const b = e.getBoundingClientRect(); return b.width && !e.closest('[data-slot=sheet-content]') &&"
+    " a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1; });"
     " const clipped = d.scrollHeight > d.clientHeight + 1;"
-    " const cut = innerWidth >= 900 && [...d.querySelectorAll('button')].some(e => e.getBoundingClientRect().bottom > innerHeight);"
-    " d.scrollIntoView({block: 'nearest'});"
-    " const btn = d.querySelector('button'), r = btn.getBoundingClientRect();"
+    " const buttons = [...d.querySelectorAll('button')];"
+    " const cut = buttons.some(e => { const r = e.getBoundingClientRect(); return r.bottom > innerHeight + 1 || r.right > innerWidth + 1; });"
+    " const sheet = !!document.querySelector('[data-slot=sheet-content]');"
+    " const first = buttons.find(e => !e.disabled);"
+    " if (!first) return {overlap, clipped, cut, controlReachable: true};"
+    " const r = first.getBoundingClientRect();"
     " const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);"
-    " return {overlap, clipped, cut, controlReachable: btn.contains(hit)}; })()"
+    " return {overlap, clipped, cut, controlReachable: sheet || first.contains(hit)}; })()"
+)
+# A pending approval: both answers fully on screen and clickable.
+APPROVAL = (
+    "(() => { const c = document.querySelector('[data-slot=approval]'); if (!c) return null;"
+    " const buttons = [...c.querySelectorAll('[data-slot=approval-actions] button')];"
+    " return {buttons: buttons.length, reachable: buttons.every(b => { const r = b.getBoundingClientRect();"
+    " return r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth &&"
+    " b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }),"
+    # What is being approved must be readable without scrolling.
+    " summary: (() => { const s = c.querySelector('[data-slot=approval-summary]'), r = s.getBoundingClientRect(),"
+    " box = c.querySelector('[data-slot=approval-body]').getBoundingClientRect();"
+    " return r.top >= box.top - 1 && r.bottom <= box.bottom + 1 && s.contains(document.elementFromPoint(r.x + 8, r.y + r.height / 2)); })()}; })()"
 )
 
 
@@ -138,24 +154,32 @@ PIXELS = (
     " out[c.dataset.slot] = {painted, coloured}; } return out; })()"
 )
 
-# A visible notification must not intersect any control, alert, card or the dock.
+# A notification may sit over page content, but never over the voice dock or an approval, and its
+# own parts must fit inside it.
 TOAST = (
     "(() => { const t = document.querySelector('[data-slot=toast]'); if (!t) return null;"
+    # Behind a modal sheet the whole app (toast included) is dimmed; nothing to judge there.
+    " if (document.querySelector('[data-slot=sheet-content]')) return null;"
     " const a = t.getBoundingClientRect();"
-    " const hit = [...document.querySelectorAll('button, input, select, [role=alert], [role=alertdialog],"
-    " [data-slot=badge], [data-slot=voice-dock], .emotion-card, [data-slot=app-header] [data-slot=brand],"
-    " [data-slot=connection]')].filter(e => !t.contains(e)).filter(e => { const r = e.getBoundingClientRect();"
-    " const box = e.closest('.page')?.getBoundingClientRect();"
-    " const b = {left: r.left, right: r.right, width: r.width, top: Math.max(r.top, box?.top ?? r.top), bottom: Math.min(r.bottom, box?.bottom ?? r.bottom)};"
-    " b.height = Math.max(0, b.bottom - b.top);"
-    " return b.width && b.height && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1; });"
-    " return {width: Math.round(a.width), height: Math.round(a.height), covers: hit.map(e => e.tagName + ' ' + (e.textContent || '').trim().slice(0, 30))}; })()"
+    " const meets = (b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;"
+    " const covers = [];"
+    " const dock = document.querySelector('[data-slot=voice-dock]');"
+    " if (dock && meets(dock.getBoundingClientRect())) covers.push('voice dock');"
+    # The approval is drawn above notifications: it is covered only if the toast is what you would hit.
+    " const card = document.querySelector('[data-slot=approval]');"
+    " if (card) { const c = card.getBoundingClientRect(); if (meets(c)) {"
+    " const x = (Math.max(a.left, c.left) + Math.min(a.right, c.right)) / 2, y = (Math.max(a.top, c.top) + Math.min(a.bottom, c.bottom)) / 2;"
+    " if (t.contains(document.elementFromPoint(x, y))) covers.push('approval'); } }"
+    " const overflow = [...t.querySelectorAll('[data-slot]')].filter(e => { const r = e.getBoundingClientRect();"
+    " return r.width && (r.right > a.right + 1 || r.left < a.left - 1); }).map(e => e.dataset.slot);"
+    " if (overflow.length) covers.push('overflows: ' + overflow.join(' '));"
+    " return {width: Math.round(a.width), height: Math.round(a.height), covers}; })()"
 )
 
 
 def shot(name: str) -> None:
     page.shot(name)
-    report["shots"][name] = {"audit": page.js(AUDIT), "layout": page.js(OVERFLOW), "dock": page.js(OVERLAP), "contrast": page.js(CONTRAST), "toast": page.js(TOAST), "pixels": page.js(PIXELS)}
+    report["shots"][name] = {"audit": page.js(AUDIT), "layout": page.js(OVERFLOW), "dock": page.js(OVERLAP), "contrast": page.js(CONTRAST), "toast": page.js(TOAST), "pixels": page.js(PIXELS), "approval": page.js(APPROVAL)}
 
 
 def button(text: str) -> str:
@@ -184,6 +208,36 @@ def both(name: str) -> None:
         shot(f"{name}-{value}")
 
 
+def nav(name: str) -> None:
+    page.js(
+        "[...document.querySelectorAll('[data-slot=sidebar-menu-button]')]"
+        f".find(b => b.querySelector('[data-slot=nav-label]')?.textContent === {json.dumps(name)}).click(); 1"
+    )
+    time.sleep(0.5)
+
+
+def click(label: str) -> None:
+    page.js(button(label) + ".click(); 1")
+    time.sleep(0.4)
+
+
+def command(scope: str, text_: str) -> None:
+    page.js(f"document.querySelector('{scope} input').focus(); 1")
+    page.call("Input.insertText", text=text_)
+    page.key("Enter", 13, "\r")
+    wait("document.querySelector('[role=alertdialog]')")
+    time.sleep(0.4)
+
+
+def approve() -> None:
+    click("İzin ver")
+    wait("!document.querySelector('[role=alertdialog]')")
+
+
+def panel_width() -> int:
+    return page.js("Math.round(document.querySelector('[data-slot=transcript-panel]')?.getBoundingClientRect().width ?? 0)")
+
+
 page.call("Page.enable")
 page.call(
     "Page.addScriptToEvaluateOnNewDocument",
@@ -206,7 +260,7 @@ page.click(button("Kuruluma geç"))
 wait("document.querySelector('input[type=password]')")
 report["credential_status"] = page.js("window.__TAURI_INTERNALS__.invoke('credential_status')")
 both("02b-api-key")
-page.js("document.querySelector('.page .btn-ghost').click(); 1")
+page.js("document.querySelector('[data-page=sub] .btn-ghost').click(); 1")
 wait("[...document.querySelectorAll('article')].some(a => /fake/i.test(a.textContent))", 40)
 time.sleep(0.5)
 both("03-models")
@@ -214,24 +268,39 @@ page.js(
     "[...document.querySelectorAll('article')].find(a => /fake/i.test(a.textContent))"
     ".querySelector('.btn-primary').click(); 1"
 )
-wait("document.querySelector('[data-slot=dashboard]')")
+wait("document.querySelector('[data-page=garage]')")
 wait(button("Oturumu başlat") + " && !" + button("Oturumu başlat") + ".disabled", 40)
 time.sleep(0.5)
-both("04-dashboard")
+both("04-garage")
+click("Kenar çubuğunu daralt")
+both("04c-garage-collapsed")
+click("Kenar çubuğunu aç")
 
 report["fonts"] = page.js("document.fonts.ready.then(() => [...document.fonts].filter(f => f.status === 'loaded').map(f => f.family))")
-page.click(button("Oturumu başlat"))
+click("Oturumu başlat")
 wait(button("Oturumu bitir"))
 time.sleep(0.6)
 both("04b-session-open")
-page.click("[...document.querySelectorAll('[role=tab]')].find(t => t.textContent.startsWith('Transkript'))")
-page.js("document.querySelector('[data-slot=tabs-content] input').focus(); 1")
-page.call("Input.insertText", text="görev ekle: Su içmek")
-page.key("Enter", 13, "\r")
-wait("document.querySelector('[role=alertdialog]')")
-time.sleep(0.3)
-both("05-approval")
+click("Transkript paneli")
+wait("document.querySelector('[data-slot=transcript-panel]')")
+both("04d-garage-panel")
 
+# Resize the panel by dragging its handle.
+before = panel_width()
+handle = page.js("(() => { const r = document.querySelector('[data-slot=resizable-handle]').getBoundingClientRect(); return {x: r.x + r.width / 2, y: r.y + 300}; })()")
+page.call("Input.dispatchMouseEvent", type="mouseMoved", **handle)
+page.call("Input.dispatchMouseEvent", type="mousePressed", button="left", clickCount=1, buttons=1, **handle)
+for step in range(1, 9):
+    page.call("Input.dispatchMouseEvent", type="mouseMoved", button="left", buttons=1, x=handle["x"] - step * 12, y=handle["y"])
+    time.sleep(0.03)
+report["adopted_stylesheets_while_dragging"] = page.js("document.adoptedStyleSheets.length")
+page.call("Input.dispatchMouseEvent", type="mouseReleased", button="left", clickCount=1, x=handle["x"] - 96, y=handle["y"])
+time.sleep(0.5)
+report["panel_resize"] = {"before": before, "after": panel_width(), "stored": page.js("JSON.parse(localStorage.getItem('relay.layout.v1')).panelWidth")}
+
+theme("dark")
+command("[data-slot=transcript-panel]", "görev ekle: Su içmek")
+both("05-approval")
 theme("dark")
 # Watch the orb from inside the page: the fake reply audio is short.
 page.js(
@@ -239,64 +308,80 @@ page.js(
     " const o = document.querySelector('[data-slot=orb]'); const w = document.querySelector('[data-slot=waveform]');"
     " if (o) window.__orb.push(o.dataset.state + ':' + w.dataset.active); }, 40); 1"
 )
-page.click(button("Yalnız bu kez izin ver"))
-wait("!document.querySelector('[role=alertdialog]')")
+approve()
 try:
     wait("document.querySelector('[data-slot=orb]')?.dataset.state === 'speaking'", 6)
     shot("06-speaking-dark")
-    report["speaking_status"] = page.js("document.querySelector('.orb-status').textContent")
 except SystemExit:
     pass
 time.sleep(1.0)
-report["speaking_waveform_active"] = page.js(
-    "clearInterval(window.__t), [...new Set(window.__orb)].join(' ')"
-)
-page.click("[...document.querySelectorAll('[role=tab]')].find(t => t.textContent.startsWith('Görevler'))")
-time.sleep(0.3)
+report["speaking_waveform_active"] = page.js("clearInterval(window.__t), [...new Set(window.__orb)].join(' ')")
+# The toast lasts 5 s: one picture, then use its action while it is still there.
+wait("document.querySelector('[data-slot=toast-action]')")
+theme("dark")
+shot("06b-toast-dark")
+page.js("document.querySelector('[data-slot=toast-action]').click(); 1")
+time.sleep(0.4)
+report["toast_action_opened_tasks"] = page.js("document.querySelector('[data-slot=workspace-title]').textContent")
 both("07-tasks")
-report["tasks_in_panel"] = page.js(
-    "[...document.querySelectorAll('[data-slot=task-list] li')].map(li => li.textContent.trim())"
-)
-page.click("[...document.querySelectorAll('[role=tab]')].find(t => t.textContent.startsWith('Etkinlik'))")
+report["tasks_listed"] = page.js("[...document.querySelectorAll('[data-slot=task-title]')].map(e => e.textContent.trim())")
+nav("Konuşmalar")
+both("07b-conversations")
+report["panel_on_conversations"] = has("document.querySelector('[data-slot=transcript-panel]')")
+nav("Etkinlik")
 both("08-activity")
-
-page.click(button("Ayarlar"))
-wait("document.querySelector('h1')")
-time.sleep(0.5)
+nav("Ayarlar")
 both("09-settings")
-page.js("document.querySelector('.page').scrollTo(0, 100000); 1")
+page.js("document.querySelector('[data-page=settings]').scrollTo(0, 100000); 1")
 both("10-settings-end")
-report["session_still_active_after_settings"] = has(button("Oturum sürüyor"))
-page.js("(() => { const b = " + button("Oturum sürüyor") + "; if (b) b.click(); return 1; })()")
-wait("document.querySelector('[data-slot=dashboard]')")
+report["session_active_after_pages"] = has(button("Oturumu bitir"))
 
+# An approval requested from the panel stays on screen while the user is on Settings.
+command("[data-slot=transcript-panel]", "görev ekle: Raporu gönder")
+nav("Etkinlik")
+nav("Ayarlar")
+both("05b-approval-on-settings")
+approve()
+nav("Garaj")
+viewport(1920, 1080)
+both("16-wide-1920")
+
+viewport(960, 640)
+report["workspace_width_at_960"] = page.js("Math.round(document.querySelector('[data-slot=workspace]').getBoundingClientRect().width)")
 for label, width, height, scale in (("11-min-window", 960, 640, 1.0), ("12-dpi200", 960, 540, 2.0), ("13-narrow-dpi200", 683, 384, 2.0)):
     viewport(width, height, scale)
-    theme("dark")
-    shot(f"{label}-dark")
-    theme("light")
-    shot(f"{label}-light")
+    both(label)
 
-# A notification while the window is small: approve one more task there.
-for label, width, height, scale in (("14-toast-min-window", 960, 640, 1.0), ("15-toast-narrow-dpi200", 683, 384, 2.0)):
-    viewport(width, height, scale)
-    theme("dark")
-    page.click("[...document.querySelectorAll('[role=tab]')].find(t => t.textContent.startsWith('Transkript'))")
-    page.js("document.querySelector('[data-slot=tabs-content] input').focus(); 1")
-    page.call("Input.insertText", text="görev ekle: Toplantı notlarını gönder")
-    page.key("Enter", 13, "\r")
-    wait("document.querySelector('[role=alertdialog]')")
-    page.js("document.querySelector('[role=alertdialog]').scrollIntoView({block: 'nearest'}); 1")
-    shot(f"{label}-approval-dark")
-    page.js(button("Yalnız bu kez izin ver") + ".click(); 1")
-    wait("document.querySelector('[data-slot=toast]')")
-    time.sleep(0.3)
-    shot(f"{label}-dark")
+# Narrow window: the transcript is a sheet; an arriving approval closes it.
+viewport(683, 600, 2.0)
+theme("dark")
+if not has("document.querySelector('[data-slot=sheet-content]')"):
+    click("Transkript paneli")
+wait("document.querySelector('[data-slot=sheet-content]')")
+shot("17-sheet-transcript-dark")
+command("[data-slot=sheet-content]", "görev ekle: Toplantı notlarını gönder")
+report["sheet_closed_by_approval"] = not has("document.querySelector('[data-slot=sheet-content]')")
+shot("17b-approval-narrow-dark")
+viewport(683, 384, 2.0)
+shot("17c-approval-narrow-short-dark")
+viewport(960, 640)
+both("14-approval-min-window")
+approve()
+wait("document.querySelector('[data-slot=toast]')")
+report["sheet_stays_closed_after_approval"] = not has("document.querySelector('[data-slot=sheet-content]')")
+both("14b-toast-min-window")
+viewport(683, 600, 2.0)
+theme("dark")
+shot("15-toast-narrow-dark")
+click("Kenar çubuğunu aç")
+time.sleep(0.4)
+shot("18-sidebar-sheet-dark")
 
 report["violations"] = page.js("window.__v")
 (OUT / "report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
 
 dock = {n: d["dock"] for n, d in report["shots"].items() if d["dock"] and (d["dock"]["overlap"] or d["dock"]["clipped"] or d["dock"]["cut"] or not d["dock"]["controlReachable"])}
+approvals = {n: d["approval"] for n, d in report["shots"].items() if d["approval"]}
 low = {n: d["contrast"]["low"] for n, d in report["shots"].items() if d["contrast"]["low"] and not n.startswith("00-")}
 lowest = min(d["contrast"]["min"] for n, d in report["shots"].items() if not n.startswith("00-"))
 offenders = {n: d["audit"]["offenders"] for n, d in report["shots"].items() if d["audit"]["offenders"]}
@@ -305,23 +390,31 @@ canvas = [(n, k, v) for n, d in report["shots"].items() for k, v in d["pixels"].
 toasts = {n: d["toast"] for n, d in report["shots"].items() if d["toast"]}
 print(json.dumps(
     {
-        "fonts": sorted(set(report["fonts"])),
-        "canvas_pixels_checked": sum(v["painted"] for _, _, v in canvas),
-        "canvas_coloured": [(n, k, v["coloured"]) for n, k, v in canvas if v["coloured"]],
-        "toast_shots": len(toasts),
-        "toast_covering": {n: t for n, t in toasts.items() if t["covers"]},
         "shots": len(report["shots"]),
         "elements_audited": sum(d["audit"]["checked"] for d in report["shots"].values()),
         "colour_offenders": offenders,
+        "canvas_coloured": [(n, k, v["coloured"]) for n, k, v in canvas if v["coloured"]],
         "low_contrast": low,
         "lowest_text_contrast": lowest,
         "layout_issues": layout,
         "dock_issues": dock,
+        "approval_shots": len(approvals),
+        "approval_unreachable": {n: a for n, a in approvals.items() if not a["reachable"] or a["buttons"] != 2 or not a["summary"]},
+        "toast_shots": len(toasts),
+        "toast_covering": {n: t for n, t in toasts.items() if t["covers"]},
         "violations": report["violations"],
+        "fonts": sorted(set(report["fonts"])),
         "credential_status": report["credential_status"],
-        "tasks_in_panel": report["tasks_in_panel"],
+        "panel_resize": report["panel_resize"],
+        "adopted_stylesheets_while_dragging": report["adopted_stylesheets_while_dragging"],
+        "panel_on_conversations": report["panel_on_conversations"],
+        "toast_action_opened": report["toast_action_opened_tasks"],
+        "tasks_listed": report["tasks_listed"],
+        "session_active_after_pages": report["session_active_after_pages"],
+        "workspace_width_at_960": report["workspace_width_at_960"],
+        "sheet_closed_by_approval": report["sheet_closed_by_approval"],
+        "sheet_stays_closed_after_approval": report["sheet_stays_closed_after_approval"],
         "speaking_waveform_active": report["speaking_waveform_active"],
-        "session_active_after_settings": report["session_still_active_after_settings"],
     },
     indent=1,
     ensure_ascii=False,

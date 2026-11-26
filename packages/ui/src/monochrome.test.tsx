@@ -1,11 +1,12 @@
 import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { readFileSync } from "node:fs";
+import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
-import { SidePanel } from "./dashboard/layout";
 import { ink } from "./voice/ink";
 import { Orb } from "./voice/orb";
 import { Waveform } from "./voice/waveform";
+import { useWorkspaceActive, WorkspacePages } from "./workspace/page";
+import { PAGE_IDS, type PageId } from "./workspace/pages";
 
 const SEMANTIC = /^--(destructive|destructive-foreground|warning)$/;
 
@@ -56,19 +57,18 @@ describe("premium monochrome", () => {
     for (const canvas of canvases) expect(canvas).toHaveAttribute("aria-hidden", "true");
   });
 
-  it("keeps the side panel's top content outside the tabs", async () => {
-    const user = userEvent.setup();
-    render(
-      <SidePanel
-        top={<p>onay</p>}
-        tabs={[
-          { id: "a", label: "Bir", content: <p>birinci</p> },
-          { id: "b", label: "İki", content: <p>ikinci</p> },
-        ]}
-      />,
-    );
-    await user.click(screen.getByRole("tab", { name: "İki" }));
-    expect(screen.getByText("onay").closest("[data-slot=tabs-content]")).toBeNull();
-    expect(screen.getByText("birinci")).toBeInTheDocument(); // stays mounted, only hidden
+  it("mounts only the active page, except the garage which stays hidden and inactive", () => {
+    function Probe({ name }: { name: string }) {
+      return <p>{`${name}:${useWorkspaceActive() ? "on" : "off"}`}</p>;
+    }
+    const render_ = Object.fromEntries(PAGE_IDS.map((id) => [id, () => <Probe name={id} />])) as Record<PageId, () => ReactNode>;
+    const view = render(<WorkspacePages page="garage" render={render_} />);
+    expect(screen.getByText("garage:on")).toBeVisible();
+    view.rerender(<WorkspacePages page="tasks" render={render_} />);
+    expect(screen.getByText("garage:off")).not.toBeVisible();
+    expect(screen.getByText("tasks:on")).toBeVisible();
+    view.rerender(<WorkspacePages page="settings" render={render_} />);
+    expect(screen.queryByText(/^tasks:/)).toBeNull();
+    expect(screen.getByText("garage:off")).toBeInTheDocument();
   });
 });

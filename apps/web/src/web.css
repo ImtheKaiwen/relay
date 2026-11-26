@@ -12,16 +12,32 @@ body {
   font-size: 0.875rem;
 }
 
-.demo-shell {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-height: 0;
-}
-
 .demo-banner {
   padding: 0.5rem 1rem;
   text-align: center;
   background: var(--elevated);
   border-bottom: 1px solid var(--border);
+}
+
+[data-slot="workspace-title"],
+[data-slot="workspace-page"] p,
+[data-slot="dock-status"] p,
+[data-slot="dock-detail"] p,
+[data-slot="conversation"] p,
+[data-slot="panel-title"],
+[data-slot="approval"] p,
+[data-slot="approval"] h2 {
+  margin: 0;
+}
+
+.garage {
+  height: 100%;
+  min-height: 14rem;
+  padding: 0.75rem 0.75rem 0.5rem;
+}
+
+.demo-settings {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
 }

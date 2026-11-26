@@ -18,6 +18,11 @@
   --popover: #ffffff;
   --popover-foreground: #171717;
   --elevated: #f0f0f0;
+  --sidebar: #f4f4f4;
+  --sidebar-foreground: #171717;
+  --sidebar-accent: #e8e8e8;
+  --sidebar-accent-foreground: #171717;
+  --sidebar-border: #dcdcdc;
   --hover: #e8e8e8;
   --primary: #171717;
   --primary-foreground: #ffffff;
@@ -53,6 +58,11 @@
   --popover: #202020;
   --popover-foreground: #f5f5f5;
   --elevated: #202020;
+  --sidebar: #0f0f0f;
+  --sidebar-foreground: #f5f5f5;
+  --sidebar-accent: #222222;
+  --sidebar-accent-foreground: #f5f5f5;
+  --sidebar-border: #2a2a2a;
   --hover: #303030;
   --primary: #f5f5f5;
   --primary-foreground: #111111;

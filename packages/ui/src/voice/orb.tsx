@@ -216,7 +216,7 @@ export function Orb({
       data-slot="orb"
       data-state={state}
       aria-hidden="true"
-      className={cn("block size-24 shrink-0 [@media(max-height:599px)]:size-16", state === "error" ? "text-destructive" : "text-foreground", className)}
+      className={cn("block size-24 shrink-0 [@media(max-height:599px)]:size-16 [@media(max-height:479px)]:size-12", state === "error" ? "text-destructive" : "text-foreground", className)}
     />
   );
 }

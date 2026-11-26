@@ -145,11 +145,8 @@ page.call("Emulation.setEmulatedMedia", features=[{"name": "prefers-reduced-moti
 report["Dinliyorum + hareket azaltma"] = measure(5)
 page.call("Emulation.setEmulatedMedia", features=[])
 
-# Narrow window, scrolled away from the dock: the canvases are off screen.
-page.call("Emulation.setDeviceMetricsOverride", width=683, height=384, deviceScaleFactor=1, mobile=False)
-page.js("document.querySelector('[data-slot=dashboard]').scrollTo(0, 100000); 1")
-report["Dinliyorum, ekran dışında"] = measure(5)
-
+# The dock is pinned on every page, so there is no off-screen case; the canvas hook still stops
+# when a canvas is not visible.
 page.call("Emulation.setDeviceMetricsOverride", width=1280, height=800, deviceScaleFactor=1, mobile=False)
 time.sleep(1.0)
 steps = [("Hazır", 2.0), ("Dinliyorum", 4.0), ("İşleniyor", 3.0), ("Relay konuşuyor", 4.0), ("İzin bekliyor", 2.0)]

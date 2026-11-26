@@ -3,21 +3,23 @@ import { Toast as ToastPrimitive } from "radix-ui";
 import { useSyncExternalStore } from "react";
 
 /*
- * Transient confirmations on Radix Toast, rendered where the caller puts them (the app header), so
- * they never float over a control. Success only: problems stay on screen as alerts. Sonner was
+ * Transient confirmations on Radix Toast, rendered where the caller puts them (the top of the page
+ * area), so they can never cover the voice dock or an approval. Success only: problems stay on screen as alerts. Sonner was
  * rejected: it inserts its stylesheet without a nonce, which the release CSP blocks (WP-05B).
  */
 export interface ToastMessage {
   title: string;
   description?: string;
+  /** A real, working follow-up only (for example "show the task"); never an undo that does not exist. */
+  action?: { label: string; onSelect: () => void };
 }
 
 interface Entry extends ToastMessage {
   id: number;
 }
 
-// One line: the newest confirmation replaces the previous one.
-const MAX_VISIBLE = 1;
+// Newest last; older ones stay stacked above it until they time out or are dismissed.
+const MAX_VISIBLE = 3;
 let entries: readonly Entry[] = [];
 let nextId = 0;
 const listeners = new Set<() => void>();
@@ -50,15 +52,17 @@ export function Toaster({ closeLabel, label }: { closeLabel: string; label: stri
           onOpenChange={(open) => {
             if (!open) publish(entries.filter((item) => item.id !== entry.id));
           }}
-          className="flex h-11 min-w-0 items-center gap-2 rounded-lg border border-input bg-popover pr-1.5 pl-3 text-sm text-popover-foreground shadow-md"
+          className="pointer-events-auto grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 rounded-xl border border-input bg-popover p-3 text-sm text-popover-foreground shadow-md"
         >
-          <CircleCheck className="size-4 shrink-0" aria-hidden="true" />
-          <div data-slot="toast-body" className="min-w-0 flex-1 truncate">
-            <ToastPrimitive.Title data-slot="toast-title" className="inline font-semibold">
+          <span data-slot="toast-icon" aria-hidden="true" className="grid size-7 place-items-center rounded-full bg-elevated">
+            <CircleCheck className="size-4" />
+          </span>
+          <div data-slot="toast-body" className="min-w-0 self-center">
+            <ToastPrimitive.Title data-slot="toast-title" className="font-semibold">
               {entry.title}
             </ToastPrimitive.Title>
             {entry.description && (
-              <ToastPrimitive.Description data-slot="toast-description" className="ml-2 inline text-muted-foreground">
+              <ToastPrimitive.Description data-slot="toast-description" className="truncate text-muted-foreground">
                 {entry.description}
               </ToastPrimitive.Description>
             )}
@@ -70,11 +74,21 @@ export function Toaster({ closeLabel, label }: { closeLabel: string; label: stri
           >
             <XIcon className="size-4" aria-hidden="true" />
           </ToastPrimitive.Close>
+          {entry.action && (
+            <ToastPrimitive.Action
+              data-slot="toast-action"
+              altText={entry.action.label}
+              onClick={entry.action.onSelect}
+              className="col-start-2 h-8 justify-self-start rounded-md border border-input px-3 text-xs font-semibold outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {entry.action.label}
+            </ToastPrimitive.Action>
+          )}
         </ToastPrimitive.Root>
       ))}
       <ToastPrimitive.Viewport
         data-slot="toast-viewport"
-        className="m-0 flex w-full min-w-0 list-none flex-col p-0 outline-none"
+        className="m-0 flex w-full min-w-0 list-none flex-col gap-2 p-0 outline-none"
       />
     </ToastPrimitive.Provider>
   );

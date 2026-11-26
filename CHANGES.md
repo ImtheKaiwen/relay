@@ -372,3 +372,4 @@ Ajan kabuğu paketli (MSIX) Claude uygulamasının alt süreci olduğundan `%APP
 - Ses oturumu ekranların üstüne taşındı: Ayarlar ve tema değişimi mikrofonu kapatmaz.
 - Rapor ve gerçek ekran görüntüleri: `documents/WP05C_VISUAL_QUALITY.md`. **Merge, kullanıcının görsel onayını bekler.** Gerçek mikrofon/ücretli oturum testleri NOT_TESTED.
 - **R1 görsel cila:** yerel Inter (OFL), yeni header ve sahne kompozisyonu, hacimli monochrome orb, büyük voice dock, okunabilir görev/etkinlik/onay görünümü, gruplu Ayarlar ve model kartları; bildirim header içinde (hiçbir kontrolü örtmez). Orb kare hızı sınırlı, boşta çizim yok. Arka uç değişmedi.
+- **R2 çalışma alanı:** daraltılabilir shadcn Sidebar, sayfa kaydı (Garaj, Görevler, Konuşmalar, Etkinlik, Ayarlar), isteğe bağlı boyutlandırılabilir transkript paneli, her sayfada Voice Dock ve global onay kartı; Toast'a eylem ve yığın. Tek oturum denetleyicisi ve arka uç değişmedi.

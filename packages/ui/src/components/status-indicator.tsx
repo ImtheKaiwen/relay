@@ -15,7 +15,7 @@ export function StatusIndicator({ tone, label }: { tone: StatusTone; label: stri
   return (
     <span data-slot="status" role="status" className="inline-flex items-center gap-2 text-sm">
       <span aria-hidden="true" className={cn("size-2 rounded-full", DOT[tone])} />
-      {label}
+      <span data-slot="status-label">{label}</span>
     </span>
   );
 }

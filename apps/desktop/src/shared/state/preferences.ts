@@ -93,3 +93,38 @@ export function saveAudioPrefs(prefs: AudioPrefs): void {
     /* storage unavailable: choices only last for this run */
   }
 }
+
+/** Window layout choices (no content). Separate key, so older preferences stay untouched. */
+export interface LayoutPrefs {
+  sidebarOpen: boolean;
+  panelOpen: boolean;
+  panelWidth: number;
+}
+
+const LAYOUT_KEY = "relay.layout.v1";
+
+/** First run: a wide window gets the labelled sidebar, a small one the icon rail. */
+export function loadLayout(windowWidth: number): LayoutPrefs {
+  const defaults: LayoutPrefs = { sidebarOpen: windowWidth >= 1200, panelOpen: false, panelWidth: 352 };
+  try {
+    const raw = window.localStorage.getItem(LAYOUT_KEY);
+    if (!raw) return defaults;
+    const value = JSON.parse(raw) as Record<string, unknown>;
+    const width = typeof value.panelWidth === "number" && Number.isFinite(value.panelWidth) ? value.panelWidth : 352;
+    return {
+      sidebarOpen: typeof value.sidebarOpen === "boolean" ? value.sidebarOpen : defaults.sidebarOpen,
+      panelOpen: value.panelOpen === true,
+      panelWidth: Math.min(560, Math.max(280, Math.round(width))),
+    };
+  } catch {
+    return defaults;
+  }
+}
+
+export function saveLayout(layout: LayoutPrefs): void {
+  try {
+    window.localStorage.setItem(LAYOUT_KEY, JSON.stringify(layout));
+  } catch {
+    /* storage unavailable: the layout only lasts for this run */
+  }
+}

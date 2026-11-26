@@ -5,11 +5,11 @@ import { EMOTION_CONSENT_VERSION } from "../features/settings/Settings";
 import { Splash } from "../features/splash/Splash";
 import { createHostClient, type DesktopHostClient } from "../shared/api/hostClient";
 import { loadPreferences, type Preferences, savePreferences } from "../shared/state/preferences";
-import { Shell } from "./Shell";
+import { Shell, type ShellRoute } from "./Shell";
 import { useRuntime } from "./useRuntime";
 import { useTheme } from "./useTheme";
 
-export type Route = "splash" | "onboarding" | "apiKey" | "model" | "live" | "settings";
+export type Route = "splash" | "onboarding" | ShellRoute;
 
 export function App({ host: injectedHost }: { host?: DesktopHostClient }) {
   const host = useMemo(() => injectedHost ?? createHostClient(), [injectedHost]);
@@ -31,7 +31,7 @@ export function App({ host: injectedHost }: { host?: DesktopHostClient }) {
     const current = loadPreferences();
     if (!current.onboardingCompleted) setRoute("onboarding");
     else if (!current.model) setRoute("model");
-    else setRoute("live");
+    else setRoute("garage");
   }, []);
 
   // Apply the user's emotion opt-in (onboarding, or the last Settings choice) whenever the runtime

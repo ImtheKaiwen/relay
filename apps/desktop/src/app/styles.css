@@ -222,7 +222,11 @@ label.row input {
 
 /* ---------------------------------------------------------------- dashboard content */
 .orb-status,
-[data-slot="dock-detail"] p {
+[data-slot="dock-detail"] p,
+[data-slot="workspace-title"],
+[data-slot="workspace-page"] p,
+[data-slot="conversation"] p,
+[data-slot="panel-title"] {
   margin: 0;
 }
 .dock-mic {
@@ -462,53 +466,43 @@ label.row.option-off {
 
 /* ---------------------------------------------------------------- settings */
 .settings {
-  display: grid;
-  grid-template-columns: 14rem minmax(0, 44rem);
-  justify-content: center;
-  align-items: start;
-  gap: 3rem;
-  padding-top: 0;
-  scroll-padding-top: var(--kw-space-24);
+  width: min(100%, 52rem);
+  margin: 0 auto;
+  padding: 0 var(--kw-space-24) 4rem;
 }
+/* The app has the sidebar; the settings groups are reached from a sticky row of chips. */
 .settings-nav {
   position: sticky;
   top: 0;
-  padding-top: 2rem;
-}
-.settings-nav h1 {
-  margin: 0 0 var(--kw-space-16);
-  padding-left: var(--kw-space-12);
-  font-size: 1.75rem;
-  letter-spacing: -0.025em;
+  z-index: 10;
+  padding: var(--kw-space-12) 0;
+  background: var(--background);
 }
 .settings-nav ul {
   display: flex;
-  flex-direction: column;
-  gap: var(--kw-space-4);
+  flex-wrap: wrap;
+  gap: var(--kw-space-8);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .settings-nav .btn {
-  width: 100%;
-  text-align: left;
-  padding: var(--kw-space-8) var(--kw-space-12);
-  color: var(--muted-foreground);
-}
-.settings-nav .btn:hover {
-  color: var(--foreground);
+  min-height: 2rem;
+  padding: 0 var(--kw-space-12);
+  border-color: var(--border);
+  border-radius: 999px;
 }
 .settings-content {
   display: flex;
   flex-direction: column;
   gap: 2.5rem;
-  padding: 2rem 0 4rem;
+  padding-top: var(--kw-space-16);
 }
 .settings-group {
   display: flex;
   flex-direction: column;
   gap: var(--kw-space-12);
-  scroll-margin-top: var(--kw-space-24);
+  scroll-margin-top: 4.5rem;
 }
 .settings-group > h2 {
   margin: 0;
@@ -543,49 +537,65 @@ label.row.option-off {
   background: var(--elevated);
   font-weight: 600;
 }
-@media (max-width: 899px) {
-  .settings {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
+
+/* ---------------------------------------------------------------- workspace */
+.garage {
+  position: relative;
+  height: 100%;
+  min-height: 14rem;
+  padding: var(--kw-space-12) var(--kw-space-12) var(--kw-space-8);
+}
+.garage-empty {
+  align-items: center;
+  text-align: center;
+}
+.recovery-slot {
+  flex: none;
+  padding: var(--kw-space-12) var(--kw-space-16) 0;
+}
+.composer {
+  display: flex;
+  gap: var(--kw-space-8);
+}
+.composer .input {
+  flex: 1;
+  min-width: 0;
+}
+.badge-short {
+  display: none;
+}
+@container header (max-width: 46rem) {
+  .badge-long {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
-  .settings-nav {
-    position: static;
+  .badge-short {
+    display: inline;
   }
-  .settings-nav ul {
-    flex-direction: row;
-    flex-wrap: wrap;
-  }
-  .settings-nav .btn {
-    width: auto;
-  }
+}
+.note-warning {
+  border-left-color: var(--warning);
+  color: var(--warning);
 }
 
 /* ---------------------------------------------------------------- approval and emotion */
-.approval-target {
+[data-slot="approval"] p,
+[data-slot="approval"] h2 {
   margin: 0;
 }
-.approval-target dt {
+.approval-due {
   font-size: var(--kw-type-caption-size);
-  color: var(--subtle-foreground);
+  color: var(--muted-foreground);
 }
-.approval-target dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-.approval-target .approval-title {
-  font-size: 1.0625rem;
-  font-weight: 600;
-}
-[data-slot="approval"] p {
-  margin: 0;
-}
-.approval-actions {
+.emotion-line {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
   gap: var(--kw-space-8);
-}
-.approval-actions > :first-child {
-  flex: 1;
+  min-width: 0;
 }
 .card.emotion-card {
   display: flex;

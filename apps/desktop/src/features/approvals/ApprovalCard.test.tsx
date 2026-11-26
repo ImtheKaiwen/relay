@@ -20,11 +20,11 @@ describe("ApprovalCard", () => {
     render(<ApprovalCard approval={approval} onDecide={onDecide} />);
     expect(screen.getByText("<img src=x onerror=alert(1)>")).toBeInTheDocument();
     expect(document.querySelector("img")).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Yalnız bu kez izin ver" }));
+    await userEvent.click(screen.getByRole("button", { name: "İzin ver" }));
     expect(onDecide).toHaveBeenCalledWith(approval, "approve");
     // No optimistic success: buttons stay disabled, a pending note is shown.
     expect(screen.getByText("Karar gönderildi, sonuç bekleniyor…")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Yalnız bu kez izin ver" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "İzin ver" })).toBeDisabled();
   });
 
   it("focuses deny by default and treats Escape as deny", async () => {
@@ -38,9 +38,9 @@ describe("ApprovalCard", () => {
   it("re-enables after a refused decision and shows a safe error", async () => {
     const onDecide = vi.fn().mockResolvedValue("APPROVAL_BINDING_MISMATCH");
     render(<ApprovalCard approval={approval} onDecide={onDecide} />);
-    await userEvent.click(screen.getByRole("button", { name: "Yalnız bu kez izin ver" }));
+    await userEvent.click(screen.getByRole("button", { name: "İzin ver" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("İzin bu isteğe ait değil");
-    expect(screen.getByRole("button", { name: "Yalnız bu kez izin ver" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "İzin ver" })).toBeEnabled();
   });
 
   it("cannot approve once expired", () => {
@@ -50,6 +50,6 @@ describe("ApprovalCard", () => {
         onDecide={vi.fn()}
       />,
     );
-    expect(screen.getByRole("button", { name: "Yalnız bu kez izin ver" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "İzin ver" })).toBeDisabled();
   });
 });

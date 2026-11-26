@@ -1,8 +1,8 @@
-import { Check, Clock, ListTodo, type LucideIcon, MessagesSquare, ShieldAlert, TriangleAlert, Waypoints, X } from "lucide-react";
-import { type ComponentProps, useEffect, useRef } from "react";
+import { Check, Clock, ListTodo, type LucideIcon, MessagesSquare, TriangleAlert, Waypoints, X } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { cn } from "../lib/utils";
 
-/* Presentation of tasks, agent activity, transcript and the approval frame. State is told by icon,
+/* Presentation of tasks, agent activity and transcript. State is told by icon,
    shape and words; colour appears only on failures. Data and rules stay with the caller. Nothing
    in the task list looks like a control: it cannot edit, complete or delete anything. */
 
@@ -190,11 +190,11 @@ export function Transcript({
   }, [lines]);
 
   return (
-    <section data-slot="transcript" aria-label={label}>
+    <section data-slot="transcript" aria-label={label} className="flex min-h-0 flex-1 flex-col">
       <div
         ref={box}
         data-slot="transcript-lines"
-        className="flex max-h-[24rem] flex-col gap-3 overflow-auto"
+        className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto"
         aria-live="polite"
         onScroll={(event) => {
           const el = event.currentTarget;
@@ -226,24 +226,6 @@ export function Transcript({
           </div>
         ))}
       </div>
-    </section>
-  );
-}
-
-/** The one-time approval: clearly set apart, without colour and without drowning the screen. */
-export function ApprovalFrame({ className, children, ...props }: ComponentProps<"section">) {
-  return (
-    <section
-      data-slot="approval"
-      className={cn("relative flex flex-col gap-3 overflow-hidden rounded-xl border border-input bg-elevated py-4 pr-4 pl-5 text-sm shadow-md", className)}
-      {...props}
-    >
-      <span data-slot="approval-edge" aria-hidden="true" className="absolute inset-y-0 left-0 w-1 bg-foreground" />
-      <span data-slot="approval-kicker" aria-hidden="true" className="inline-flex items-center gap-2 text-xs font-medium text-muted-foreground">
-        <ShieldAlert className="size-4" />
-        Onayınız olmadan işlem yapılmaz
-      </span>
-      {children}
     </section>
   );
 }

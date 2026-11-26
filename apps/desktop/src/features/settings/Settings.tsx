@@ -97,9 +97,8 @@ export function Settings({
   };
 
   return (
-    <div className="page settings">
-      <nav className="settings-nav" aria-label={tr.settings.title}>
-        <h1>{tr.settings.title}</h1>
+    <div className="settings">
+      <nav className="settings-nav" aria-label="Ayar bölümleri">
         <ul>
           {GROUPS.map(([id, label]) => (
             <li key={id}>
