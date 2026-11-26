@@ -36,9 +36,12 @@ body {
   line-height: var(--kw-type-body-line);
 }
 
-button,
-input,
-select {
+/* Shared components (data-slot) style themselves through Tailwind utilities, which live in a
+   layer; an unlayered element rule would override them. :where() keeps the original element
+   specificity so classes such as .btn-primary still win. */
+button:where(:not([data-slot])),
+input:where(:not([data-slot])),
+select:where(:not([data-slot])) {
   font: inherit;
   color: inherit;
 }

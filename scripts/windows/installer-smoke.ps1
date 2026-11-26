@@ -10,11 +10,16 @@
   Path to Relay_*_x64-setup.exe
 .PARAMETER KeepRunningCheck
   Also start Relay.exe, then uninstall while it runs.
+.PARAMETER CheckNoDebugPort
+  Start the installed app with a WebView2 debugging switch in the environment and verify that the
+  shipped build drops it. Starting the app reads the Windows credential of the current user: use it
+  on a clean machine (CI), not next to a real Relay profile.
 #>
 param(
   [Parameter(Mandatory)][string]$Installer,
   [switch]$KeepRunningCheck,
   [switch]$ExpectBundledModel,
+  [switch]$CheckNoDebugPort,
   [int]$StepTimeoutSec = 180
 )
 $ErrorActionPreference = 'Stop'
@@ -81,6 +86,27 @@ if ($ExpectBundledModel) {
 } elseif (Test-Path $modelDir) { Fail 'model-less installer unexpectedly contains the emotion model' }
 $size = (Get-ChildItem $installDir -Recurse -File | Measure-Object Length -Sum).Sum
 Write-Host ("installed size: {0:N1} MiB" -f ($size / 1MB))
+
+if ($CheckNoDebugPort) {
+  Write-Host '== shipped build must not accept a WebView2 debugging switch'
+  $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9341'
+  $app = Start-Process (Join-Path $installDir 'relay-desktop.exe') -PassThru
+  $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = $null
+  $views = @()
+  $deadline = (Get-Date).AddSeconds(60)
+  while ((Get-Date) -lt $deadline -and $views.Count -eq 0) {
+    Start-Sleep -Milliseconds 700
+    $views = @(Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" |
+      Where-Object { $_.ParentProcessId -eq $app.Id })
+  }
+  if ($views.Count -eq 0) { Fail 'no WebView2 process appeared, the debugging check proves nothing' }
+  Start-Sleep -Seconds 3
+  if ($views | Where-Object { $_.CommandLine -match 'remote-debugging-port' }) { Fail 'WebView2 received the debugging switch' }
+  if (Get-NetTCPConnection -LocalPort 9341 -State Listen -ErrorAction SilentlyContinue) { Fail 'debugging port 9341 is listening' }
+  Write-Host ("webview processes checked: {0}" -f $views.Count)
+  Stop-Process -Id $app.Id -Force -Confirm:$false
+  $null = Wait-Gone { Relay-Procs }
+}
 
 if ($KeepRunningCheck) {
   Write-Host '== uninstall while the app is running'

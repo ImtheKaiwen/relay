@@ -4,7 +4,10 @@
 
 use crate::security::is_plausible_openai_key;
 
-const SERVICE: &str = "app.relay.desktop";
+/// The shipped application's identifier; also the vault service name. Only a build that runs
+/// under this identifier, and is not the UI lab, may touch the user's stored key.
+pub const PRODUCTION_IDENTIFIER: &str = "app.relay.desktop";
+const SERVICE: &str = PRODUCTION_IDENTIFIER;
 const ACCOUNT: &str = "openai-api-key";
 
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
@@ -25,6 +28,40 @@ pub trait CredentialStore: Send + Sync {
     fn save(&self, secret: &str) -> Result<(), VaultError>;
     fn load(&self) -> Result<Option<String>, VaultError>;
     fn delete(&self) -> Result<(), VaultError>;
+}
+
+/// Why a process may or may not use the OS vault.
+pub fn vault_allowed(identifier: &str, ui_lab: bool) -> bool {
+    !ui_lab && identifier == PRODUCTION_IDENTIFIER
+}
+
+/// The store for this process: the OS vault for the shipped application, otherwise an empty one.
+/// A different Tauri identifier alone is not a protection (the service name is fixed), and a UI
+/// lab build is refused even under the production identifier.
+pub fn store_for(identifier: &str, ui_lab: bool) -> std::sync::Arc<dyn CredentialStore> {
+    if vault_allowed(identifier, ui_lab) {
+        std::sync::Arc::new(OsCredentialStore)
+    } else {
+        std::sync::Arc::new(DisabledCredentialStore)
+    }
+}
+
+/// Test and lab builds: holds no key, never opens the OS vault, and never pretends to save or
+/// delete anything.
+pub struct DisabledCredentialStore;
+
+impl CredentialStore for DisabledCredentialStore {
+    fn save(&self, _secret: &str) -> Result<(), VaultError> {
+        Err(VaultError::Store)
+    }
+
+    fn load(&self) -> Result<Option<String>, VaultError> {
+        Ok(None)
+    }
+
+    fn delete(&self) -> Result<(), VaultError> {
+        Err(VaultError::Store)
+    }
 }
 
 pub struct OsCredentialStore;
@@ -81,6 +118,46 @@ mod tests {
         // exercised by the manual smoke test documented in 07.
         assert!(store.save("sk-proj-abcdefghijklmnopqrstuvwxyz").is_ok());
         assert!(store.delete().is_ok());
+    }
+
+    #[test]
+    fn only_the_shipped_application_may_open_the_vault() {
+        assert!(vault_allowed(PRODUCTION_IDENTIFIER, false));
+        assert!(!vault_allowed(PRODUCTION_IDENTIFIER, true), "UI lab");
+        assert!(
+            !vault_allowed("app.relay.csptest", false),
+            "test identifier"
+        );
+        assert!(!vault_allowed("app.relay.csptest", true));
+        assert!(!vault_allowed("", false));
+    }
+
+    #[test]
+    fn disabled_store_holds_nothing_and_never_pretends_success() {
+        for store in [
+            store_for("app.relay.csptest", false),
+            store_for(PRODUCTION_IDENTIFIER, true),
+        ] {
+            assert_eq!(store.load(), Ok(None));
+            assert_eq!(
+                store.save("sk-proj-abcdefghijklmnopqrstuvwxyz"),
+                Err(VaultError::Store)
+            );
+            assert_eq!(store.delete(), Err(VaultError::Store));
+        }
+    }
+
+    /// Runs only in `cargo test --features ui-lab`: the lab build cannot reach the vault even
+    /// when it is configured with the production identifier.
+    #[cfg(feature = "ui-lab")]
+    #[test]
+    fn ui_lab_build_is_refused_under_every_identifier() {
+        assert!(!vault_allowed(
+            PRODUCTION_IDENTIFIER,
+            cfg!(feature = "ui-lab")
+        ));
+        let store = store_for(PRODUCTION_IDENTIFIER, cfg!(feature = "ui-lab"));
+        assert_eq!(store.load(), Ok(None));
     }
 
     #[test]

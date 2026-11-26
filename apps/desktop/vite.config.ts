@@ -1,10 +1,12 @@
 /// <reference types="vitest/config" />
+import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 // Tauri dev server: fixed port, no LAN exposure (04 §4).
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), tailwindcss()],
+  define: { __RELAY_UI_LAB__: JSON.stringify(process.env.VITE_UI_LAB === "1") },
   clearScreen: false,
   server: {
     host: "localhost",

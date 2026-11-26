@@ -189,3 +189,6 @@ Kullanıcı için iki farklı anahtar: (a) `Duygu analizini etkinleştir`, (b) `
 - Kaldırma: yönetilen model dosyaları kurulum klasörüyle birlikte silinir; kullanıcı verisi (`%APPDATA%\app.relay.desktop`: ayar, veritabanı) mevcut politika gereği korunur; API anahtarı Credential Manager'da kalır.
 
 - **Tanılama izi (WP-04.4):** veri klasöründeki tek log `diagnostics.log`’dur (≤256 KB, bir yedek). Yalnız sabit alan adları ve kimlik biçimli değerler: sağlayıcı/model, araç adı, hat aşaması, onay durumu, hata kodu, sayaçlar ve görev veritabanının yolu. Konuşma, transkript, görev başlığı, araç argümanı, duygu sonucu ve anahtar yazılmaz.
+
+- **Stil nonce (WP-05B):** release CSP değişmedi (`style-src 'self'`; `unsafe-inline`/`unsafe-eval` yok). Çalışma anında `<style>` oluşturan arayüz kitaplıklarına Tauri'nin yükleme başına ürettiği nonce verilir (`packages/ui/src/csp/nonce.ts`). Nonce alamayan kitaplık eklenmez (Sonner bu yüzden reddedildi). Doğrulama: `scripts/windows/csp_probe.py`.
+- **Probe/test yalıtımı (WP-05B):** kimlik kasası yalnız yayınlanan uygulama kimliğinde açılır; `ui-lab` derlemesinde kasa, sidecar ve ücretli sağlayıcı yoktur ve lab ön yüzü bu özellik olmadan derlenmez. Yayınlanan sürüm WebView2 tarayıcı anahtarlarını ortamdan siler.
