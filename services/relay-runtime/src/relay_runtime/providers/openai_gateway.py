@@ -247,11 +247,14 @@ class GatewaySemanticProvider:
                 speaker=event.role, text_delta=event.text, revision=self._revision
             )
         if isinstance(event, ResponseLifecycleEvent):
+            limit = self._max_backend_responses
             if event.phase == "started":
                 self.backend_responses += 1
-                limit = self._max_backend_responses
                 if limit is not None and self.backend_responses > limit:
                     return ProviderFailure(code="BACKEND_BUDGET_EXCEEDED", recoverable=False)
+            elif limit is not None and self.backend_responses >= limit:
+                # The last allowed response finished: close before another one can start.
+                return ProviderFailure(code="BACKEND_BUDGET_REACHED", recoverable=False)
             if event.phase == "completed":
                 return ResponseDone(status="completed")
             if event.phase == "cancelled":

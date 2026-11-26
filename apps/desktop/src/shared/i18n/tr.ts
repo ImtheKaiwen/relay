@@ -111,7 +111,7 @@ export const tr = {
     deprecated: "Not: Sağlayıcı bu modeli 'deprecated' olarak işaretliyor.",
     noPrice: "Bu model için doğrulanmış fiyat bilgisi yok.",
     backendCost:
-      "Görev istekleri ayrıca bir arka plan modeline (gpt-6-luna) devredilir ve token başına ek ücretlendirilir; aşağıdaki tahmin yalnız ses oturumunu kapsar. Oturum başına en fazla 12 arka plan yanıtı; süre veya bu sınır dolunca bağlantı kapanır.",
+      "Görev istekleri ayrıca bir arka plan modeline (gpt-6-luna) devredilir ve token başına ek ücretlendirilir; aşağıdaki tahmin yalnız ses oturumunu kapsar. Süre dolunca ya da 12. arka plan yanıtı tamamlanınca bağlantı kapanır; kapanış anında sağlayıcının başlattığı bir yanıt yine ücretlendirilebilir.",
     duration: "Süre sınırı (bağlantı otomatik kapanır)",
     estimate: "Tahmini oturum maliyeti",
     noEstimate:

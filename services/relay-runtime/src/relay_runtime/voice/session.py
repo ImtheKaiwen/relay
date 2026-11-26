@@ -86,6 +86,8 @@ class LiveSession:
         self._limit_task: asyncio.Task[None] | None = None
         self._on_stopped = on_stopped
         self._withdrawn_calls: set[str] = set()
+        self._budget_reached = False  # no further backend response may be requested
+        self._budget_stop: asyncio.Task[None] | None = None
 
     # ------------------------------------------------------------------ properties
     @property
@@ -302,6 +304,12 @@ class LiveSession:
                 if event.code == "BACKEND_BUDGET_EXCEEDED":
                     await self.stop("live_limit_reached")
                     return
+                if event.code == "BACKEND_BUDGET_REACHED":
+                    self._budget_reached = True
+                    if not self._tool_tasks:
+                        await self.stop("live_limit_reached")
+                        return
+                    continue  # let the pending approval finish, then stop
                 code = ErrorCode.PROVIDER_UNAVAILABLE
                 if event.code == "responses_validation_failed":
                     code = ErrorCode.TOOL_BACKEND_UNAVAILABLE
@@ -327,7 +335,12 @@ class LiveSession:
         else:
             task = asyncio.create_task(self._handle_tool(event, self.turn_id))
         self._tool_tasks.add(task)
-        task.add_done_callback(self._tool_tasks.discard)
+        task.add_done_callback(self._tool_done)
+
+    def _tool_done(self, task: asyncio.Task[None]) -> None:
+        self._tool_tasks.discard(task)
+        if self._budget_reached and self._active and not self._tool_tasks:
+            self._budget_stop = asyncio.create_task(self.stop("live_limit_reached"))
 
     async def _reject_busy(self, event: ToolCallProposed) -> None:
         await self._provider.submit_tool_result(
@@ -376,7 +389,10 @@ class LiveSession:
                 "tasks.snapshot", {"tasks": (await self._tools.tasks_snapshot())[:50]}, turn_id
             )
             await self._stage(outcome.call_id, outcome.tool_name, "tasks_snapshot_sent")
-        if self._active and outcome.call_id not in self._withdrawn_calls:
+        if self._budget_reached:
+            # Delivering the result would start another paid backend response.
+            await self._stage(outcome.call_id, outcome.tool_name, "result_not_delivered")
+        elif self._active and outcome.call_id not in self._withdrawn_calls:
             delivered = await self._provider.submit_tool_result(
                 outcome.call_id, outcome.provider_output
             )

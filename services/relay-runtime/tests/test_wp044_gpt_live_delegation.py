@@ -356,22 +356,47 @@ async def test_rejected_backend_settings_are_visible_and_tools_are_withdrawn(
     assert harness.session.active, "the voice session stays open"
 
 
+async def _use_up_budget(server: MockLive, count: int) -> None:
+    for index in range(count):
+        response = {"id": f"r{index}"}
+        await server.nested(f"b{index}", {"type": "response.created", "response": response})
+        await server.nested(f"b{index}", {"type": "response.completed", "response": response})
+
+
 @pytest.mark.integration
 @pytest.mark.security
-async def test_backend_response_budget_ends_the_paid_session(
+async def test_session_closes_when_the_last_allowed_backend_response_completes(
     server: MockLive, harness: Harness
 ) -> None:
     server.script_call = False
     harness.speak()
     await until(lambda: server.audio_chunks > 0)
-    for index in range(MAX_BACKEND_RESPONSES_PER_SESSION + 1):
-        await server.nested(
-            f"d{index}", {"type": "response.created", "response": {"id": f"r{index}"}}
-        )
+    await _use_up_budget(server, MAX_BACKEND_RESPONSES_PER_SESSION - 1)
+    await asyncio.sleep(0.1)
+    assert harness.session.active
+    await server.nested("last", {"type": "response.created", "response": {"id": "x"}})
+    await server.nested("last", {"type": "response.completed", "response": {"id": "x"}})
     await until(lambda: not harness.session.active)
-    assert (
-        harness.session.provider_summary()["backend_responses"]
-        == MAX_BACKEND_RESPONSES_PER_SESSION + 1
-    )
+    summary = harness.session.provider_summary()
+    assert summary["backend_responses"] == MAX_BACKEND_RESPONSES_PER_SESSION
     assert any(p.get("reason") == "live_limit_reached" for p in harness.of("session.state"))
-    assert await harness.repo.count() == 0
+
+
+@pytest.mark.integration
+@pytest.mark.security
+async def test_last_response_with_a_call_saves_after_approval_but_requests_no_further_response(
+    server: MockLive, harness: Harness
+) -> None:
+    server.script_call = False
+    harness.speak()
+    await until(lambda: server.audio_chunks > 0)
+    await _use_up_budget(server, MAX_BACKEND_RESPONSES_PER_SESSION - 1)
+    await server.delegate("last", "call_last")
+    requested = await harness.wait_for("approval.requested")
+    await asyncio.sleep(0.1)
+    assert harness.session.active, "the pending approval may still be answered"
+    harness.decide(requested)
+    await until(lambda: not harness.session.active)
+    assert await harness.repo.count() == 1
+    assert harness.of("tasks.snapshot")
+    assert server.of("response.item.create") == [] and server.of("response.create") == []
