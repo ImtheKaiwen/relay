@@ -106,12 +106,19 @@ class LiveSession:
 
     def capabilities(self) -> dict[str, Any]:
         caps = self._provider.descriptor.public()["capabilities"]
+        # A provider can lose tool support mid-session (backend settings rejected).
+        tools = bool(caps["tool_calling"]) and bool(
+            getattr(self._provider, "tools_available", True)
+        )
+        delegated = "delegated_tools" in self._provider.descriptor.notes
         return {
             **caps,
+            "tool_calling": tools,
+            "tool_mode": ("responses_delegation" if delegated else "native") if tools else "none",
             "provider_id": self._provider.descriptor.provider_id,
             "verification": self._provider.descriptor.verification,
             "audio": {"format": "pcm16le", "sample_rate_hz": SAMPLE_RATE_HZ, "frame_ms": 20},
-            "tools": list(self._tools.tool_names) if caps["tool_calling"] else [],
+            "tools": list(self._tools.tool_names) if tools else [],
         }
 
     async def _state(self, state: str, reason: str | None = None) -> None:
@@ -284,15 +291,26 @@ class LiveSession:
             elif isinstance(event, ResponseDone):
                 await self._state("listening")
             else:  # ProviderFailure
+                if event.code == "BACKEND_BUDGET_EXCEEDED":
+                    await self.stop("live_limit_reached")
+                    return
+                code = ErrorCode.PROVIDER_UNAVAILABLE
+                if event.code == "responses_validation_failed":
+                    code = ErrorCode.TOOL_BACKEND_UNAVAILABLE
+                elif event.code == "backend_response_failed":
+                    code = ErrorCode.TOOL_FAILED
+                logger.warning("provider reported error code %s", event.code[:64])
                 await self._emit(
                     "error.public",
                     {
-                        "code": ErrorCode.PROVIDER_UNAVAILABLE.value,
+                        "code": code.value,
                         "recoverable": event.recoverable,
-                        "message_key": "error.PROVIDER_UNAVAILABLE",
+                        "message_key": f"error.{code.value}",
                     },
                     self.turn_id,
                 )
+                if code is ErrorCode.TOOL_BACKEND_UNAVAILABLE:
+                    await self._state("listening", "tool_backend_rejected")  # new capabilities
 
     def _spawn_tool(self, event: ToolCallProposed) -> None:
         if len(self._tool_tasks) >= MAX_CONCURRENT_TOOL_CALLS:

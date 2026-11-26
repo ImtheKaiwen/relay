@@ -6,7 +6,7 @@
     "provider_id": "openai-realtime-gateway",
     "model_id": "gpt-realtime",
     "live_consent": {
-      "notice_version": "live-cost-v1",
+      "notice_version": "live-cost-v2",
       "max_duration_s": 60,
       "skip_limit": true
     }

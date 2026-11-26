@@ -90,6 +90,16 @@ class TasksRepository:
                     raise
 
     # ------------------------------------------------------------------ sync core
+    def _exists_sync(self, owner_id: str, task_id: str) -> bool:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT 1 FROM tasks WHERE owner_id = ? AND task_id = ?", (owner_id, task_id)
+            ).fetchone()
+        return row is not None
+
+    async def exists(self, owner_id: str, task_id: str) -> bool:
+        return await asyncio.to_thread(self._exists_sync, owner_id, task_id)
+
     def _add_sync(
         self,
         *,

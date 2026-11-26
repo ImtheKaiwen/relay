@@ -201,7 +201,7 @@ async def test_full_fake_provider_flow_over_websocket(
     assert all(p["selectable"] is False for p in live), "live disabled by default options"
     assert all(p["unavailable_reason"] == "LIVE_DISABLED" for p in live)
     caps = {p["provider_id"]: p["capabilities"]["tool_calling"] for p in live}
-    assert caps == {"openai-realtime-gateway": True, "openai-gpt-live-gateway": False}
+    assert caps == {"openai-realtime-gateway": True, "openai-gpt-live-gateway": True}
     assert all(p["live_limits"]["remaining_live_sessions"] == 3 for p in live)
     assert all(p["pricing"] and p["pricing"][0]["source_url"].startswith("https://") for p in live)
 

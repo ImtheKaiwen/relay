@@ -445,7 +445,10 @@
                   "audio_output_per_1m_tokens",
                   "text_input_per_1m_tokens",
                   "text_output_per_1m_tokens",
-                  "active_session_per_minute"
+                  "active_session_per_minute",
+                  "backend_input_per_1m_tokens",
+                  "backend_cached_input_per_1m_tokens",
+                  "backend_output_per_1m_tokens"
                 ]
               },
               "usd": { "type": "number", "minimum": 0 }

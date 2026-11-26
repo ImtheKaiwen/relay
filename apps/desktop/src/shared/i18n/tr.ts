@@ -103,10 +103,15 @@ export const tr = {
       text_input_per_1m_tokens: "Metin girişi / 1M token",
       text_output_per_1m_tokens: "Metin çıkışı / 1M token",
       active_session_per_minute: "Aktif oturum / dakika",
+      backend_input_per_1m_tokens: "Arka plan modeli girdi / 1M token",
+      backend_cached_input_per_1m_tokens: "Arka plan modeli önbellekli girdi / 1M token",
+      backend_output_per_1m_tokens: "Arka plan modeli çıktı / 1M token",
     },
     source: "Kaynak",
     deprecated: "Not: Sağlayıcı bu modeli 'deprecated' olarak işaretliyor.",
     noPrice: "Bu model için doğrulanmış fiyat bilgisi yok.",
+    backendCost:
+      "Görev istekleri ayrıca bir arka plan modeline (gpt-6-luna) devredilir ve token başına ek ücretlendirilir; aşağıdaki tahmin yalnız ses oturumunu kapsar. Oturum başına en fazla 12 arka plan yanıtı; süre veya bu sınır dolunca bağlantı kapanır.",
     duration: "Süre sınırı (bağlantı otomatik kapanır)",
     estimate: "Tahmini oturum maliyeti",
     noEstimate:
@@ -163,7 +168,9 @@ export const tr = {
       result_not_delivered: "Sonuç modele iletilemedi",
     } as Record<string, string>,
     noToolsNotice:
-      "Bu model (GPT-Live) görev ekleme/listeleme araçlarını desteklemiyor. Asistan “eklendi” dese bile hiçbir görev kaydedilmez. Görev için oturumu durdurup gpt-realtime modelini seçin.",
+      "Bu oturumda görev araçları kullanılamıyor. Asistan “eklendi” dese bile hiçbir görev kaydedilmez. Görev için oturumu durdurup gpt-realtime modelini seçebilirsiniz.",
+    delegationNotice:
+      "Görevler arka plan modeline devredilir. Bu yol gerçek bir oturumda henüz doğrulanmadı: bir görevin eklendiğini yalnız aşağıdaki araç aktivitesi ve Görevler listesi gösterir.",
   },
   approval: {
     title: "İzin isteği",
@@ -358,6 +365,8 @@ export const tr = {
     RUNTIME_UNAVAILABLE: "Yerel runtime çalışmıyor.",
     LIVE_CONSENT_REQUIRED: "Canlı test için maliyet onayı ve süre sınırı gerekli.",
     LIVE_LIMIT_REACHED: "Bu açılışta canlı test hakkı doldu. Uygulamayı yeniden başlatın.",
+    TOOL_BACKEND_UNAVAILABLE:
+      "Görev araçları bu oturumda açılamadı: sağlayıcı arka plan model ayarlarını reddetti (model erişimi olmayabilir). Sesli görüşme sürüyor, görev kaydedilmez.",
     default: "Beklenmeyen bir hata oluştu.",
   } as Record<string, string>,
 } as const;

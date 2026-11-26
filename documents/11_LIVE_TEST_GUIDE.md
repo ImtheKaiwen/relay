@@ -8,7 +8,7 @@
 
 ## 1. Başlamadan
 
-- **Hangi model:** araç (tool) testi için doğrulanmış tek seçenek `gpt-realtime`'dır (resmi belgelerde function calling sözleşmesi var; WP-02'de mock'ta doğrulandı). GPT-Live için function calling belgelenmemiştir, bu yüzden araç testinde kullanmayın; yalnız sesli konuşma denemesi için uygundur.
+- **Hangi model:** `gpt-realtime` sesli görev eklemede kullanıcı tarafından doğrulandı. GPT-Live görevleri Responses delegation ile yapar (WP-04.4); yalnız mock doğrulandı, gerçek oturumda henüz **NOT_VERIFIED**.
 - Kulaklık takın. Hoparlörden gelen asistan sesi mikrofona geri dönüp konuşmayı kendi kendine kesebilir; tarayıcı yankı engelleme her donanımda bunu önleyemez.
 - OpenAI hesabınızda kullanım limiti (usage limit) tanımlayın. Relay'in süre sınırı yaklaşık bir korumadır, faturalandırma garantisi değildir.
 - Bakiyeniz düşükse (ör. ~1,50 USD) ilk testte **15 sn** seçin. Tahmini maliyet gerçek faturalandırma üst sınırı **değildir**; `gpt-realtime` için dakika başı tahmin gösterilemez (OpenAI ses-token oranını belgelemiyor).
@@ -24,7 +24,7 @@
    | Model | Ses | Görev ekleme (araç) | Fiyat |
    |---|---|---|---|
    | `gpt-realtime` | var | var | 1M ses token başına: giriş $32, çıkış $64 (resmi sayfa, 2026-11-23) |
-   | `gpt-live-1` / `gpt-live-1.1` | var | yok | aktif oturum $0.05/dk |
+   | `gpt-live-1` / `gpt-live-1.1` | var | delegation (canlıda doğrulanmadı) | aktif oturum $0.05/dk + `gpt-6-luna` token ($0.10 girdi / $0.50 çıktı, 1M) |
 
    - `gpt-realtime` için dakika başına tahmin gösterilmez, çünkü OpenAI dakika başına ses token oranını belgelemiyor.
    - OpenAI `gpt-realtime`'ı "Deprecated" olarak işaretliyor.

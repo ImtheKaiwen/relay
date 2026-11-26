@@ -6,7 +6,7 @@ import { decodeEvent } from "../../shared/api/contracts";
 import { estimateUsd, LiveTestConsent } from "./LiveTestConsent";
 
 const limits = {
-  notice_version: "live-cost-v1",
+  notice_version: "live-cost-v2",
   default_max_duration_s: 60,
   min_max_duration_s: 15,
   max_duration_s: 120,
@@ -66,6 +66,20 @@ const realtime: CatalogProvider = {
 };
 
 describe("LiveTestConsent", () => {
+  it("discloses the separately billed delegation backend for GPT-Live only", () => {
+    const delegated: CatalogProvider = {
+      ...gptLive,
+      pricing: gptLive.pricing?.map((p) => ({ ...p, notes: ["billed_per_second", "backend_tokens_billed_separately"] })) ?? null,
+    };
+    const { unmount } = render(
+      <LiveTestConsent provider={delegated} modelId="gpt-live-1" disabled={false} onStart={vi.fn()} />,
+    );
+    expect(screen.getByTestId("backend-cost-notice")).toHaveTextContent(/ek ücretlendirilir.*yalnız ses oturumunu/);
+    unmount();
+    render(<LiveTestConsent provider={realtime} modelId="gpt-realtime" disabled={false} onStart={vi.fn()} />);
+    expect(screen.queryByTestId("backend-cost-notice")).toBeNull();
+  });
+
   it("requires explicit acknowledgement and sends the chosen duration limit", async () => {
     const onStart = vi.fn();
     render(<LiveTestConsent provider={gptLive} modelId="gpt-live-1" disabled={false} onStart={onStart} />);
@@ -75,7 +89,7 @@ describe("LiveTestConsent", () => {
     await userEvent.selectOptions(screen.getByRole("combobox"), "30");
     await userEvent.click(screen.getByRole("checkbox"));
     await userEvent.click(start);
-    expect(onStart).toHaveBeenCalledWith({ notice_version: "live-cost-v1", max_duration_s: 30 });
+    expect(onStart).toHaveBeenCalledWith({ notice_version: "live-cost-v2", max_duration_s: 30 });
     expect(screen.getByText(/faturalandırma garantisi değildir/)).toBeInTheDocument();
     expect(screen.getByText(/2026-11-23/)).toBeInTheDocument();
   });

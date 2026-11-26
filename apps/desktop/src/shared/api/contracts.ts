@@ -69,7 +69,10 @@ export type PriceLabel =
   | "audio_output_per_1m_tokens"
   | "text_input_per_1m_tokens"
   | "text_output_per_1m_tokens"
-  | "active_session_per_minute";
+  | "active_session_per_minute"
+  | "backend_input_per_1m_tokens"
+  | "backend_cached_input_per_1m_tokens"
+  | "backend_output_per_1m_tokens";
 
 /** Source-dated official price record (never guessed; see runtime providers/pricing.py). */
 export interface ModelPricing {

@@ -10,7 +10,7 @@ dependencies = [
     "kaiwen-agent==0.8.0b1",
     # Gateway semantic/tool side channel (ADR-0008) is not on PyPI yet: pinned to an
     # exact, CI-tested commit of the upstream PR (never a moving branch).
-    "kaiwen-gateway[openai] @ git+https://github.com/ImtheKaiwen/kaiwen-gateway@066440462d26c4de42c1eaab48d3200c2a4bfe03",
+    "kaiwen-gateway[openai] @ git+https://github.com/ImtheKaiwen/kaiwen-gateway@22e9019c9e9e16c67f4c3fc9d3ad6725a4ccd0d7",
     "pydantic>=2.10,<3",
     # Local authenticated loopback WebSocket server (UI <-> runtime).
     "websockets>=15,<16",

@@ -249,7 +249,7 @@ Bu `manifest` **örnektir; üretimde null/boş/PLACEHOLDER kabul edilmez**. Form
 | `session.start` | `live_consent?: { notice_version: "live-cost-vN", max_duration_s: 15..120 }` alanı eklendi. Canlı provider için zorunludur; ek alanlar reddedilir. |
 | `catalog.snapshot.providers[]` | `pricing: null \| ModelPricing[]` eklendi. Her kayıtta `source_url` yalnız `https://developers.openai.com/` veya `https://platform.openai.com/`, `retrieved_on` ise `YYYY-MM-DD` biçiminde olabilir. Yalnız süreye göre faturalanan modellerde `estimate_usd_per_minute` dolar. |
 | `catalog.snapshot.providers[]` | `live_limits` eklendi: `notice_version`, varsayılan/min/maks süre, `warn_threshold_usd`, açılış başına oturum ve kalan hak. |
-| Hata kodları | `LIVE_CONSENT_REQUIRED`, `LIVE_LIMIT_REACHED` |
+| Hata kodları | `LIVE_CONSENT_REQUIRED`, `LIVE_LIMIT_REACHED`, `TOOL_BACKEND_UNAVAILABLE` (WP-04.4: sağlayıcı delegation arka plan ayarlarını reddetti) |
 | `session.state.reason` | `live_limit_reached` (süre doldu, bağlantı kapatıldı) |
 | Kontrol kanalı (`relay-control/1`) | `bootstrap.allow_unverified_live` → `allow_live` olarak yeniden adlandırıldı. Host ve runtime aynı commit'te güncellendi. |
 

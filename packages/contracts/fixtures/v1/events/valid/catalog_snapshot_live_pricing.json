@@ -43,7 +43,7 @@
         "selectable": true,
         "unavailable_reason": null,
         "live_limits": {
-          "notice_version": "live-cost-v1",
+          "notice_version": "live-cost-v2",
           "default_max_duration_s": 60,
           "min_max_duration_s": 15,
           "max_duration_s": 120,

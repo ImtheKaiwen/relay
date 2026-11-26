@@ -19,7 +19,7 @@ from typing import Any, Final, Literal
 PRICING_SOURCE_URL: Final[str] = "https://developers.openai.com/api/docs/pricing"
 PRICING_RETRIEVED_ON: Final[str] = "2026-11-23"
 
-LIVE_NOTICE_VERSION: Final[str] = "live-cost-v1"
+LIVE_NOTICE_VERSION: Final[str] = "live-cost-v2"
 DEFAULT_LIVE_MAX_DURATION_S: Final[int] = 30
 MIN_LIVE_MAX_DURATION_S: Final[int] = 15
 HARD_LIVE_MAX_DURATION_S: Final[int] = 120
@@ -33,6 +33,9 @@ PriceLabel = Literal[
     "text_input_per_1m_tokens",
     "text_output_per_1m_tokens",
     "active_session_per_minute",
+    "backend_input_per_1m_tokens",
+    "backend_cached_input_per_1m_tokens",
+    "backend_output_per_1m_tokens",
 ]
 
 
@@ -43,6 +46,7 @@ class ModelPricing:
     items: tuple[tuple[PriceLabel, float], ...]
     estimate_usd_per_minute: float | None
     notes: tuple[str, ...] = ()
+    retrieved_on: str = PRICING_RETRIEVED_ON
 
     def public(self) -> dict[str, Any]:
         return {
@@ -52,7 +56,7 @@ class ModelPricing:
             "items": [{"label": label, "usd": usd} for label, usd in self.items],
             "estimate_usd_per_minute": self.estimate_usd_per_minute,
             "source_url": PRICING_SOURCE_URL,
-            "retrieved_on": PRICING_RETRIEVED_ON,
+            "retrieved_on": self.retrieved_on,
             "notes": list(self.notes),
         }
 
@@ -78,9 +82,16 @@ GPT_LIVE_PRICING: Final[dict[str, ModelPricing]] = {
     model: ModelPricing(
         model_id=model,
         billing="per_duration",
-        items=(("active_session_per_minute", 0.05),),
-        estimate_usd_per_minute=0.05,
-        notes=("billed_per_second",),
+        items=(
+            ("active_session_per_minute", 0.05),
+            # Delegation backend (gpt-6-luna, Standard): billed on top of the voice session.
+            ("backend_input_per_1m_tokens", 0.10),
+            ("backend_cached_input_per_1m_tokens", 0.01),
+            ("backend_output_per_1m_tokens", 0.50),
+        ),
+        estimate_usd_per_minute=0.05,  # voice session only
+        notes=("billed_per_second", "backend_tokens_billed_separately"),
+        retrieved_on="2026-11-26",
     )
     for model in ("gpt-live-1", "gpt-live-1.1")
 }

@@ -27,7 +27,7 @@ Hiçbir kütüphane kaynağı Relay'e kopyalanmadı. Gateway hareketli `main` da
 | Realtime tool sonucu → yanıt devamı | `submit_tool_result` → `conversation.item.create` + `response.create` | **MOCK_VERIFIED** | `test_voice_tool_call_approved_result_returned_and_spoken_same_session` |
 | Realtime kullanıcı transcript'i | `input_transcription_model` | **Kapalı** (ek ücretli model; açık karar gerekiyor) | — |
 | OpenAI GPT-Live `gpt-live-1` / `gpt-live-1.1`: ses + transcript delta | `OpenAIGPTLiveMediaAdapter` (`enable_semantic_events`) | **MOCK_VERIFIED** (Gateway testleri); canlı **NOT_VERIFIED** | `kaiwen-gateway/tests/test_openai_gpt_live_semantic.py` |
-| GPT-Live tool çağrısı | Client delegation'da function-call sözleşmesi belgelenmemiş; Responses delegation uygulanmadı | **Desteklenmiyor** (capability `false`) | ADR-0008 §3 |
+| GPT-Live tool çağrısı (Responses delegation) | Gateway `ResponsesDelegationConfig` (ADR-0009), backend `gpt-6-luna`; Relay Agent onayı + SQLite | **MOCK_VERIFIED**; canlı **NOT_VERIFIED** | `tests/test_wp044_gpt_live_delegation.py`, Gateway `tests/test_openai_gpt_live_delegation.py` |
 | Tool doğrulama + izin + policy + onay + idempotency | Agent `ToolExecutor`, `ApprovalGate` | **Uygulandı**; yeni yetki sistemi yok | `test_tool_runtime.py`, `test_approval_gate.py` |
 | Duplicate/replay tool event | Gateway `ToolCallTracker` + Agent idempotency anahtarı | **Uygulandı** (tek onay, tek kayıt) | `test_duplicate_tool_events_create_one_approval_and_one_task` |
 | Bayat sonuç reddi (kesinti / oturum kapanışı) | `ToolCallCancelled`, `StaleToolCallError` | **Uygulandı** (upstream'e hiçbir şey gitmez) | interruption, disconnect, session-isolation testleri |
@@ -77,5 +77,5 @@ Mock olan tek parça OpenAI sunucusudur (loopback, anahtar yok, ücret yok). Gat
 | Barge-in, eski ses/onay iptali, oturum sonu temizliği | **Gerçek Gateway ile doğrulandı** (mock OpenAI) | aynı dosya + `test_gateway_live_integration.py` |
 | Duygu worker çökme/timeout/toparlanma | **DONE** (stub ve gerçek model) | `test_emotion_ser_v5.py` |
 | Gerçek mikrofonla uçtan uca oturum | **NOT_TESTED** | kullanıcı cihazında |
-| GPT-Live function calling | **Desteklenmiyor / belgelenmemiş** | ADR-0008 |
+| GPT-Live sesli iptal/değiştirme (bekleyen onayı sesle geri çekme) | Live'da delege işi iptal komutu belgelenmemiş | **Uygulanmadı** — onay kartında reddet / sözünü kes | WP-04.4 |
 
