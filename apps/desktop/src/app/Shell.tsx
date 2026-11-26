@@ -94,6 +94,7 @@ export function Shell({ host, runtime, prefs, updatePrefs, route, setRoute }: Pr
   const catalogReady = runtime.state.connection === "open" && runtime.state.catalog.length > 0;
   const issue = selectionIssue(prefs.model, runtime.state.catalog, catalogReady);
   const { applyOutputDevice, state } = session;
+  const vehicle = useCallback(() => host.vehicleModel(), [host]);
   const [layout, setLayout] = useState(() => loadLayout(window.innerWidth));
   const page: PageId = route === "apiKey" || route === "model" ? "settings" : route;
   const override = route === "apiKey" || route === "model" ? route : null;
@@ -142,6 +143,7 @@ export function Shell({ host, runtime, prefs, updatePrefs, route, setRoute }: Pr
         session={session}
         model={prefs.model}
         connectionOpen={connectionOpen}
+        vehicle={vehicle}
         onPickModel={() => {
           setRoute("model");
         }}

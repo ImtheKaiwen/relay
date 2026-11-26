@@ -14,6 +14,8 @@
     "allow-emotion-config-get",
     "allow-emotion-config-pick-model-dir",
     "allow-emotion-config-pick-python",
-    "allow-emotion-config-save"
+    "allow-emotion-config-save",
+    "allow-vehicle-manifest",
+    "allow-vehicle-model"
   ]
 }

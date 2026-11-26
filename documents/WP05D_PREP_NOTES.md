@@ -1,6 +1,8 @@
 # WP-05D hazırlığı — Garaj sahnesi için teknik not
 
-**Tarih:** 2026-11-26 · **Durum:** yalnız not. 3D kod, model veya bağımlılık **eklenmedi**. Model hakları hâlâ `RIGHTS_UNVERIFIED` (`WP05A_BUGATTI_MODEL_AUDIT.md`); lisans doğrulanmadan model dosyaları repoya, Releases'e veya herkese açık bir yere konmaz.
+**Güncelleme (WP-05D.1):** §4'teki CSP riskleri deneyle doğrulandı ve 3D entegre edildi; güncel durum `WP05D1_3D_FOUNDATION_REPORT.md`.
+
+**Tarih:** 2026-11-26 · **Durum (o tarihte):** yalnız not. 3D kod, model veya bağımlılık **eklenmedi**. Model hakları hâlâ `RIGHTS_UNVERIFIED` (`WP05A_BUGATTI_MODEL_AUDIT.md`); lisans doğrulanmadan model dosyaları repoya, Releases'e veya herkese açık bir yere konmaz.
 
 ## 1. Bugün hazır olan sınırlar (doğrulandı)
 

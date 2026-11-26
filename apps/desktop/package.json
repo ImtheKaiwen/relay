@@ -18,6 +18,7 @@
   "dependencies": {
     "@imthekaiwen/tokens": "0.2.0",
     "@relay/ui": "workspace:*",
+    "@relay/vehicle": "workspace:*",
     "@tauri-apps/api": "2.12.5",
     "lucide-react": "1.68.0",
     "react": "19.3.1",

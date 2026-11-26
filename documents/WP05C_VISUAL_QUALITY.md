@@ -1,6 +1,6 @@
 # WP-05C — Premium Monochrome ve çalışma alanı: görsel kalite ve kabul raporu (R2, son hali)
 
-**Tarih:** 2026-11-26 · **Durum:** kullanıcı görsel onayı bekliyor; **PR onaysız merge edilmez.** R1'in yerleşimi (üst bar + sağda sabit panel) bu sürümle değişti; R1 raporu ve görüntüleri git geçmişindedir.
+**Tarih:** 2026-11-26 · **Durum: KAPANDI.** Kullanıcı onayladı; PR #32 `main`'e squash merge edildi (`38f2934`), yedi CI/Security kontrolü başarılıydı. Aşağıdaki NOT_TESTED maddeleri geçerliliğini korur ve 3D sonrasındaki uçtan uca test aşamasına bırakılmıştır.
 
 ## 1. Ekran görüntüleri
 

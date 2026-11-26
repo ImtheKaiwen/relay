@@ -22,6 +22,8 @@ fn main() {
             "emotion_config_pick_model_dir",
             "emotion_config_pick_python",
             "emotion_config_save",
+            "vehicle_manifest",
+            "vehicle_model",
         ]),
     ))
     .expect("failed to run tauri-build");

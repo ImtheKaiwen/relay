@@ -1,4 +1,5 @@
 import { Button, VehicleStage } from "@relay/ui";
+import { type VehicleSource, VehicleViewer } from "@relay/vehicle";
 import { tr } from "../../shared/i18n/tr";
 import { LiveTestConsent } from "../live/LiveTestConsent";
 import type { SelectedModel, VoiceSession } from "../voice/useVoiceSession";
@@ -8,19 +9,22 @@ interface Props {
   model: SelectedModel;
   connectionOpen: boolean;
   onPickModel: () => void;
+  /** Stable reference: a new function would reload the model. */
+  vehicle: VehicleSource;
 }
 
 /**
- * The default page. WP-05D mounts the 3D vehicle as the stage's `scene`; that scene must stop its
- * render loop while `useWorkspaceActive()` is false (the page stays mounted but hidden).
+ * The default page. The 3D vehicle is the stage's `scene`; it draws on demand and stops while
+ * `useWorkspaceActive()` is false (the page stays mounted but hidden).
  */
-export function GaragePage({ session, model, connectionOpen, onPickModel }: Props) {
+export function GaragePage({ session, model, connectionOpen, onPickModel, vehicle }: Props) {
   const { busy, sessionActive, isLive, catalogEntry, start } = session;
   const consent = isLive && !sessionActive && catalogEntry && model ? { catalogEntry, model } : null;
 
   return (
     <div className="garage">
       <VehicleStage
+        scene={<VehicleViewer source={vehicle} />}
         overlay={
           consent ? (
             <LiveTestConsent

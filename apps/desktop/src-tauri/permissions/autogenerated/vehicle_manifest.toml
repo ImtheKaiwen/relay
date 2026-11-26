@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-vehicle-manifest"
+description = "Enables the vehicle_manifest command without any pre-configured scope."
+commands.allow = ["vehicle_manifest"]
+
+[[permission]]
+identifier = "deny-vehicle-manifest"
+description = "Denies the vehicle_manifest command without any pre-configured scope."
+commands.deny = ["vehicle_manifest"]

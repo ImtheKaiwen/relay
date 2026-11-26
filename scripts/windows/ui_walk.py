@@ -154,7 +154,7 @@ APPROVAL = (
 # Canvas pixels are invisible to computed styles: read them. Any saturated painted pixel counts,
 # except in the red error orb.
 PIXELS = (
-    "(() => { const out = {}; for (const c of document.querySelectorAll('canvas[data-slot]')) {"
+    "(() => { const out = {}; for (const c of document.querySelectorAll('canvas[data-slot=orb], canvas[data-slot=waveform]')) {"
     " if (c.dataset.state === 'error' || !c.width || !c.height) continue;"
     " const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let painted = 0, coloured = 0;"
     " for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 24) continue; painted++;"

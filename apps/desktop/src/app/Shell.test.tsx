@@ -27,6 +27,8 @@ beforeEach(() => {
   window.localStorage.clear();
 });
 
+const host = new MockHostClient();
+
 function Harness({ state }: { state: Partial<LiveState> }) {
   const [route, setRoute] = useState<ShellRoute>("garage");
   const [prefs, setPrefs] = useState<Preferences>({
@@ -47,7 +49,7 @@ function Harness({ state }: { state: Partial<LiveState> }) {
   });
   return (
     <Shell
-      host={new MockHostClient()}
+      host={host}
       runtime={runtime}
       prefs={prefs}
       updatePrefs={(patch) => {
@@ -75,6 +77,7 @@ const approval = {
 describe("Shell: the voice session outlives pages, panels and theme", () => {
   it("keeps the single microphone capture through every page, the sidebar, the panel and a theme switch", async () => {
     const user = userEvent.setup();
+    const vehicle = vi.spyOn(host, "vehicleModel");
     render(<Harness state={{ sessionId: "ses-1", sessionState: "listening" }} />);
     await user.click(screen.getByRole("button", { name: "Mikrofonu aç" }));
     expect(startMicrophoneCapture).toHaveBeenCalledTimes(1);
@@ -99,6 +102,9 @@ describe("Shell: the voice session outlives pages, panels and theme", () => {
 
     expect(stop).not.toHaveBeenCalled();
     expect(startMicrophoneCapture).toHaveBeenCalledTimes(1);
+    // The garage stays mounted: the vehicle is asked for once, however many pages were visited.
+    expect(vehicle).toHaveBeenCalledTimes(1);
+    vehicle.mockRestore();
   }, 20_000);
 
   it("never offers the transcript panel beside the conversation page", async () => {
