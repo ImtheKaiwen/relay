@@ -155,7 +155,9 @@ Bellek sayaçları koşudan koşuya oynuyor (ikinci çiftte 379 / 309 MB ve 67 /
 | Lint, typecheck, clippy | temiz |
 | Menteşe geometrisi (`check_hinges.py`) | 3/3 |
 
-Python kodu değişmedi (CI çalıştırır). CI ve Security sonucu PR üzerindedir.
+**GitHub CI ve Security ÇALIŞMADI:** GitHub işleri başlatmadı ("recent account payments have failed or your spending limit needs to be increased"; runner atanmadı, 0 adım). Kod hatası değildir; fatura/limit ayarı düzeltilip işler yeniden çalıştırılmalıdır.
+
+Aynı adımlar yerelde (Windows) çalıştırıldı ve geçti: `uv sync --locked`, ruff, format, pyright, pytest (224 geçti / 12 atlandı); `pnpm install --frozen-lockfile`, lint, typecheck, test, iki build; cargo fmt, clippy (`-D warnings`, ayrıca `ui-lab`), `cargo test --include-ignored` (29), ui-lab kasa testleri (5), lab koruması; `pnpm audit` ve `pip-audit` açık bulmadı, `cargo audit` yalnız izinli 6 uyarı verdi. **Yerelde yapılamayan:** gitleaks gizli anahtar taraması (araç kurulu değil), Ubuntu üzerinde Python işi, Windows installer paketleme ve kurulum smoke testi. Merge sonrası `main` (`38f2934`) kontrollerinin tamamı daha önce başarılıydı.
 
 Son commit'in derlemesinde `ui_vehicle.py` 31/31 ve `ui_accept.py` 49/49 yeniden geçti. Bir koşuda testin "yükleniyor" anını yakalama adımı model isteğini görmedi ve betik durdu; adım sağlamlaştırıldıktan sonraki koşuda yakaladı (uygulama davranışı değişmedi).
 
