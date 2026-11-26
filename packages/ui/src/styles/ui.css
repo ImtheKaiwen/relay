@@ -27,11 +27,13 @@
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
+  --color-elevated: var(--elevated);
+  --color-hover: var(--hover);
+  --color-subtle-foreground: var(--subtle-foreground);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-warning: var(--warning);
-  --color-success: var(--success);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -53,10 +55,14 @@
     cursor: pointer;
     font: inherit;
   }
+  [data-slot] h1,
   [data-slot] h2,
+  [data-slot] h3,
   [data-slot] p,
+  [data-slot] ul,
   h2[data-slot],
-  p[data-slot] {
+  p[data-slot],
+  ul[data-slot] {
     margin: 0;
   }
 }

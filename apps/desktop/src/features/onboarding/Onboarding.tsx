@@ -1,3 +1,4 @@
+import { ListChecks, Mic, ShieldCheck, Waypoints } from "lucide-react";
 import { useState } from "react";
 import { tr } from "../../shared/i18n/tr";
 import { EmotionConsent, type EmotionConsentValue } from "../emotion/EmotionConsent";
@@ -5,6 +6,8 @@ import { EmotionConsent, type EmotionConsentValue } from "../emotion/EmotionCons
 interface Props {
   onFinish: (consent: EmotionConsentValue) => void;
 }
+
+const STEP_ICONS = [Mic, ListChecks, Waypoints, ShieldCheck] as const;
 
 const INTRO = [
   { title: tr.onboarding.welcomeTitle, body: tr.onboarding.welcomeBody },
@@ -18,10 +21,14 @@ export function Onboarding({ onFinish }: Props) {
   const [consent, setConsent] = useState<EmotionConsentValue>({ localAnalysis: false });
   const total = INTRO.length + 1;
   const intro = INTRO[step];
+  const Icon = STEP_ICONS[step] ?? Mic;
 
   return (
     <main className="onboarding">
-      <section className="stack narrow" aria-labelledby="onboarding-title" style={{ padding: "2rem" }}>
+      <section key={step} className="stack onboarding-card" aria-labelledby="onboarding-title">
+        <span className="onboarding-icon">
+          <Icon aria-hidden="true" />
+        </span>
         {intro ? (
           <>
             <h1 id="onboarding-title">{intro.title}</h1>

@@ -1,3 +1,4 @@
+import { ApprovalFrame } from "@relay/ui";
 import { useEffect, useRef, useState } from "react";
 import type { ApprovalRequested } from "../../shared/api/contracts";
 import { errorText, tr } from "../../shared/i18n/tr";
@@ -51,8 +52,7 @@ export function ApprovalCard({ approval, onDecide }: Props) {
   const expired = remaining === 0;
 
   return (
-    <section
-      className="card approval stack"
+    <ApprovalFrame
       role="alertdialog"
       aria-modal="false"
       aria-labelledby={`approval-${approval.approval_id}`}
@@ -106,6 +106,6 @@ export function ApprovalCard({ approval, onDecide }: Props) {
           {tr.approval.deny}
         </button>
       </div>
-    </section>
+    </ApprovalFrame>
   );
 }

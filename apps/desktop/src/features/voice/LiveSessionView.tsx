@@ -1,12 +1,17 @@
-import { Panel, Row, Stack } from "@relay/ui";
+import { Badge, Button, DashboardLayout, Orb, type OrbVisual, SidePanel, toast, VehicleStage, VoiceDock, Waveform } from "@relay/ui";
+import { Hand, Mic, MicOff, Play, Square } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import type { LevelRef } from "../../shared/audio/capture";
 import { errorText, tr } from "../../shared/i18n/tr";
 import { ApprovalCard } from "../approvals/ApprovalCard";
 import { LevelMeter } from "../audio/LevelMeter";
 import { EmotionIndicator } from "../emotion/EmotionIndicator";
 import { LiveTestConsent } from "../live/LiveTestConsent";
 import { TasksPanel } from "../tasks/TasksPanel";
+import { ToolActivityList } from "./ToolActivityList";
+import { TranscriptList } from "./TranscriptList";
+import type { OrbState } from "./sessionReducer";
 import type { SelectedModel, VoiceSession } from "./useVoiceSession";
-import { VoiceOrb } from "./VoiceOrb";
 
 interface Props {
   session: VoiceSession;
@@ -15,7 +20,40 @@ interface Props {
   onOpenSettings?: (() => void) | undefined;
 }
 
-/** Presentation of the live screen. Everything it does goes through `session`. */
+const ORB: Record<OrbState, OrbVisual> = {
+  disconnected: "off",
+  permission: "off",
+  idle: "idle",
+  listening: "listening",
+  processing: "thinking",
+  speaking: "speaking",
+  approval: "approval",
+  error: "error",
+};
+
+/**
+ * True while reply audio is still playing. The runtime can report "listening" again before the
+ * queued audio has finished, so the visuals also follow the playback level. Polled a few times a
+ * second and only a change re-renders; no audio frame does.
+ */
+function useAudible(level: LevelRef, active: boolean): boolean {
+  const [audible, setAudible] = useState(false);
+  useEffect(() => {
+    if (!active) return;
+    const timer = window.setInterval(() => {
+      setAudible(level.current > 0.01);
+    }, 120);
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, [level, active]);
+  return active && audible;
+}
+
+/**
+ * Presentation of the dashboard. Everything it does goes through `session`; a task counts as
+ * saved only when the runtime reports the tool succeeded, never because the assistant said so.
+ */
 export function LiveSessionView({ session, model, connectionOpen, onOpenSettings }: Props) {
   const {
     state,
@@ -33,6 +71,7 @@ export function LiveSessionView({ session, model, connectionOpen, onOpenSettings
     isLive,
     textInput,
     orbState,
+    interrupted,
     start,
     stop,
     toggleMic,
@@ -41,147 +80,192 @@ export function LiveSessionView({ session, model, connectionOpen, onOpenSettings
     decide,
   } = session;
 
+  const audible = useAudible(outputLevel, sessionActive);
+  const shownState: OrbState =
+    audible && (orbState === "listening" || orbState === "processing") ? "speaking" : orbState;
+  const speaking = shownState === "speaking";
+  const visual: OrbVisual = interrupted ? "interrupted" : ORB[shownState];
+  const level = speaking ? outputLevel : micLevel;
+  const lastLine = state.transcript.at(-1);
+  const error = state.lastError ?? micError;
+  const limitReached = state.lastStopReason === "live_limit_reached";
+  const consent = isLive && !sessionActive && catalogEntry && model ? { catalogEntry, model } : null;
+
+  // One notification per task the runtime verified as saved.
+  const announced = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    const saved = state.tools.filter((t) => t.toolName === "tasks.add" && t.status === "succeeded");
+    if (announced.current === null) {
+      announced.current = new Set(saved.map((t) => t.callId));
+      return;
+    }
+    for (const tool of saved) {
+      if (announced.current.has(tool.callId)) continue;
+      announced.current.add(tool.callId);
+      const title = typeof tool.target.title === "string" ? tool.target.title : undefined;
+      toast({ title: tr.live.taskSaved, ...(title ? { description: title } : {}) });
+    }
+  }, [state.tools]);
+
+  const detail = !sessionActive
+    ? isLive
+      ? tr.live.paidStartHint
+      : tr.audio.micHint
+    : !micOn
+      ? tr.live.micIsOff
+      : lastLine
+        ? undefined
+        : tr.live.transcriptEmpty;
+
   return (
-    <div className="app-shell">
-      <div className="page">
-        {isFake && (
-          <p className="badge badge-warning" style={{ marginBottom: "1rem" }}>
-            {tr.live.fakeBadge}
-          </p>
-        )}
-        <div className="live-grid">
-          <Stack>
-            <VoiceOrb state={orbState} micLevel={micLevel} outputLevel={outputLevel} />
-            {state.lastStopReason === "live_limit_reached" && (
-              <p className="badge badge-warning" role="status">
-                {tr.liveTest.limitReached}
+    <DashboardLayout
+      stage={
+        <VehicleStage
+          overlay={
+            consent || limitReached || error || isFake ? (
+              <>
+                {isFake && <Badge tone="warning">{tr.live.fakeBadge}</Badge>}
+                {limitReached && (
+                  <p className="badge badge-warning" role="status">
+                    {tr.liveTest.limitReached}
+                  </p>
+                )}
+                {error && (
+                  <p className="alert-error" role="alert">
+                    {errorText(micError ?? state.lastError?.code ?? "default")}
+                  </p>
+                )}
+                {consent && (
+                  <LiveTestConsent
+                    provider={consent.catalogEntry}
+                    modelId={consent.model.modelId}
+                    disabled={busy || !connectionOpen}
+                    onStart={(consent) => void start(consent)}
+                  />
+                )}
+              </>
+            ) : undefined
+          }
+        />
+      }
+      dock={
+        <VoiceDock
+          orb={<Orb state={visual} level={level} />}
+          status={
+            <p role="status" aria-live="polite" className="orb-status">
+              {tr.live.orb[shownState]}
+            </p>
+          }
+          detail={
+            detail ?? (
+              <p className="truncate-line" data-testid="last-line">
+                <strong>{lastLine?.speaker === "user" ? tr.live.you : tr.live.assistant}:</strong> {lastLine?.text}
               </p>
-            )}
-            {isLive && !sessionActive && catalogEntry && model && (
-              <LiveTestConsent
-                provider={catalogEntry}
-                modelId={model.modelId}
-                disabled={busy || !connectionOpen}
-                onStart={(consent) => void start(consent)}
-              />
-            )}
-            {micStarting && (
-              <p className="caption" role="status">
-                {tr.audio.micStarting}
-              </p>
-            )}
-            {micOn && (
-              <Row>
-                <LevelMeter level={micLevel} active={micOn} label={tr.audio.level} />
-              </Row>
-            )}
-            {micOn && micStatus && (
-              <p className="caption" role="status" data-testid="mic-status">
-                {micStatus}
-              </p>
-            )}
-            {(state.lastError ?? micError) && (
-              <p className="alert-error" role="alert">
-                {errorText(micError ?? state.lastError?.code ?? "default")}
-              </p>
-            )}
-            <Panel aria-label="Konuşma metni">
-              <div className="transcript" aria-live="polite">
-                {state.transcript.length === 0 && <p className="muted">{tr.live.transcriptEmpty}</p>}
-                {state.transcript.map((line) => (
-                  <div key={line.id} className="line" data-final={line.final}>
-                    <strong>{line.speaker === "user" ? tr.live.you : tr.live.assistant}</strong> {line.text}
-                  </div>
-                ))}
-              </div>
-            </Panel>
-            {textInput && (
-              <form className="row" onSubmit={(e) => void sendText(e)} aria-label={tr.live.testInput}>
-                <input
-                  ref={textRef}
-                  className="input"
-                  style={{ flex: 1 }}
-                  placeholder={tr.live.testHint}
-                  aria-label={tr.live.testInput}
-                  maxLength={500}
-                  disabled={!sessionActive}
-                />
-                <button type="submit" className="btn" disabled={!sessionActive}>
-                  {tr.live.send}
-                </button>
-              </form>
-            )}
-          </Stack>
-          <aside className="stack">
-            {sessionActive && state.capabilities?.tool_calling === false && (
-              <p className="alert-error" role="alert" data-testid="no-tools-notice">
-                {tr.live.noToolsNotice}
-              </p>
-            )}
-            {sessionActive && state.capabilities?.tool_mode === "responses_delegation" && (
-              <p className="caption" data-testid="delegation-notice">
-                {tr.live.delegationNotice}
-              </p>
-            )}
-            {state.approvals.map((approval) => (
-              <ApprovalCard key={approval.approval_id} approval={approval} onDecide={decide} />
-            ))}
-            <Panel className="stack" aria-labelledby="tools-title">
-              <strong id="tools-title">{tr.live.tools}</strong>
-              {state.tools.length === 0 && <span className="muted">—</span>}
-              {state.tools.map((tool) => (
-                <Row key={tool.callId}>
-                  <code className="caption">{tool.toolName}</code>
-                  <span>{tr.live.toolStatus[tool.status]}</span>
-                  {tool.errorCode && <span className="caption">{tool.errorCode}</span>}
-                  {tool.stages.length > 0 && (
-                    <span className="caption" data-testid="tool-stages">
-                      {tool.stages.map((stage) => tr.live.toolStage[stage] ?? stage).join(" → ")}
+            )
+          }
+          waveform={<Waveform level={level} active={micOn || speaking} />}
+          controls={
+            <>
+              {!sessionActive && !isLive && (
+                <Button disabled={busy || !connectionOpen || !model} onClick={() => void start()}>
+                  <Play aria-hidden="true" />
+                  {tr.live.start}
+                </Button>
+              )}
+              <Button
+                variant={micOn ? "default" : "outline"}
+                disabled={!sessionActive || micStarting}
+                aria-pressed={micOn}
+                onClick={() => void toggleMic()}
+              >
+                {micOn ? <MicOff aria-hidden="true" /> : <Mic aria-hidden="true" />}
+                {micOn ? tr.live.micOff : tr.live.micOn}
+              </Button>
+              <Button variant="outline" disabled={!sessionActive} onClick={() => void interrupt()}>
+                <Hand aria-hidden="true" />
+                {tr.live.interrupt}
+              </Button>
+              {sessionActive && (
+                <Button variant="outline" disabled={busy} onClick={() => void stop()}>
+                  <Square aria-hidden="true" />
+                  {tr.live.stop}
+                </Button>
+              )}
+              {micStarting && (
+                <span className="caption" role="status">
+                  {tr.audio.micStarting}
+                </span>
+              )}
+              {micOn && (
+                <span className="dock-mic">
+                  <LevelMeter level={micLevel} active={micOn} label={tr.audio.level} />
+                  {micStatus && (
+                    <span className="caption" role="status" data-testid="mic-status">
+                      {micStatus}
                     </span>
                   )}
-                </Row>
-              ))}
-            </Panel>
-            <TasksPanel tasks={state.tasks} />
-            <EmotionIndicator
-              status={state.emotionStatus}
-              observation={state.emotionObservation}
-              onOpenSettings={onOpenSettings}
-            />
-          </aside>
-        </div>
-      </div>
-      <div className="toolbar" role="toolbar" aria-label="Oturum kontrolleri">
-        {sessionActive ? (
-          <button type="button" className="btn btn-danger" disabled={busy} onClick={() => void stop()}>
-            {tr.live.stop}
-          </button>
-        ) : (
-          !isLive && (
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={busy || !connectionOpen || !model}
-              onClick={() => void start()}
-            >
-              {tr.live.start}
-            </button>
-          )
-        )}
-        <button
-          type="button"
-          className="btn"
-          disabled={!sessionActive || micStarting}
-          aria-pressed={micOn}
-          onClick={() => void toggleMic()}
-        >
-          {micOn ? tr.live.micOff : tr.live.micOn}
-        </button>
-        {!sessionActive && <span className="caption">{tr.audio.micHint}</span>}
-        <button type="button" className="btn" disabled={!sessionActive} onClick={() => void interrupt()}>
-          {tr.live.interrupt}
-        </button>
-      </div>
-    </div>
+                </span>
+              )}
+            </>
+          }
+        />
+      }
+      side={
+        <SidePanel
+          top={
+            state.approvals.length > 0 ||
+            (sessionActive && (state.capabilities?.tool_calling === false || state.capabilities?.tool_mode === "responses_delegation")) ? (
+              <>
+                {state.approvals.map((approval) => (
+                  <ApprovalCard key={approval.approval_id} approval={approval} onDecide={decide} />
+                ))}
+                {sessionActive && state.capabilities?.tool_calling === false && (
+                  <p className="alert-error" role="alert" data-testid="no-tools-notice">
+                    {tr.live.noToolsNotice}
+                  </p>
+                )}
+                {sessionActive && state.capabilities?.tool_mode === "responses_delegation" && (
+                  <p className="note" data-testid="delegation-notice">
+                    {tr.live.delegationNotice}
+                  </p>
+                )}
+              </>
+            ) : undefined
+          }
+          tabs={[
+            { id: "tasks", label: tr.live.tasks, count: state.tasks.length, content: <TasksPanel tasks={state.tasks} /> },
+            { id: "activity", label: tr.live.activityTab, count: state.tools.length, content: <ToolActivityList tools={state.tools} /> },
+            {
+              id: "transcript",
+              label: tr.live.transcriptTab,
+              content: (
+                <div className="stack">
+                  <TranscriptList lines={state.transcript} />
+                  {textInput && (
+                    <form className="row" onSubmit={(e) => void sendText(e)} aria-label={tr.live.testInput}>
+                      <input
+                        ref={textRef}
+                        className="input"
+                        style={{ flex: 1 }}
+                        placeholder={tr.live.testHint}
+                        aria-label={tr.live.testInput}
+                        maxLength={500}
+                        disabled={!sessionActive}
+                      />
+                      <button type="submit" className="btn" disabled={!sessionActive}>
+                        {tr.live.send}
+                      </button>
+                    </form>
+                  )}
+                </div>
+              ),
+            },
+          ]}
+          footer={
+            <EmotionIndicator status={state.emotionStatus} observation={state.emotionObservation} onOpenSettings={onOpenSettings} />
+          }
+        />
+      }
+    />
   );
 }

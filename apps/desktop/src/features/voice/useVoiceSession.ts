@@ -1,4 +1,4 @@
-import { type SyntheticEvent, useEffect, useRef, useState } from "react";
+import { type SyntheticEvent, useCallback, useEffect, useRef, useState } from "react";
 import type { RuntimeController } from "../../app/useRuntime";
 import type { ApprovalRequested, LiveConsent } from "../../shared/api/contracts";
 import {
@@ -35,6 +35,10 @@ export function useVoiceSession(runtime: RuntimeController, model: SelectedModel
   const [micError, setMicError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const textRef = useRef<HTMLInputElement>(null);
+  // The model the running session was started with (Settings may change the saved choice later).
+  const [startedModel, setStartedModel] = useState<SelectedModel>(null);
+  // Brief visual acknowledgement of "interrupt"; not a runtime state.
+  const [interrupted, setInterrupted] = useState(false);
 
   const sessionActive = state.sessionId !== null && !["stopped", "failed", "idle"].includes(state.sessionState);
   const isFake = model?.providerId === "fake-scripted";
@@ -99,6 +103,7 @@ export function useVoiceSession(runtime: RuntimeController, model: SelectedModel
       if (!result.ok) {
         dispatch({ type: "session_start_failed", code: result.error_code ?? "PROVIDER_UNAVAILABLE" });
       } else if (typeof result.data?.session_id === "string") {
+        setStartedModel(model);
         dispatch({ type: "session_started", sessionId: result.data.session_id });
       }
     } catch {
@@ -174,6 +179,7 @@ export function useVoiceSession(runtime: RuntimeController, model: SelectedModel
 
   const interrupt = async () => {
     playbackRef.current?.flush();
+    setInterrupted(true);
     await getClient()
       ?.request("session.interrupt", {})
       .catch(() => undefined);
@@ -206,6 +212,21 @@ export function useVoiceSession(runtime: RuntimeController, model: SelectedModel
     }
   };
 
+  useEffect(() => {
+    if (!interrupted) return;
+    const timer = window.setTimeout(() => {
+      setInterrupted(false);
+    }, 700);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [interrupted]);
+
+  // Settings can change the speaker while this session stays alive; apply it on return.
+  const applyOutputDevice = useCallback(() => {
+    void playbackRef.current?.setOutputDevice(loadAudioPrefs().speakerDeviceId);
+  }, []);
+
   const orbState = deriveOrbState(state, micError);
 
   return {
@@ -224,6 +245,9 @@ export function useVoiceSession(runtime: RuntimeController, model: SelectedModel
     isLive,
     textInput,
     orbState,
+    interrupted,
+    activeModel: sessionActive ? (startedModel ?? model) : model,
+    applyOutputDevice,
     start,
     stop,
     toggleMic,

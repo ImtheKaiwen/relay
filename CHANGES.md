@@ -361,3 +361,11 @@ Ajan kabuğu paketli (MSIX) Claude uygulamasının alt süreci olduğundan `%APP
 - `packages/ui` (shadcn/Radix + Tailwind 4, tek token/tema katmanı), minimal `apps/web` (`pnpm dev:web`, demo), `LiveSession` mantık/görünüm ayrımı, CI tüm paketleri denetliyor.
 - Release CSP değişmedi; nonce yöntemi paketli uygulamada doğrulandı (ihlal 0, pozitif kontrol engellendi). Sonner reddedildi, Radix Toast.
 - Mikrofon, ses, Agent, duygu ve görevlerin kurulu uygulamada yeniden doğrulanması **NOT_TESTED** (kullanıcı testi). Ayrıntı: `documents/WP05B_UI_FOUNDATION.md`.
+
+---
+
+## WP-05C — Premium Monochrome arayüz
+
+- Siyah/beyaz/gri tek token sistemi; dashboard (sahne yer tutucu, voice dock, orb, waveform, sekmeli panel); web demo aynı bileşenler.
+- Ses oturumu ekranların üstüne taşındı: Ayarlar ve tema değişimi mikrofonu kapatmaz.
+- Rapor ve gerçek ekran görüntüleri: `documents/WP05C_VISUAL_QUALITY.md`. **Merge, kullanıcının görsel onayını bekler.** Gerçek mikrofon/ücretli oturum testleri NOT_TESTED.

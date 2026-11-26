@@ -2,9 +2,10 @@ import { cn } from "../lib/utils";
 
 export type StatusTone = "neutral" | "ok" | "warning" | "error";
 
+// Normal states are told apart by brightness and shape, not hue; only warning and error use colour.
 const DOT: Record<StatusTone, string> = {
-  neutral: "bg-muted-foreground",
-  ok: "bg-success",
+  neutral: "border-2 border-input",
+  ok: "bg-foreground",
   warning: "bg-warning",
   error: "bg-destructive",
 };

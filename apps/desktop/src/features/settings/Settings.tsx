@@ -21,6 +21,8 @@ interface Props {
   onRestartRuntime: () => void;
   /** Remember the last local-analysis choice so a restart can re-apply it. */
   onEmotionMode: (mode: "off" | "visual_only") => void;
+  /** The running session holds the microphone. */
+  liveMicrophone?: boolean;
 }
 
 /** S6 — appearance, OpenAI key, emotion/privacy, diagnostics, about. */
@@ -34,6 +36,7 @@ export function Settings({
   modelIssue,
   onRestartRuntime,
   onEmotionMode,
+  liveMicrophone = false,
 }: Props) {
   const { state, getClient, runtimeStatus, reconnect } = runtime;
   const [emotionError, setEmotionError] = useState<string | null>(null);
@@ -130,7 +133,7 @@ export function Settings({
           </div>
         </section>
 
-        <AudioDevices />
+        <AudioDevices liveMicrophone={liveMicrophone} />
 
         <section className="card stack" aria-labelledby="s-emotion">
           <h2 id="s-emotion">{tr.settings.emotion}</h2>

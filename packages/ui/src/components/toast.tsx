@@ -70,7 +70,7 @@ export function Toaster({ closeLabel, label }: { closeLabel: string; label: stri
       ))}
       <ToastPrimitive.Viewport
         data-slot="toast-viewport"
-        className="fixed right-4 bottom-4 z-[60] m-0 flex w-[min(22rem,calc(100%-2rem))] list-none flex-col gap-2 p-0 outline-none"
+        className="fixed top-16 left-1/2 z-[60] m-0 flex w-[min(22rem,calc(100%-2rem))] -translate-x-1/2 list-none flex-col gap-2 p-0 outline-none"
       />
     </ToastPrimitive.Provider>
   );

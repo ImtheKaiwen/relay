@@ -1,0 +1,62 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { SidePanel } from "./dashboard/layout";
+import { Orb } from "./voice/orb";
+import { Waveform } from "./voice/waveform";
+
+const SEMANTIC = /^--(destructive|destructive-foreground|warning)$/;
+
+function hexIsNeutral(hex: string): boolean {
+  const h = hex.length === 4 ? hex.slice(1).replace(/./g, "$&$&") : hex.slice(1, 7);
+  return h.slice(0, 2) === h.slice(2, 4) && h.slice(2, 4) === h.slice(4, 6);
+}
+
+describe("premium monochrome", () => {
+  it("defines only grays, apart from the semantic error and warning tokens", () => {
+    const css = readFileSync("src/styles/tokens.css", "utf-8");
+    const declarations = [...css.matchAll(/(--[a-z-]+):\s*(#[0-9a-f]{3,8})/gi)];
+    expect(declarations.length).toBeGreaterThan(40);
+    for (const [, name, hex] of declarations) {
+      if (!SEMANTIC.test(name ?? "")) expect(hexIsNeutral(hex ?? ""), `${name ?? ""}: ${hex ?? ""}`).toBe(true);
+    }
+    expect(css).not.toMatch(/gradient|hsl\(|oklch\(/);
+  });
+
+  it("overrides every coloured token of the legacy package", () => {
+    const css = readFileSync("src/styles/tokens.css", "utf-8");
+    for (const name of ["status-info", "status-success", "chart-series-primary", "focus-ring", "action-primary-bg"]) {
+      expect(css).toContain(`--kw-${name}:`);
+    }
+  });
+
+  it("draws the voice visuals without a canvas context and without asking for audio", () => {
+    const level = { current: 0.5 };
+    const { container } = render(
+      <>
+        <Orb state="speaking" level={level} />
+        <Waveform level={level} active />
+      </>,
+    );
+    const canvases = container.querySelectorAll("canvas");
+    expect(canvases).toHaveLength(2);
+    for (const canvas of canvases) expect(canvas).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("keeps the side panel's top content outside the tabs", async () => {
+    const user = userEvent.setup();
+    render(
+      <SidePanel
+        top={<p>onay</p>}
+        tabs={[
+          { id: "a", label: "Bir", content: <p>birinci</p> },
+          { id: "b", label: "İki", content: <p>ikinci</p> },
+        ]}
+      />,
+    );
+    await user.click(screen.getByRole("tab", { name: "İki" }));
+    expect(screen.getByText("onay").closest("[data-slot=tabs-content]")).toBeNull();
+    expect(screen.getByText("birinci")).toBeInTheDocument(); // stays mounted, only hidden
+  });
+});

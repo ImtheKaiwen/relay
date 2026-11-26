@@ -43,7 +43,8 @@ interface Progress {
 const NO_PROGRESS: Progress = { phase: "idle", kind: "mic", elapsed: 0, frames: 0 };
 
 /** Functional device settings: microphone, speaker, permission, level meter (not a redesign). */
-export function AudioDevices() {
+export function AudioDevices({ liveMicrophone = false }: { liveMicrophone?: boolean }) {
+  // While a session captures the microphone, no second capture is opened for the level test.
   const [devices, setDevices] = useState<DeviceList>({ inputs: [], outputs: [], labelsHidden: true });
   const [permission, setPermission] = useState<MicPermission>("unknown");
   const [prefs, setPrefs] = useState<AudioPrefs>(() => loadAudioPrefs());
@@ -232,7 +233,13 @@ export function AudioDevices() {
       {devices.inputs.length === 0 && <p className="caption">{tr.audio.noInputs}</p>}
 
       <div className="row">
-        <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void runTest("mic")}>
+        {liveMicrophone && (
+          <p className="note" data-testid="mic-test-blocked">
+            Canlı oturum mikrofonu kullanıyor: seviye testi için önce mikrofonu kapatın. Cihaz
+            değişikliği mikrofon kapatılıp açılınca geçerli olur.
+          </p>
+        )}
+        <button type="button" className="btn btn-primary" disabled={busy || liveMicrophone} onClick={() => void runTest("mic")}>
           {progress.phase !== "idle" && progress.kind === "mic" ? tr.audio.testing : tr.audio.test}
         </button>
         <LevelMeter level={level} active={progress.phase === "listening"} label={tr.audio.level} />
@@ -271,7 +278,7 @@ export function AudioDevices() {
         <div className="stack">
           <p className="caption">{tr.audio.selfTestNote}</p>
           <div>
-            <button type="button" className="btn" disabled={busy} onClick={() => void runTest("self")}>
+            <button type="button" className="btn" disabled={busy || liveMicrophone} onClick={() => void runTest("self")}>
               {tr.audio.selfTest}
             </button>
           </div>

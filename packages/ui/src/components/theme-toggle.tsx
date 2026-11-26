@@ -1,0 +1,42 @@
+import { Monitor, Moon, Sun } from "lucide-react";
+import type { ThemePreference } from "../theme/useTheme";
+import { cn } from "../lib/utils";
+import { Hint } from "./tooltip";
+
+const OPTIONS = [
+  { value: "light", label: "Açık tema", Icon: Sun },
+  { value: "dark", label: "Koyu tema", Icon: Moon },
+  { value: "system", label: "Sistem teması", Icon: Monitor },
+] as const;
+
+export function ThemeToggle({
+  value,
+  onChange,
+}: {
+  value: ThemePreference;
+  onChange: (value: ThemePreference) => void;
+}) {
+  return (
+    <div data-slot="theme-toggle" role="group" aria-label="Tema" className="flex gap-0.5 rounded-md bg-elevated p-0.5">
+      {OPTIONS.map(({ value: option, label, Icon }) => (
+        <Hint key={option} label={label}>
+          <button
+            type="button"
+            data-slot="theme-option"
+            aria-label={label}
+            aria-pressed={value === option}
+            onClick={() => {
+              onChange(option);
+            }}
+            className={cn(
+              "grid size-7 place-items-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+              value === option && "bg-card text-foreground shadow-sm",
+            )}
+          >
+            <Icon className="size-4" aria-hidden="true" />
+          </button>
+        </Hint>
+      ))}
+    </div>
+  );
+}
