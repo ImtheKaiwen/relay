@@ -45,7 +45,7 @@ const ORB: Record<Scene, OrbVisual> = {
   approval: "approval",
 };
 const LINES: LineView[] = [
-  { id: 1, speaker: "user", speakerLabel: "Sen", text: "Su içmeyi yapılacaklarıma ekle. (örnek)", final: true },
+  { id: 1, speaker: "user", speakerLabel: "Siz", text: "Su içmeyi yapılacaklarıma ekle. (örnek)", final: true },
   { id: 2, speaker: "assistant", speakerLabel: "Relay", text: "Onayınızı bekliyorum. (örnek)", final: true },
 ];
 
@@ -201,7 +201,7 @@ export function WebDemo() {
         scene === "approval" ? (
           <ApprovalCardView
             titleId="demo-approval"
-            title="İşlem için iznin gerekiyor"
+            title="İşlem için izniniz gerekiyor"
             operation="Görev ekle (örnek)"
             summary="Su içmek"
             resource="Örnek görev listesi (demo)"
@@ -224,7 +224,7 @@ export function WebDemo() {
           orb={<Orb state={ORB[scene]} level={level} />}
           status={<p role="status">{STATUS[scene]}</p>}
           badge={<MicState on={false} label="Mikrofon kapalı (örnek ses)" />}
-          detail={<p>{speaking ? "Sen: Su içmeyi yapılacaklarıma ekle (örnek)" : "Demo: Garaj sayfasından bir durum seçin."}</p>}
+          detail={<p>{speaking ? "Siz: Su içmeyi yapılacaklarıma ekle (örnek)" : "Demo: Garaj sayfasından bir durum seçin."}</p>}
           waveform={<Waveform level={level} active={speaking} />}
           controls={
             <>

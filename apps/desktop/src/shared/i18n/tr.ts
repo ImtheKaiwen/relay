@@ -138,7 +138,7 @@ export const tr = {
     testHint: "Örn: “görev ekle: Yarın sunumu hazırla”, “listele”",
     send: "Gönder",
     transcriptEmpty: "Henüz konuşma yok.",
-    you: "Sen",
+    you: "Siz",
     assistant: "Relay",
     tools: "Araç aktivitesi",
     activityTab: "Etkinlik",
@@ -198,7 +198,7 @@ export const tr = {
       "Görevler arka plan modeline devredilir. Bu yol gerçek bir oturumda henüz doğrulanmadı: bir görevin eklendiğini yalnız aşağıdaki araç aktivitesi ve Görevler listesi gösterir.",
   },
   approval: {
-    title: "İşlem için iznin gerekiyor",
+    title: "İşlem için izniniz gerekiyor",
     approveOnce: "İzin ver",
     deny: "Reddet",
     actions: {

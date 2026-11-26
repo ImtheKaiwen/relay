@@ -1,6 +1,6 @@
 import { XIcon } from "lucide-react";
 import { Dialog as SheetPrimitive } from "radix-ui";
-import type { ComponentProps, ReactNode } from "react";
+import { type ComponentProps, type ReactNode, useRef } from "react";
 import { cn } from "../lib/utils";
 
 /*
@@ -23,12 +23,24 @@ export function SheetContent({
   /** Omit to render no close button (the content provides its own). */
   closeLabel?: string;
 }) {
+  // These sheets are opened by state, not by a Radix trigger, so Radix has nothing to return the
+  // focus to. Remember who opened it; a pending approval takes precedence over that.
+  const opener = useRef<HTMLElement | null>(null);
   return (
     <SheetPrimitive.Portal>
       <SheetPrimitive.Overlay data-slot="sheet-overlay" className="fixed inset-0 z-50 bg-black/55" />
       <SheetPrimitive.Content
         data-slot="sheet-content"
         aria-describedby={undefined}
+        onOpenAutoFocus={() => {
+          opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          // The first approval button is "deny".
+          const urgent = document.querySelector<HTMLElement>("[data-slot=approval-actions] button");
+          (urgent ?? opener.current)?.focus();
+        }}
         className={cn(
           "fixed inset-y-0 z-50 flex w-[min(22rem,88vw)] flex-col bg-card text-card-foreground shadow-lg outline-none",
           side === "right" ? "right-0 border-l border-border" : "left-0 border-r border-border",

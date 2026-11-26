@@ -84,5 +84,10 @@ describe("premium monochrome", () => {
     view.rerender(<WorkspacePages page="settings" render={render_} />);
     expect(screen.queryByText(/^tasks:/)).toBeNull();
     expect(screen.getByText("garage:off")).toBeInTheDocument();
+    // A sub-screen (model choice) over the garage also deactivates it without unmounting.
+    view.rerender(<WorkspacePages page="garage" render={render_} />);
+    const node = screen.getByText("garage:on");
+    view.rerender(<WorkspacePages page="garage" render={render_} override={<p>alt ekran</p>} />);
+    expect(screen.getByText("garage:off")).toBe(node);
   });
 });

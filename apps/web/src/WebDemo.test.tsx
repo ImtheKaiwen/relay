@@ -27,7 +27,7 @@ describe("web demo shell", () => {
     const user = userEvent.setup();
     render(<WebDemo />);
     await user.click(screen.getByRole("button", { name: "İzin bekliyor" }));
-    expect(screen.getByRole("alertdialog", { name: "İşlem için iznin gerekiyor" })).toBeInTheDocument();
+    expect(screen.getByRole("alertdialog", { name: "İşlem için izniniz gerekiyor" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "İzin ver" }));
     expect(screen.queryByRole("alertdialog")).toBeNull();
     await user.click(screen.getByRole("button", { name: /^Görevler/ }));

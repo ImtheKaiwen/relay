@@ -126,7 +126,7 @@ describe("Shell: the voice session outlives pages, panels and theme", () => {
     render(<Harness state={{ sessionId: "ses-1", sessionState: "listening", approvals: [approval] }} />);
     for (const name of ["Görevler", "Konuşmalar", "Etkinlik", "Ayarlar", "Garaj"]) {
       await user.click(nav(name));
-      const card = screen.getByRole("alertdialog", { name: "İşlem için iznin gerekiyor" });
+      const card = screen.getByRole("alertdialog", { name: "İşlem için izniniz gerekiyor" });
       expect(card).toBeVisible();
       expect(card).toHaveTextContent("Su içmek");
       expect(card).toHaveTextContent("görev listesi");

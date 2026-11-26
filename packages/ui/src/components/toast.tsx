@@ -92,6 +92,7 @@ export function Toaster({ closeLabel, label }: { closeLabel: string; label: stri
       ))}
       <ToastPrimitive.Viewport
         data-slot="toast-viewport"
+        label="Bildirimler ({hotkey})"
         className="m-0 flex w-full min-w-0 list-none flex-col p-0 outline-none"
       />
     </ToastPrimitive.Provider>
