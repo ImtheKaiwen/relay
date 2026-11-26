@@ -157,6 +157,8 @@ Bellek sayaçları koşudan koşuya oynuyor (ikinci çiftte 379 / 309 MB ve 67 /
 
 Python kodu değişmedi (CI çalıştırır). CI ve Security sonucu PR üzerindedir.
 
+Son commit'in derlemesinde `ui_vehicle.py` 31/31 ve `ui_accept.py` 49/49 yeniden geçti. Bir koşuda testin "yükleniyor" anını yakalama adımı model isteğini görmedi ve betik durdu; adım sağlamlaştırıldıktan sonraki koşuda yakaladı (uygulama davranışı değişmedi).
+
 Test sırasında bulunup düzeltilenler: sayfa geri gelince kamera mesafesinin kayması; küçültülen pencerede çizimin durmaması; bağlam kaybında koyu temada beyaz tuval; etkileşimin ekran hızında (144 Hz) çizilmesi.
 
 ## 8. Bilinen sorunlar

@@ -478,11 +478,24 @@ page.call("Fetch.enable", patterns=[{"urlPattern": "*vehicle_model*"}])
 page.seq += 1
 page.ws.send(json.dumps({"id": page.seq, "method": "Page.reload", "params": {}}))
 held = None
-deadline = time.time() + 25
+seen: list[str] = []
+deadline = time.time() + 30
 while held is None and time.time() < deadline:
-    message = json.loads(page.ws.recv(timeout=25))
+    try:
+        message = json.loads(page.ws.recv(timeout=max(0.1, deadline - time.time())))
+    except TimeoutError:
+        break
     if message.get("method") == "Fetch.requestPaused":
-        held = message["params"]["requestId"]
+        url = message["params"]["request"]["url"]
+        seen.append(url[:80])
+        if "vehicle_model" in url:
+            held = message["params"]["requestId"]
+        else:
+            page.seq += 1
+            page.ws.send(json.dumps({"id": page.seq, "method": "Fetch.continueRequest", "params": {"requestId": message["params"]["requestId"]}}))
+metrics["loading_probe_requests"] = seen
+if held is None:
+    metrics["loading_probe_phase"] = phase()
 if held:
     time.sleep(0.8)
     theme("light")
