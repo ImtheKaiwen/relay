@@ -19,14 +19,17 @@ import {
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { capabilitiesOf, type VehicleController } from "./control";
 import { inspectGlb } from "./glb";
-import type { VehicleManifest } from "./manifest";
+import type { OpeningId, VehicleManifest } from "./manifest";
+import { VehicleRig } from "./rig";
 import { cspSafeTextures } from "./textures";
 import { fitDistance, viewAngles, type ViewId } from "./views";
 
 /*
  * One imperative three.js scene. It draws ON DEMAND only: after a user gesture (including its
- * damping), a camera transition, a resize or a theme change - never in a standing loop. While
+ * damping), a camera transition, a moving part, a lamp change or blink, a resize or a theme change
+ * - never in a standing loop. While
  * inactive (page hidden) or while the window is hidden or minimised it draws nothing. Everything
  * it creates it disposes.
  *
@@ -37,6 +40,8 @@ const FOV = 30;
 const TRANSITION_MS = 420;
 /** Interaction is drawn at no more than this: a 144 Hz screen would otherwise cost twice as much. */
 const MAX_FPS = 60;
+/** Half a blink of the indicators (about 1.4 Hz; steady with reduced motion). */
+const BLINK_MS = 360;
 
 export interface SceneEvents {
   onContextLost: () => void;
@@ -51,6 +56,11 @@ export class VehicleScene {
   private environment: WebGLRenderTarget | null = null;
   private model: Object3D | null = null;
   private manifest: VehicleManifest | null = null;
+  private rig: VehicleRig | null = null;
+  private blinker: ReturnType<typeof setInterval> | null = null;
+  private blink = true;
+  private viewRequest = 0;
+  private unsubscribe: () => void = () => undefined;
   private shadow: Mesh<PlaneGeometry, MeshBasicMaterial> | null = null;
   private readonly size = new Vector3(4.5, 1.2, 2);
   private frame = 0;
@@ -70,6 +80,7 @@ export class VehicleScene {
   constructor(
     private readonly host: HTMLElement,
     private readonly events: SceneEvents,
+    private readonly control: VehicleController,
   ) {
     this.canvas = document.createElement("canvas");
     this.renderer = new WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: true });
@@ -97,7 +108,9 @@ export class VehicleScene {
     // Never below the floor.
     this.controls.maxPolarAngle = Math.PI / 2 - 0.03;
     this.controls.addEventListener("change", this.invalidate);
-    this.controls.addEventListener("start", this.stopTransition);
+    this.controls.addEventListener("start", this.userTurns);
+    this.viewRequest = control.getState().viewRequest;
+    this.unsubscribe = control.subscribe(this.controlled);
 
     this.canvas.addEventListener("webglcontextlost", this.contextLost);
     this.canvas.addEventListener("webglcontextrestored", this.contextRestored);
@@ -131,9 +144,13 @@ export class VehicleScene {
     this.model.position.sub(new Vector3(centre.x, box.min.y, centre.z));
     this.scene.add(this.model);
     this.addContactShadow();
+    this.scene.updateMatrixWorld(true);
+    this.rig = new VehicleRig(this.scene, this.model, manifest, this.size);
     this.controls.target.set(0, this.size.y * 0.45, 0);
     this.resize();
-    this.setView("overview", false);
+    this.setView(this.control.getState().view ?? "overview", false);
+    this.control.attach(capabilitiesOf(manifest, this.missing()));
+    this.reportVisibility();
     this.canvas.dataset.loads = String(Number(this.canvas.dataset.loads ?? 0) + 1);
     this.canvas.dataset.loadMs = String(Math.round(performance.now() - started));
     this.invalidate();
@@ -177,6 +194,7 @@ export class VehicleScene {
     if (active === this.active) return;
     this.active = active;
     this.canvas.dataset.active = String(active);
+    this.reportVisibility();
     if (active) {
       this.resize();
       this.invalidate();
@@ -194,6 +212,10 @@ export class VehicleScene {
     if (this.disposed) return;
     this.disposed = true;
     cancelAnimationFrame(this.frame);
+    this.unsubscribe();
+    this.stopBlinking();
+    this.control.detach();
+    this.rig?.dispose();
     this.observer.disconnect();
     this.themed.disconnect();
     document.removeEventListener("visibilitychange", this.visibility);
@@ -237,6 +259,8 @@ export class VehicleScene {
     }
     // True while damping still moves the camera; its "change" event also asks for a frame.
     if (!this.transition && this.controls.update()) moving = true;
+    if (this.control.step(time)) moving = true;
+    this.rig?.apply(this.control, this.blink);
     const before = performance.now();
     this.renderer.render(this.scene, this.camera);
     this.frames += 1;
@@ -250,8 +274,60 @@ export class VehicleScene {
     data.camera = this.angles()
       .map((value) => value.toFixed(3))
       .join(" ");
+    data.pose = this.pose();
+    data.lights = this.control.getState().capabilities.lights.filter((id) => this.control.isLit(id)).join(" ");
     if (moving) this.invalidate();
   };
+
+  /** Every opening's drawn position in percent, for tests and measurements. */
+  private pose(): string {
+    return this.control
+      .getState()
+      .capabilities.openings.map((id: OpeningId) => `${id}=${(this.control.position(id) * 100).toFixed(1)}`)
+      .join(" ");
+  }
+
+  private readonly controlled = () => {
+    const state = this.control.getState();
+    if (state.viewRequest !== this.viewRequest) {
+      this.viewRequest = state.viewRequest;
+      if (state.view) this.setView(state.view);
+    }
+    this.syncBlinking();
+    this.invalidate();
+  };
+
+  /** Whether anyone can see the car; if not, parts take their targets without animating. */
+  private seen(): boolean {
+    return this.active && !this.minimised && !this.lost && !this.disposed && !document.hidden;
+  }
+
+  private reportVisibility(): void {
+    this.control.setVisible(this.seen());
+    this.syncBlinking();
+  }
+
+  /** A timer only while an indicator is on and visible; each tick draws one frame. */
+  private syncBlinking(): void {
+    const wanted =
+      this.seen() &&
+      (["indicator.left", "indicator.right", "hazard"] as const).some((id) => this.control.isLit(id)) &&
+      !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!wanted) {
+      this.stopBlinking();
+      return;
+    }
+    this.blinker ??= setInterval(() => {
+      this.blink = !this.blink;
+      this.invalidate();
+    }, BLINK_MS);
+  }
+
+  private stopBlinking(): void {
+    if (this.blinker !== null) clearInterval(this.blinker);
+    this.blinker = null;
+    this.blink = true;
+  }
 
   private angles(): [number, number, number] {
     const offset = this.camera.position.clone().sub(this.controls.target);
@@ -274,8 +350,10 @@ export class VehicleScene {
     this.controls.maxDistance = fit * 1.8;
   }
 
-  private readonly stopTransition = () => {
+  private readonly userTurns = () => {
     this.transition = null;
+    delete this.canvas.dataset.view;
+    this.control.cameraMoved();
   };
 
   private readonly resize = () => {
@@ -340,6 +418,7 @@ export class VehicleScene {
   }
 
   private readonly visibility = () => {
+    this.reportVisibility();
     if (document.hidden) this.pause();
     else this.invalidate();
   };
@@ -347,6 +426,7 @@ export class VehicleScene {
   /** The desktop host reports minimising: WebView2 keeps calling the page "visible" then. */
   private readonly windowState = (event: Event) => {
     this.minimised = (event as CustomEvent<{ minimised?: unknown }>).detail.minimised === true;
+    this.reportVisibility();
     if (this.minimised) this.pause();
     else this.invalidate();
   };
@@ -361,6 +441,7 @@ export class VehicleScene {
     this.lost = true;
     cancelAnimationFrame(this.frame);
     this.frame = 0;
+    this.reportVisibility();
     this.events.onContextLost();
   };
 
@@ -369,6 +450,7 @@ export class VehicleScene {
     // Render-target contents do not survive a lost context.
     this.environment = null;
     this.buildEnvironment();
+    this.reportVisibility();
     this.events.onContextRestored();
     this.invalidate();
   };

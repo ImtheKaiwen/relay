@@ -291,3 +291,7 @@ OpenAI (wss) ⇄ Gateway OpenAIRealtimeMediaAdapter ─┬─ media: AIRealtimeM
 ## WP-05D.1 eki: 3D araç
 
 `packages/vehicle` (three.js) yalnız sunumdur: ses, onay ve agent yollarına dokunmaz. Araç, anlamsal parça manifestiyle tanımlanır; model uygulamanın parçası değildir. Ayrıntı: `WP05D1_3D_FOUNDATION_REPORT.md`.
+
+## WP-05D.2 eki: araç kontrolü (yalnız simülasyon)
+
+`packages/vehicle` içinde: `control.ts` (komut sözleşmesi, yetenekler, durum, yay tabanlı hareket; three.js ve React bağımsız), `rig.ts` (durumu model pozuna ve lamba malzemelerine uygular), `ControlPanel.tsx` (elle kontrol). `VehicleController` kabuğun (Shell) içinde, sayfaların üstünde yaşar. Sesli komut aşaması aynı `execute`/`parseCommand` yolunu kullanacaktır; bugün agent'a açık bir araç tool'u yoktur. Ayrıntı: `WP05D2_VEHICLE_CONTROL_REPORT.md`.

@@ -10,6 +10,7 @@ import {
   Toaster,
   WorkspacePages,
 } from "@relay/ui";
+import { createVehicleController } from "@relay/vehicle";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { ApprovalCard } from "../features/approvals/ApprovalCard";
 import { SessionConversation } from "../features/conversation/SessionConversation";
@@ -95,6 +96,8 @@ export function Shell({ host, runtime, prefs, updatePrefs, route, setRoute }: Pr
   const issue = selectionIssue(prefs.model, runtime.state.catalog, catalogReady);
   const { applyOutputDevice, state } = session;
   const vehicle = useCallback(() => host.vehicleModel(), [host]);
+  // The simulated car, above the pages: the same `execute` will later serve voice commands.
+  const [vehicleControl] = useState(createVehicleController);
   const [layout, setLayout] = useState(() => loadLayout(window.innerWidth));
   const page: PageId = route === "apiKey" || route === "model" ? "settings" : route;
   const override = route === "apiKey" || route === "model" ? route : null;
@@ -144,6 +147,7 @@ export function Shell({ host, runtime, prefs, updatePrefs, route, setRoute }: Pr
         model={prefs.model}
         connectionOpen={connectionOpen}
         vehicle={vehicle}
+        vehicleControl={vehicleControl}
         onPickModel={() => {
           setRoute("model");
         }}

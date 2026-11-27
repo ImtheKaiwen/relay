@@ -382,3 +382,9 @@ Ajan kabuğu paketli (MSIX) Claude uygulamasının alt süreci olduğundan `%APP
 - Model yerel dosyadır (kullanım hakları belirsiz): repoda ve installer'da yoktur. CSP değişmedi.
 - Rapor: `documents/WP05D1_3D_FOUNDATION_REPORT.md`. Araç kontrolü, agent tool'u ve sesli komut eklenmedi.
 
+
+## WP-05D.2 — Araç kontrol sistemi (3D simülasyon)
+
+- Modelden bağımsız komut sözleşmesi, yetenek ve durum yönetimi; kapı, ön kapak, far, sinyal, kamera ve sıfırlama gerçek model parçalarıyla.
+- Garaj'a açılır "Kontroller" alanı. Modelde olmayan parçalar "yok" olarak gösterilir ve komutta `unsupported` döner.
+- Agent tool'u, sesli komut, yeni izin politikası yok; CSP ve bağımlılıklar değişmedi.

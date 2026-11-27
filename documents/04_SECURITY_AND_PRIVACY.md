@@ -196,3 +196,7 @@ Kullanıcı için iki farklı anahtar: (a) `Duygu analizini etkinleştir`, (b) `
 ## WP-05D.1 eki: yerel araç modeli
 
 `vehicle_manifest` ve `vehicle_model` komutları yalnız `<uygulama verisi>/vehicle/` içindeki iki sabit adlı dosyayı okur (yol argümanı yok, sembolik bağ reddedilir, boyut sınırlı). GLB kendi içinde tam ve sıkıştırmasız olmalıdır; dış URI reddedilir. CSP değişmemiştir; 3D için `unsafe-eval`, `wasm-unsafe-eval`, `blob:` eklenmemiştir. Küçültme bildirimi host'un sabit metinli olayıdır.
+
+## WP-05D.2 eki: araç komutları
+
+Araç komutları yalnız ekrandaki 3D çizimi değiştirir; fiziksel araç, CAN Bus veya OBD bağlantısı yoktur ve bu sözleşme bunlara bağlanmayacaktır. Komutlar WebView içinde kalır (yeni IPC komutu, ağ trafiği, izin veya CSP değişikliği yok). Dışarıdan gelecek komutlar için `parseCommand` bilinmeyen tür/hedef/alanı ve aralık dışı değeri reddeder. Onay politikası değişmemiştir; sesli komutun onay gerektirip gerektirmeyeceği ayrı bir karardır.

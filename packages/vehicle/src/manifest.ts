@@ -4,15 +4,28 @@
  * another car only needs another manifest.
  */
 
-export const PART_IDS = [
+/** Parts that open by a percentage: 0 = closed (or unfolded), 100 = fully open. */
+export const OPENING_IDS = [
   "door.front_left",
   "door.front_right",
   "door.rear_left",
   "door.rear_right",
-  "hood",
-  "trunk",
   "window.front_left",
   "window.front_right",
+  "window.rear_left",
+  "window.rear_right",
+  "hood",
+  "trunk",
+  "mirror.left",
+  "mirror.right",
+  "roof",
+] as const;
+export type OpeningId = (typeof OPENING_IDS)[number];
+
+/** Every part a manifest may name. Wheels and the steering wheel have no command yet. */
+export const PART_IDS = [
+  ...OPENING_IDS,
+  "steering_wheel",
   "wheel.front_left",
   "wheel.front_right",
   "wheel.rear_left",
@@ -20,7 +33,18 @@ export const PART_IDS = [
 ] as const;
 export type PartId = (typeof PART_IDS)[number];
 
-export const LAMP_IDS = ["headlights", "tail", "brake", "indicator.left", "indicator.right", "reverse", "fog"] as const;
+/** Lamp groups = sets of material names. "headlights" is the low beam. */
+export const LAMP_IDS = [
+  "headlights",
+  "headlights.high",
+  "tail",
+  "brake",
+  "indicator.left",
+  "indicator.right",
+  "reverse",
+  "fog",
+  "interior",
+] as const;
 export type LampId = (typeof LAMP_IDS)[number];
 
 export interface VehiclePart {
@@ -38,6 +62,8 @@ export interface VehicleManifest {
   name: string;
   /** Which way the nose points in the model's frame (Y is up). */
   front: "+z" | "-z" | "+x" | "-x";
+  /** Where the driver sits, so "driver door" means the right one. */
+  driverSide: "left" | "right";
   parts: Partial<Record<PartId, VehiclePart>>;
   lamps: Partial<Record<LampId, string[]>>;
   /** Features this model cannot show; the UI and later the assistant must say so. */
@@ -111,8 +137,11 @@ export function parseManifest(json: string): VehicleManifest {
       rights: raw.credit.rights === "verified" ? "verified" : "unverified",
     };
   }
+  const driverSide = raw.driverSide ?? "left";
+  if (driverSide !== "left" && driverSide !== "right") return fail();
   return {
     schema: 1,
+    driverSide,
     id: text(raw.id, 80),
     name: text(raw.name, 80),
     front,

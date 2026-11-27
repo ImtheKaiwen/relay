@@ -1,10 +1,12 @@
 import { Button, StagePlaceholder, useWorkspaceActive } from "@relay/ui";
-import { LoaderCircle, RotateCcw, TriangleAlert } from "lucide-react";
-import { Component, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { LoaderCircle, RotateCcw, SlidersHorizontal, TriangleAlert } from "lucide-react";
+import { Component, type ReactNode, useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { VehicleController } from "./control";
+import { ControlPanel } from "./ControlPanel";
 import { VehicleModelError } from "./manifest";
 import type { VehicleScene } from "./scene";
 import type { VehicleAsset, VehicleSource } from "./source";
-import { VIEW_IDS, VIEW_LABELS, type ViewId } from "./views";
+import { VIEW_IDS, VIEW_LABELS } from "./views";
 
 type Phase =
   | { name: "loading" }
@@ -43,14 +45,16 @@ function Notice({ title, children, action }: { title: string; children?: ReactNo
  * Whatever goes wrong stays inside this component: the stage shows the drawing and a sentence,
  * and the voice session, approvals and the rest of the app are untouched.
  */
-function Viewer({ source }: { source: VehicleSource }) {
+function Viewer({ source, control }: { source: VehicleSource; control: VehicleController }) {
   const active = useWorkspaceActive();
   const host = useRef<HTMLDivElement>(null);
   const scene = useRef<VehicleScene | null>(null);
   const [phase, setPhase] = useState<Phase>({ name: "loading" });
   const [drawn, setDrawn] = useState(false);
   const [lost, setLost] = useState(false);
-  const [view, setView] = useState<ViewId>("overview");
+  const state = useSyncExternalStore(control.subscribe, control.getState);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const panelId = useId();
   const [attempt, setAttempt] = useState(0);
   const activeNow = useRef(active);
 
@@ -87,14 +91,18 @@ function Viewer({ source }: { source: VehicleSource }) {
       const { VehicleScene } = await import("./scene");
       if (gone()) return;
       try {
-        created = new VehicleScene(element, {
-          onContextLost: () => {
-            setLost(true);
+        created = new VehicleScene(
+          element,
+          {
+            onContextLost: () => {
+              setLost(true);
+            },
+            onContextRestored: () => {
+              setLost(false);
+            },
           },
-          onContextRestored: () => {
-            setLost(false);
-          },
-        });
+          control,
+        );
       } catch {
         setPhase({ name: "error", code: "WEBGL_UNAVAILABLE" });
         return;
@@ -116,7 +124,7 @@ function Viewer({ source }: { source: VehicleSource }) {
       setDrawn(false);
       setLost(false);
     };
-  }, [asset]);
+  }, [asset, control]);
 
   const retry = useCallback(() => {
     setPhase({ name: "loading" });
@@ -128,8 +136,10 @@ function Viewer({ source }: { source: VehicleSource }) {
   const credit = asset?.manifest.credit;
 
   return (
-    <div data-slot="vehicle-viewer" data-phase={phase.name === "ready" && !drawn ? "loading" : phase.name} className="relative flex size-full min-h-0 flex-col">
-      <div data-slot="vehicle-area" className="relative min-h-0 flex-1">
+    <div data-slot="vehicle-viewer" data-phase={phase.name === "ready" && !drawn ? "loading" : phase.name} className="@container relative flex size-full min-h-0 flex-col">
+      {/* The panel takes its own room beside (or, when narrow, under) the car; it never covers it. */}
+      <div className="flex min-h-0 flex-1 flex-col @[34rem]:flex-row">
+      <div data-slot="vehicle-area" className="relative min-h-0 min-w-0 flex-1">
         {showDrawing && <StagePlaceholder note={phase.name === "missing" ? "Bu bilgisayarda araç modeli yok." : "Çizim gösteriliyor."} />}
         <div ref={host} data-slot="vehicle-host" className={showDrawing ? "invisible absolute inset-0" : "absolute inset-0"} />
         {(phase.name === "loading" || (phase.name === "ready" && !drawn)) && (
@@ -155,23 +165,39 @@ function Viewer({ source }: { source: VehicleSource }) {
         )}
         {lost && <Notice title="3D görünüm duraklatıldı.">Grafik bağlamı geri gelince devam eder.</Notice>}
       </div>
+      {drawn && panelOpen && <ControlPanel id={panelId} control={control} />}
+      </div>
       {drawn && (
         <div data-slot="vehicle-toolbar" className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 pb-2">
-          <div data-slot="vehicle-views" role="group" aria-label="Kamera görünümleri" className="flex gap-1">
+          <div className="flex flex-wrap items-center gap-1">
+          <Button
+            size="sm"
+            variant={panelOpen ? "default" : "outline"}
+            data-slot="vehicle-controls-toggle"
+            aria-expanded={panelOpen}
+            aria-controls={panelOpen ? panelId : undefined}
+            onClick={() => {
+              setPanelOpen((open) => !open);
+            }}
+          >
+            <SlidersHorizontal aria-hidden="true" />
+            Kontroller
+          </Button>
+          <div data-slot="vehicle-views" role="group" aria-label="Kamera görünümleri" className="flex flex-wrap gap-1">
             {VIEW_IDS.map((id) => (
               <Button
                 key={id}
                 size="sm"
-                variant={view === id ? "secondary" : "ghost"}
-                aria-pressed={view === id}
+                variant={state.view === id ? "secondary" : "ghost"}
+                aria-pressed={state.view === id}
                 onClick={() => {
-                  setView(id);
-                  scene.current?.setView(id);
+                  control.execute({ type: "set_view", view: id });
                 }}
               >
                 {VIEW_LABELS[id]}
               </Button>
             ))}
+          </div>
           </div>
           {credit && (
             <p data-slot="vehicle-credit" className="min-w-0 truncate text-xs text-subtle-foreground" title={credit.source}>
@@ -185,6 +211,10 @@ function Viewer({ source }: { source: VehicleSource }) {
   );
 }
 
+export function createVehicleController(): VehicleController {
+  return new VehicleController(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+}
+
 class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   override state = { failed: false };
   static getDerivedStateFromError() {
@@ -196,10 +226,15 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   }
 }
 
-export function VehicleViewer({ source }: { source: VehicleSource }) {
+/**
+ * `control` lets the owner keep the vehicle's state above the page (and, later, let the assistant
+ * command it); without one the viewer makes its own.
+ */
+export function VehicleViewer({ source, control }: { source: VehicleSource; control?: VehicleController }) {
+  const [own] = useState(() => control ?? createVehicleController());
   return (
     <Boundary>
-      <Viewer source={source} />
+      <Viewer source={source} control={control ?? own} />
     </Boundary>
   );
 }

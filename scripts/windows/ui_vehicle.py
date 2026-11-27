@@ -2,6 +2,7 @@
 
 Preconditions: TEST-identifier build with the debug port (see ui_walk.py) and a LOCAL model in
 that profile (`<app data>/vehicle/vehicle.glb` and `.json`); the model is never part of the repo.
+    $env:RELAY_TEST_EXE = <full path of that relay-desktop.exe>
     uv run --project services/relay-runtime python scripts/windows/ui_vehicle.py <out-dir> <vehicle-dir>
 
 <vehicle-dir> is the profile's vehicle folder: the error and missing-model cases move and restore
@@ -13,6 +14,7 @@ from __future__ import annotations
 
 import ctypes
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -102,6 +104,12 @@ def view(label: str) -> None:
 
 
 # ------------------------------------------------------------------ Windows process measurements
+# Only the test build under test: another Relay may be open and must not be touched.
+EXE = os.environ.get("RELAY_TEST_EXE", "")
+if not Path(EXE).is_file():
+    raise SystemExit("set RELAY_TEST_EXE to the full path of the test relay-desktop.exe")
+
+
 def powershell(script: str, timeout: int = 90) -> str:
     return subprocess.run(["powershell", "-NoProfile", "-Command", script], capture_output=True, text=True, check=False, timeout=timeout).stdout.strip()
 
@@ -111,7 +119,7 @@ def tree() -> dict[int, str]:
     out = powershell(r"""
 $all = Get-CimInstance Win32_Process
 $ids = New-Object System.Collections.Generic.List[int]
-foreach ($r in ($all | Where-Object { $_.Name -eq 'relay-desktop.exe' -and $_.ExecutablePath -like '*target\release*' })) { $ids.Add([int]$r.ProcessId) }
+foreach ($r in ($all | Where-Object { $_.ExecutablePath -eq '__EXE__' })) { $ids.Add([int]$r.ProcessId) }
 for ($i = 0; $i -lt $ids.Count; $i++) {
   foreach ($c in ($all | Where-Object { $_.ParentProcessId -eq $ids[$i] })) { if (-not $ids.Contains([int]$c.ProcessId)) { $ids.Add([int]$c.ProcessId) } }
 }
@@ -119,7 +127,7 @@ foreach ($id in $ids) {
   $p = $all | Where-Object { $_.ProcessId -eq $id } | Select-Object -First 1
   $kind = if ($p.Name -eq 'msedgewebview2.exe') { if ($p.CommandLine -match '--type=([a-z\-]+)') { $Matches[1] } else { 'browser' } } else { $p.Name }
   "$id $kind"
-}""")
+}""".replace("__EXE__", EXE.replace("'", "''")))
     return {int(line.split()[0]): line.split()[1] for line in out.splitlines() if line.strip()}
 
 
@@ -188,11 +196,14 @@ def sample(label: str, seconds: float = 8.0, during: Any = None) -> None:
 def window() -> int:
     user32 = ctypes.windll.user32
     found: list[int] = []
+    ours = set(tree())
 
     def each(hwnd: int, _: int) -> bool:
         text = ctypes.create_unicode_buffer(256)
         user32.GetWindowTextW(hwnd, text, 256)
-        if text.value == "Relay" and user32.IsWindowVisible(hwnd):
+        owner = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(owner))
+        if text.value == "Relay" and owner.value in ours and user32.IsWindowVisible(hwnd):
             found.append(hwnd)
         return True
 
