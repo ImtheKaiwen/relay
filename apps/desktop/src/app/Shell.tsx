@@ -17,6 +17,7 @@ import { SessionConversation } from "../features/conversation/SessionConversatio
 import { ApiKeySetup } from "../features/credentials/ApiKeySetup";
 import { EmotionIndicator } from "../features/emotion/EmotionIndicator";
 import { GaragePage } from "../features/garage/GaragePage";
+import { LiveTestDialog } from "../features/live/LiveTestDialog";
 import { ModelSelection } from "../features/models/ModelSelection";
 import { Recovery } from "../features/recovery/Recovery";
 import { Settings } from "../features/settings/Settings";
@@ -100,6 +101,8 @@ export function Shell({ host, runtime, prefs, updatePrefs, route, setRoute }: Pr
   // The simulated car, above the pages: the same `execute` will later serve voice commands.
   const [vehicleControl] = useState(createVehicleController);
   useVehicleCommands(runtime, vehicleControl);
+  // The paid-session consent opens in its own window, not inside the vehicle stage.
+  const [consentOpen, setConsentOpen] = useState(false);
   const [layout, setLayout] = useState(() => loadLayout(window.innerWidth));
   const page: PageId = route === "apiKey" || route === "model" ? "settings" : route;
   const override = route === "apiKey" || route === "model" ? route : null;
@@ -145,9 +148,7 @@ export function Shell({ host, runtime, prefs, updatePrefs, route, setRoute }: Pr
   const pages: Record<PageId, () => ReactNode> = {
     garage: () => (
       <GaragePage
-        session={session}
         model={prefs.model}
-        connectionOpen={connectionOpen}
         vehicle={vehicle}
         vehicleControl={vehicleControl}
         onPickModel={() => {
@@ -256,7 +257,21 @@ export function Shell({ host, runtime, prefs, updatePrefs, route, setRoute }: Pr
           </Badge>
         ) : undefined
       }
-      notice={<Toaster label="Bildirim" closeLabel="Bildirimi kapat" />}
+      notice={
+        <>
+          <Toaster label="Bildirim" closeLabel="Bildirimi kapat" />
+          {session.isLive && !session.sessionActive && session.catalogEntry && prefs.model && (
+            <LiveTestDialog
+              open={consentOpen}
+              onOpenChange={setConsentOpen}
+              provider={session.catalogEntry}
+              modelId={prefs.model.modelId}
+              disabled={session.busy || !connectionOpen}
+              onStart={(value) => void session.start(value)}
+            />
+          )}
+        </>
+      }
       panel={{
         open: layout.panelOpen,
         onOpenChange: (panelOpen) => {
@@ -279,13 +294,10 @@ export function Shell({ host, runtime, prefs, updatePrefs, route, setRoute }: Pr
           session={session}
           model={prefs.model}
           connectionOpen={connectionOpen}
-          onPrepareLive={
-            route === "garage"
-              ? undefined
-              : () => {
-                  setRoute("garage");
-                }
-          }
+          onPrepareLive={() => {
+            setRoute("garage");
+            setConsentOpen(true);
+          }}
           extra={
             emotionOn ? (
               <EmotionIndicator

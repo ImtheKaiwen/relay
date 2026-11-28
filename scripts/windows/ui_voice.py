@@ -223,11 +223,19 @@ still()
 # ------------------------------------------------------------------ manual panel and voice share one state
 page.js("document.querySelector('[data-slot=vehicle-controls-toggle]').click(); 1")
 time.sleep(0.8)
+before_press = {"pose": pose(), "log": len(page.js("window.__in"))}
 press("Ön kapak: aç")
 still()
+after_press = pose()
+page.js("window.__keep = window.__in.slice(); 1")
+late = [m for _, m in page.js("window.__keep") if m["type"] == "vehicle.command"]
 say("Farları yak.")
 still()
-check("a manual change survives a voice command", pose()[HOOD] == 100 and lights() == ["headlights.low"], pose())
+check(
+    "a manual change survives a voice command",
+    pose()[HOOD] == 100 and lights() == ["headlights.low"],
+    {"before_press": before_press, "after_press": after_press, "end": pose(), "lights": lights(), "commands_before": [m["payload"]["commands"] for m in late][-3:], "now": [e["commands"] for e in incoming("vehicle.command")]},
+)
 say("Ön kapağı kapat.")
 still()
 label = page.js("document.querySelector('[data-slot=vehicle-opening][data-part=hood] [data-slot=vehicle-opening-value]').textContent")

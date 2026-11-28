@@ -51,6 +51,8 @@ export interface LiveState {
   emotionObservation: EmotionObservation | null;
   catalog: CatalogProvider[];
   lastStopReason: string | null;
+  /** Why the session is in its current state (e.g. the provider heard speech). */
+  stateReason: string | null;
   apiKeyConfigured: boolean;
   lastError: { code: string; recoverable: boolean } | null;
   nextLineId: number;
@@ -72,6 +74,7 @@ export const initialLiveState: LiveState = {
   emotionObservation: null,
   catalog: [],
   lastStopReason: null,
+  stateReason: null,
   apiKeyConfigured: false,
   lastError: null,
   nextLineId: 1,
@@ -131,7 +134,7 @@ function reduceEvent(state: LiveState, event: RuntimeEvent): LiveState {
   switch (event.type) {
     case "session.state": {
       const { state: name, capabilities } = event.payload;
-      const next: LiveState = { ...adopted, sessionState: name };
+      const next: LiveState = { ...adopted, sessionState: name, stateReason: event.payload.reason };
       if (capabilities) next.capabilities = capabilities;
       if (name === "stopped" || name === "failed") {
         return {

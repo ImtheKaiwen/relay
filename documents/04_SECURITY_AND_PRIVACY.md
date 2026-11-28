@@ -208,3 +208,7 @@ Araç komutları yalnız ekrandaki 3D çizimi değiştirir; fiziksel araç, CAN 
 - Bir onay beklerken değiştiren araç komutları `VEHICLE_BUSY` ile reddedilir; onay kartı gizlenmez ve atlanmaz. Salt okuma serbesttir.
 - Model yalnız sözleşmedeki sabit komutları (en çok 8) gönderebilir; runtime (pydantic) ve UI (`parseCommand`) ayrı ayrı doğrular. Betik, kabuk veya genel IPC yolu yoktur. Yeni Tauri komutu ve CSP değişikliği yoktur.
 - Ücretli canlı oturumda araç komutu ve sonuçtaki 3D durum (parça yüzdeleri, lambalar, görünüm) OpenAI'ye gider; onay kartındaki metin buna göre güncellendi.
+
+## WP-05D.4 eki: gerçek oturum teşhisi
+
+Her oturum kapanırken `diagnostics.log` dosyasına bir `session.summary` satırı yazılır: yalnız sayılar ve milisaniyeler (mikrofon kare sayısı ve tepe değeri, iletilen/gönderilen ses parçası ve bayt, sağlayıcıyla gidip gelen olay **adları** ve sayıları, hata **kodları**). Ses, transkript, araç argümanı, sağlayıcı hata metni ve anahtar yazılmaz. Dosya yereldir, hiçbir yere gönderilmez. Sağlayıcı soketi, Gateway'in açık `transport_connector` noktasından gözlenir; ikinci bir OpenAI istemcisi yoktur.

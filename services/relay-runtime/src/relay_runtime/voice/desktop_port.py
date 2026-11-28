@@ -38,6 +38,8 @@ class DesktopMediaPort:
         self._out_sequence = 0
         self.inbound_dropped = 0
         self.inbound_accepted = 0
+        self.inbound_forwarded = 0  # taken by the Gateway bridge for the provider
+        self.outbound_frames = 0
 
     @property
     def is_closed(self) -> bool:
@@ -70,12 +72,16 @@ class DesktopMediaPort:
     async def receive_frame(self) -> AudioFrame | None:
         if self._closed and self._inbound.empty():
             return None
-        return await self._inbound.get()
+        frame = await self._inbound.get()
+        if frame is not None:
+            self.inbound_forwarded += 1
+        return frame
 
     async def send_frame(self, frame: AudioFrame) -> None:
         if self._closed:
             raise MediaPortClosedError("desktop media port closed")
         self._out_sequence += 1
+        self.outbound_frames += 1
         self._send_to_ui(
             WireAudioFrame(
                 sequence=self._out_sequence,
