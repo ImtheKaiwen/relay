@@ -114,6 +114,9 @@ class InteractiveApprovalGate:
     def pending_count(self) -> int:
         return len(self._pending)
 
+    def has_pending(self, session_id: str) -> bool:
+        return any(p.session_id == session_id for p in self._pending.values())
+
     # ------------------------------------------------------------ ApprovalGate protocol
     async def approve(self, request: ApprovalRequest, context: AgentContext) -> bool:
         turn_id = context.metadata.get("turn_id")

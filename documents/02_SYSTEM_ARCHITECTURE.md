@@ -295,3 +295,7 @@ OpenAI (wss) ⇄ Gateway OpenAIRealtimeMediaAdapter ─┬─ media: AIRealtimeM
 ## WP-05D.2 eki: araç kontrolü (yalnız simülasyon)
 
 `packages/vehicle` içinde: `control.ts` (komut sözleşmesi, yetenekler, durum, yay tabanlı hareket; three.js ve React bağımsız), `rig.ts` (durumu model pozuna ve lamba malzemelerine uygular), `ControlPanel.tsx` (elle kontrol). `VehicleController` kabuğun (Shell) içinde, sayfaların üstünde yaşar. Sesli komut aşaması aynı `execute`/`parseCommand` yolunu kullanacaktır; bugün agent'a açık bir araç tool'u yoktur. Ayrıntı: `WP05D2_VEHICLE_CONTROL_REPORT.md`.
+
+## WP-05D.3 eki: sesli araç kontrolü
+
+`provider → kaiwen-agent (vehicle.control) → VehicleBridge → vehicle.command → useVehicleCommands → VehicleController → 3D sahne → vehicle.result → tool sonucu → provider`. Aracın tek yetkili durumu UI'daki `VehicleController`'dır (elle panel de onu kullanır); runtime durum tutmaz. UI tarafındaki yanıtlayıcı (`packages/vehicle/src/remote.ts`) platform bağımsızdır. Ayrıntı: `WP05D3_VOICE_VEHICLE_CONTROL_REPORT.md`.

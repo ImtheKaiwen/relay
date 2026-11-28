@@ -125,4 +125,6 @@ def summarize_call(name: str, arguments: dict[str, Any]) -> tuple[str, dict[str,
         return "approval.tasks_add", target
     if name == "tasks.list":
         return "tool.tasks_list", {}
+    if name in {"vehicle.control", "vehicle.status"}:
+        return "tool.vehicle", {}
     return "tool.unknown", {}

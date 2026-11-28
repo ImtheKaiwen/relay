@@ -41,6 +41,12 @@ from relay_runtime.tools.tasks import (
     TASKS_SERVICE,
     task_tools,
 )
+from relay_runtime.tools.vehicle import (
+    PERMISSION_SIMULATE,
+    VEHICLE_SERVICE,
+    vehicle_tools,
+)
+from relay_runtime.vehicle.bridge import VehicleBridge
 
 logger = logging.getLogger(__name__)
 
@@ -80,12 +86,19 @@ class RelayToolRuntime:
         approval_gate: InteractiveApprovalGate,
         metrics: RuntimeMetrics | None = None,
         tools: tuple[ToolDefinition, ...] | None = None,
+        vehicle: VehicleBridge | None = None,
     ) -> None:
-        self._registry = ToolRegistry(tools if tools is not None else task_tools())
+        default = task_tools() + (vehicle_tools() if vehicle is not None else ())
+        self._registry = ToolRegistry(tools if tools is not None else default)
+        self._vehicle = vehicle
         self._executor = ToolExecutor(approval_gate=approval_gate)
         self._repository = repository
         self._metrics = metrics or RuntimeMetrics()
-        self._permissions = frozenset({PERMISSION_READ, PERMISSION_WRITE})
+        granted = {PERMISSION_READ, PERMISSION_WRITE}
+        # Narrow and separate: it only moves the on-screen simulation (tools/vehicle.py).
+        if vehicle is not None:
+            granted.add(PERMISSION_SIMULATE)
+        self._permissions = frozenset(granted)
 
     @property
     def tool_names(self) -> tuple[str, ...]:
@@ -99,7 +112,11 @@ class RelayToolRuntime:
     def provider_tool_schemas(self) -> list[dict[str, Any]]:
         """Provider-neutral function declarations for the allowlisted tools."""
         return [
-            {"name": d.name, "description": d.description, "parameters": d.input_schema}
+            {
+                "name": d.name,
+                "description": d.description,
+                "parameters": _inline_refs(d.input_schema),
+            }
             for d in self._registry.definitions()
         ]
 
@@ -113,7 +130,7 @@ class RelayToolRuntime:
             trace_id=f"{request.session_id}:{request.turn_id}",
             environment="desktop",
             permissions=self._permissions,
-            services={TASKS_SERVICE: self._repository},
+            services={TASKS_SERVICE: self._repository, VEHICLE_SERVICE: self._vehicle},
             metadata={"turn_id": request.turn_id, "call_id": request.call_id},
         )
 
@@ -146,14 +163,37 @@ class RelayToolRuntime:
         finally:
             self._metrics.tool_round_trip.record((time.perf_counter() - started) * 1000.0)
         output = result.output if isinstance(result.output, dict) else {"value": result.output}
+        provider_output = {"ok": True, **output}
+        # A tool may report a refusal in its result (a vehicle part the model lacks, busy, no
+        # answer). It "succeeded" only if at least one requested change was accepted.
+        refused = provider_output["ok"] is False and not output.get("accepted")
+        code = output.get("error_code")
         return ToolCallOutcome(
             call_id=request.call_id,
             tool_name=request.name,
-            outcome="succeeded",
-            error_code=None,
+            outcome="failed" if refused else "succeeded",
+            error_code=ErrorCode(code) if code else None,
             public_result=output,
-            provider_output={"ok": True, **output},
+            provider_output=provider_output,
         )
+
+
+def _inline_refs(schema: dict[str, Any]) -> dict[str, Any]:
+    """Provider function declarations get a self-contained schema (no ``$defs``/``$ref``)."""
+    definitions = schema.get("$defs", {})
+
+    def walk(node: Any) -> Any:
+        if isinstance(node, list):
+            return [walk(item) for item in node]
+        if not isinstance(node, dict):
+            return node
+        if "$ref" in node:
+            return walk(definitions[node["$ref"].rsplit("/", 1)[-1]])
+        return {key: walk(value) for key, value in node.items() if key != "$defs"}
+
+    result = walk(schema)
+    assert isinstance(result, dict)
+    return result
 
 
 def _failure(request: ToolCallRequest, outcome: Outcome, code: ErrorCode) -> ToolCallOutcome:

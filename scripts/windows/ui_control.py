@@ -24,6 +24,9 @@ from pathlib import Path
 from typing import Any
 
 HERE = Path(__file__).parent
+sys.path.insert(0, str(HERE))
+from ui_isolate import isolate  # noqa: E402
+
 _lib = (HERE / "ui_vehicle.py").read_text(encoding="utf-8")
 _v: dict[str, Any] = {"__name__": "vehicle_lib", "__file__": str(HERE / "ui_vehicle.py")}
 exec(compile(_lib[: _lib.index("# ------------------------------------------------------------------ set up")], "ui_vehicle.py", "exec"), _v)  # noqa: S102
@@ -182,6 +185,8 @@ wait("[...document.querySelectorAll('article')].some(a => /fake/i.test(a.textCon
 page.js("[...document.querySelectorAll('article')].find(a => /fake/i.test(a.textContent)).querySelector('.btn-primary').click(); 1")
 check("the real model loads", wait_phase("ready", "error", "missing") == "ready", phase())
 wait(f"Number({CANVAS}?.dataset.frames ?? 0) > 0")
+_window = window()
+check("the test window takes no mouse or keyboard input from the machine", _window and isolate(_window))
 settle()
 theme("dark")
 check("the panel is closed at first (layout unchanged)", not has("document.querySelector('[data-slot=vehicle-controls]')"))

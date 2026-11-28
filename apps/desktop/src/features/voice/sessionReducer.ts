@@ -211,6 +211,7 @@ function reduceEvent(state: LiveState, event: RuntimeEvent): LiveState {
     case "runtime.health":
     case "auth.ok":
     case "command.result":
+    case "vehicle.command": // answered by useVehicleCommands, nothing to show
       return adopted;
   }
 }

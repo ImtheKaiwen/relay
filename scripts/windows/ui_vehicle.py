@@ -24,6 +24,9 @@ from pathlib import Path
 from typing import Any
 
 HERE = Path(__file__).parent
+sys.path.insert(0, str(HERE))
+from ui_isolate import isolate  # noqa: E402
+
 _argv = sys.argv[:]
 # The probe library reads a port from argv[2]; hand it only the output directory.
 sys.argv = _argv[:2]
@@ -244,6 +247,8 @@ metrics["scene"]["canvas_css_px"] = [round(stage_box()["w"]), round(stage_box()[
 metrics["scene"]["device_pixel_ratio"] = page.js("devicePixelRatio")
 metrics["scene"]["renderer"] = page.js("(() => { const g = document.createElement('canvas').getContext('webgl2'); const d = g.getExtension('WEBGL_debug_renderer_info'); return d ? g.getParameter(d.UNMASKED_RENDERER_WEBGL) : 'unknown'; })()")
 check("one load", data("loads") == "1", data("loads"))
+_window = window()
+check("the test window takes no mouse or keyboard input from the machine", _window and isolate(_window))
 
 # ------------------------------------------------------------------ demand rendering
 still = frames()

@@ -183,6 +183,7 @@ export function Transcript({
 }) {
   const box = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
+  const lastTop = useRef(0);
 
   useEffect(() => {
     const element = box.current;
@@ -198,7 +199,11 @@ export function Transcript({
         aria-live="polite"
         onScroll={(event) => {
           const el = event.currentTarget;
-          follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+          // Only a reader moving UP stops the following. The event of our own scroll can arrive after
+          // the next line has already made the list taller; that must not count as leaving the end.
+          if (el.scrollHeight - el.scrollTop - el.clientHeight < 24) follow.current = true;
+          else if (el.scrollTop < lastTop.current) follow.current = false;
+          lastTop.current = el.scrollTop;
         }}
       >
         {lines.length === 0 && <Empty icon={MessagesSquare} title={empty} hint={emptyHint} />}

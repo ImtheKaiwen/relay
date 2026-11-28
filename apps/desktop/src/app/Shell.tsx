@@ -21,6 +21,7 @@ import { ModelSelection } from "../features/models/ModelSelection";
 import { Recovery } from "../features/recovery/Recovery";
 import { Settings } from "../features/settings/Settings";
 import { taskViews } from "../features/tasks/taskViews";
+import { useVehicleCommands } from "../features/vehicle/useVehicleCommands";
 import { ToolActivityList } from "../features/voice/ToolActivityList";
 import { sessionAlerts } from "../features/voice/SessionAlerts";
 import { SessionDock } from "../features/voice/SessionDock";
@@ -98,6 +99,7 @@ export function Shell({ host, runtime, prefs, updatePrefs, route, setRoute }: Pr
   const vehicle = useCallback(() => host.vehicleModel(), [host]);
   // The simulated car, above the pages: the same `execute` will later serve voice commands.
   const [vehicleControl] = useState(createVehicleController);
+  useVehicleCommands(runtime, vehicleControl);
   const [layout, setLayout] = useState(() => loadLayout(window.innerWidth));
   const page: PageId = route === "apiKey" || route === "model" ? "settings" : route;
   const override = route === "apiKey" || route === "model" ? route : null;

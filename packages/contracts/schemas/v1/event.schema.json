@@ -38,7 +38,8 @@
         "emotion.status",
         "emotion.observation",
         "tasks.snapshot",
-        "catalog.snapshot"
+        "catalog.snapshot",
+        "vehicle.command"
       ]
     },
     "payload": { "type": "object" }
@@ -59,7 +60,8 @@
     { "$ref": "#/$defs/route/emotion.status" },
     { "$ref": "#/$defs/route/emotion.observation" },
     { "$ref": "#/$defs/route/tasks.snapshot" },
-    { "$ref": "#/$defs/route/catalog.snapshot" }
+    { "$ref": "#/$defs/route/catalog.snapshot" },
+    { "$ref": "#/$defs/route/vehicle.command" }
   ],
   "$defs": {
     "route": {
@@ -122,6 +124,10 @@
       "tasks.snapshot": {
         "if": { "properties": { "type": { "const": "tasks.snapshot" } } },
         "then": { "properties": { "payload": { "$ref": "#/$defs/tasks_snapshot" } } }
+      },
+      "vehicle.command": {
+        "if": { "properties": { "type": { "const": "vehicle.command" } } },
+        "then": { "properties": { "payload": { "$ref": "#/$defs/vehicle_command" } } }
       },
       "catalog.snapshot": {
         "if": { "properties": { "type": { "const": "catalog.snapshot" } } },
@@ -481,6 +487,32 @@
         "warn_threshold_usd": { "type": "number", "minimum": 0 },
         "max_live_sessions_per_run": { "type": "integer", "minimum": 0, "maximum": 10 },
         "remaining_live_sessions": { "type": "integer", "minimum": 0, "maximum": 10 }
+      }
+    },
+    "vehicle_command": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["protocol", "vehicle_request_id", "commands"],
+      "properties": {
+        "protocol": { "const": "vehicle/1" },
+        "vehicle_request_id": { "type": "string", "pattern": "^veh-[0-9a-f]{16}$" },
+        "commands": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type"],
+            "properties": {
+              "type": { "enum": ["set_opening", "set_light", "set_view", "reset"] },
+              "target": { "type": "string", "maxLength": 32 },
+              "percent": { "type": "integer", "minimum": 0, "maximum": 100 },
+              "light": { "type": "string", "maxLength": 32 },
+              "on": { "type": "boolean" },
+              "view": { "type": "string", "maxLength": 32 }
+            }
+          }
+        }
       }
     },
     "catalog_snapshot": {

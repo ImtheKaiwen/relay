@@ -5,8 +5,11 @@
  */
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import type { DesktopHostClient, RuntimeStatus } from "../shared/api/hostClient";
+import type { RuntimeEvent } from "../shared/api/contracts";
 import { RuntimeClient } from "../shared/api/runtimeClient";
 import { initialLiveState, liveReducer } from "../features/voice/sessionReducer";
+
+export type VehicleEvent = Extract<RuntimeEvent, { type: "vehicle.command" }>;
 
 const MAX_ATTEMPTS = 10;
 const BASE_DELAY_MS = 500;
@@ -18,6 +21,7 @@ export function useRuntime(host: DesktopHostClient) {
   const [generation, setGeneration] = useState(0);
   const clientRef = useRef<RuntimeClient | null>(null);
   const audioHandlerRef = useRef<((frame: ArrayBuffer) => void) | null>(null);
+  const vehicleHandlerRef = useRef<((event: VehicleEvent) => void) | null>(null);
 
   useEffect(() => {
     const life = { stopped: false };
@@ -69,7 +73,9 @@ export function useRuntime(host: DesktopHostClient) {
         url: `ws://127.0.0.1:${connection.port}/`,
         token: connection.token,
         onEvent: (event) => {
-          dispatch({ type: "event", event });
+          // Handled at once, not through rendering: it needs an answer.
+          if (event.type === "vehicle.command") vehicleHandlerRef.current?.(event);
+          else dispatch({ type: "event", event });
         },
         onAudio: (frame) => audioHandlerRef.current?.(frame),
         onState: (clientState) => {
@@ -122,7 +128,11 @@ export function useRuntime(host: DesktopHostClient) {
     audioHandlerRef.current = handler;
   }, []);
 
-  return { state, dispatch, runtimeStatus, getClient, reconnect, setAudioHandler, refreshCatalog };
+  const setVehicleHandler = useCallback((handler: ((event: VehicleEvent) => void) | null) => {
+    vehicleHandlerRef.current = handler;
+  }, []);
+
+  return { state, dispatch, runtimeStatus, getClient, reconnect, setAudioHandler, refreshCatalog, setVehicleHandler };
 }
 
 export type RuntimeController = ReturnType<typeof useRuntime>;

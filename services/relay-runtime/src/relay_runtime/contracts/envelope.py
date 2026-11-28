@@ -53,6 +53,12 @@ class ErrorCode(StrEnum):
     LIVE_CONSENT_REQUIRED = "LIVE_CONSENT_REQUIRED"
     LIVE_LIMIT_REACHED = "LIVE_LIMIT_REACHED"
     TOOL_BACKEND_UNAVAILABLE = "TOOL_BACKEND_UNAVAILABLE"
+    VEHICLE_UNSUPPORTED = "VEHICLE_UNSUPPORTED"
+    VEHICLE_NOT_READY = "VEHICLE_NOT_READY"
+    VEHICLE_BUSY = "VEHICLE_BUSY"
+    VEHICLE_TIMEOUT = "VEHICLE_TIMEOUT"
+    VEHICLE_UNAVAILABLE = "VEHICLE_UNAVAILABLE"
+    VEHICLE_REQUEST_UNKNOWN = "VEHICLE_REQUEST_UNKNOWN"
     INTERNAL = "INTERNAL"
 
 
@@ -103,6 +109,42 @@ class EmotionSetModePayload(_Strict):
     share_with_provider_consent: bool
 
 
+Percent = Annotated[float, Field(ge=0, le=100)]
+Name = Annotated[str, Field(min_length=1, max_length=32, pattern=r"^[a-z_.]+$")]
+
+
+class VehicleAnswer(_Strict):
+    """What the UI's VehicleController answered to one command."""
+
+    ok: bool
+    changed: bool | None = None
+    targets: Annotated[list[Name], Field(max_length=32)] | None = None
+    error: Literal["invalid_command", "invalid_value", "unsupported", "not_ready"] | None = None
+    target: Name | None = None
+
+
+class VehicleOpening(_Strict):
+    current: Percent
+    target: Percent
+
+
+class VehicleStatePayload(_Strict):
+    ready: bool
+    visible: bool
+    driver_side: Literal["left", "right"]
+    openings: Annotated[dict[Name, VehicleOpening], Field(max_length=16)]
+    lights: Annotated[dict[Name, bool], Field(max_length=8)]
+    view: Name | None
+
+
+class VehicleResultPayload(_Strict):
+    protocol: Literal["vehicle/1"]
+    session_id: Identifier
+    vehicle_request_id: Identifier
+    results: Annotated[list[VehicleAnswer], Field(max_length=8)]
+    state: VehicleStatePayload
+
+
 COMMAND_PAYLOADS: Final[dict[str, type[_Strict]]] = {
     "auth": AuthPayload,
     "session.start": SessionStartPayload,
@@ -114,6 +156,7 @@ COMMAND_PAYLOADS: Final[dict[str, type[_Strict]]] = {
     "tasks.list": EmptyPayload,
     "catalog.get": EmptyPayload,
     "runtime.ping": EmptyPayload,
+    "vehicle.result": VehicleResultPayload,
 }
 
 
@@ -178,6 +221,7 @@ EventType = Literal[
     "emotion.observation",
     "tasks.snapshot",
     "catalog.snapshot",
+    "vehicle.command",
 ]
 
 

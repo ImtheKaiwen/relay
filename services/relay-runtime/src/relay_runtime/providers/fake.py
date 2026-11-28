@@ -24,6 +24,7 @@ from kaiwen_gateway.modules.voice import (
     MediaPortClosedError,
 )
 
+from relay_runtime.providers import fake_vehicle
 from relay_runtime.providers.base import (
     ProviderCapabilities,
     ProviderDescriptor,
@@ -184,6 +185,12 @@ class FakeScriptedProvider:
         elif match := _UNKNOWN_TOOL.match(text):
             # Simulates a hostile/hallucinated proposal for a tool that is not allowlisted.
             await self._propose("system.shell.run", {"command": match.group("cmd")[:200]})
+        elif re.match(r"^\s*araç\s+durumu", text, re.IGNORECASE):
+            await self._propose("vehicle.status", {})
+        elif isinstance(parsed := fake_vehicle.parse(text), list):
+            await self._propose("vehicle.control", {"commands": parsed[:8]})
+        elif parsed is not None:
+            await self._say(parsed)  # ambiguous: ask, change nothing
         else:
             await self._say("Fake provider: bu bir test yanıtıdır.")
 
@@ -197,6 +204,9 @@ class FakeScriptedProvider:
         if name is None:
             return False  # stale/unknown call ids are ignored, never re-executed
         self.tool_results.append((call_id, output))
+        if name.startswith("vehicle.") and output.get("error_code") != "TOOL_INVALID_ARGUMENTS":
+            await self._say(fake_vehicle.describe(output))
+            return True
         if not output.get("ok"):
             code = output.get("error_code", "")
             if code == "TOOL_DENIED":

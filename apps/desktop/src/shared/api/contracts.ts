@@ -141,7 +141,23 @@ export interface EmotionObservation {
   capture_window: { start_monotonic_ms: number; end_monotonic_ms: number };
 }
 
+/** The assistant asks the on-screen vehicle simulation to do (or report) something. */
+export interface VehicleCommandEvent {
+  protocol: "vehicle/1";
+  vehicle_request_id: string;
+  commands: Record<string, unknown>[];
+}
+
+export interface VehicleResultCommand {
+  protocol: "vehicle/1";
+  session_id: string;
+  vehicle_request_id: string;
+  results: object[];
+  state: object;
+}
+
 export interface EventPayloads {
+  "vehicle.command": VehicleCommandEvent;
   "auth.ok": { connection_id: string; protocol_version: "1.0" };
   "command.result": {
     request_id: string | null;
@@ -218,6 +234,7 @@ export interface CommandPayloads {
   "tasks.list": Record<string, never>;
   "catalog.get": Record<string, never>;
   "runtime.ping": Record<string, never>;
+  "vehicle.result": VehicleResultCommand;
 }
 
 export type CommandType = keyof CommandPayloads;
@@ -246,6 +263,7 @@ const EVENT_TYPES: ReadonlySet<string> = new Set<EventType>([
   "emotion.observation",
   "tasks.snapshot",
   "catalog.snapshot",
+  "vehicle.command",
 ]);
 
 const ENVELOPE_KEYS = new Set([
@@ -292,6 +310,18 @@ const PAYLOAD_CHECKS: Partial<Record<EventType, { keys: readonly string[]; check
       isStr(p.expires_at) &&
       isStr(p.prompt_key) &&
       p.scope === "once",
+  },
+  "vehicle.command": {
+    keys: ["protocol", "vehicle_request_id", "commands"],
+    check: (p) =>
+      p.protocol === "vehicle/1" &&
+      isStr(p.vehicle_request_id) &&
+      /^veh-[0-9a-f]{16}$/.test(p.vehicle_request_id) &&
+      Array.isArray(p.commands) &&
+      p.commands.length <= 8 &&
+      p.commands.every(
+        (command) => isRecord(command) && oneOf(command.type, ["set_opening", "set_light", "set_view", "reset"]),
+      ),
   },
   "approval.resolved": {
     keys: ["approval_id", "call_id", "decision", "status"],

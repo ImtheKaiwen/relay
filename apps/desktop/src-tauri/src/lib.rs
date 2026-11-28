@@ -133,9 +133,9 @@ fn restrict_launch(mut launch: SidecarLaunch, identifier: &str, ui_lab: bool) ->
 
 fn minimise_script(minimised: bool) -> &'static str {
     if minimised {
-        "window.dispatchEvent(new CustomEvent('relay:window',{detail:{minimised:true}}))"
+        "window.relayMinimised=true;window.dispatchEvent(new CustomEvent('relay:window',{detail:{minimised:true}}))"
     } else {
-        "window.dispatchEvent(new CustomEvent('relay:window',{detail:{minimised:false}}))"
+        "window.relayMinimised=false;window.dispatchEvent(new CustomEvent('relay:window',{detail:{minimised:false}}))"
     }
 }
 
