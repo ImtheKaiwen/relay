@@ -234,6 +234,11 @@ export class VehicleController {
     this.notify();
   }
 
+  /** Whether the car is on screen; if not, commands take effect without animating. */
+  isVisible(): boolean {
+    return this.visible;
+  }
+
   setVisible(visible: boolean): void {
     this.visible = visible;
     if (!visible && this.isMoving()) {

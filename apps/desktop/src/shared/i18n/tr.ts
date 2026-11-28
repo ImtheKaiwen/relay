@@ -87,14 +87,15 @@ export const tr = {
     current: "Seçili",
     noCatalog: "Model listesi henüz alınamadı. Çalışma ortamı bağlanınca otomatik yenilenir.",
     noTools: "Araç çağırma bu sürümde desteklenmiyor",
-    tools: "Onayınızla görev ekleyebilir",
+    tools: "Onayınızla görev ekleyebilir; ekrandaki 3D aracı kontrol edebilir",
     freeTest: "Ücretsiz, yerel test (gerçek model değil)",
     technical: "Teknik ayrıntılar",
     liveBadge: "Ücretli canlı bağlantı — her oturum için onay ve süre limiti gerekir",
   },
   liveTest: {
     title: "Canlı test (ücretli)",
-    tools: "Araç çağırma: görev ekleme/listeleme (her işlem ayrıca izin ister)",
+    tools:
+      "Araç çağırma: görev ekleme/listeleme (görev eklemek ayrıca izin ister) ve ekrandaki 3D araç benzetiminin kontrolü (izin istemez)",
     transcripts: "Asistan konuşma metni gösterilir",
     noTranscripts: "Konuşma metni yok",
     audioNote: "Sesiniz test süresince OpenAI'ye iletilir; Relay sesi kaydetmez.",
@@ -114,7 +115,7 @@ export const tr = {
     deprecated: "Not: Sağlayıcı bu modeli 'deprecated' olarak işaretliyor.",
     noPrice: "Bu model için doğrulanmış fiyat bilgisi yok.",
     backendCost:
-      "Görev istekleri ayrıca bir arka plan modeline (gpt-6-luna) devredilir ve token başına ek ücretlendirilir; aşağıdaki tahmin yalnız ses oturumunu kapsar. Süre dolunca ya da 12. arka plan yanıtı tamamlanınca bağlantı kapanır; kapanış anında sağlayıcının başlattığı bir yanıt yine ücretlendirilebilir.",
+      "Görev ve araç istekleri ayrıca bir arka plan modeline (gpt-6-luna) devredilir ve token başına ek ücretlendirilir; aşağıdaki tahmin yalnız ses oturumunu kapsar. Süre dolunca ya da 12. arka plan yanıtı tamamlanınca bağlantı kapanır; kapanış anında sağlayıcının başlattığı bir yanıt yine ücretlendirilebilir.",
     duration: "Süre sınırı (bağlantı otomatik kapanır)",
     estimate: "Tahmini oturum maliyeti",
     noEstimate:
@@ -135,7 +136,7 @@ export const tr = {
     micOff: "Mikrofonu kapat",
     interrupt: "Sözünü kes",
     testInput: "Test komutu (fake provider)",
-    testHint: "Örn: “görev ekle: Yarın sunumu hazırla”, “listele”",
+    testHint: "Örn: “görev ekle: Yarın sunumu hazırla”, “farları yak”",
     send: "Gönder",
     transcriptEmpty: "Henüz konuşma yok.",
     you: "Siz",
@@ -183,6 +184,9 @@ export const tr = {
       denied: "Reddedildi — işlem yapılmadı",
       failed: "Başarısız — işlem yapılmadı",
     },
+    /** A vehicle command is only accepted; the part may still be moving. */
+    vehicleStatus: { succeeded: "Kabul edildi", failed: "Uygulanmadı" } as Record<string, string>,
+    vehicleStage: { executed_succeeded: "Araç kabul etti", executed_failed: "Araç uygulamadı" } as Record<string, string>,
     toolStage: {
       received: "Model aracı çağırdı",
       executed_succeeded: "Kaydedildi",
@@ -204,6 +208,8 @@ export const tr = {
     actions: {
       "tasks.add": "Görev ekle",
       "tasks.list": "Görevleri listele",
+      "vehicle.control": "Araç kontrolü (3D benzetim)",
+      "vehicle.status": "Araç durumunu oku",
     } as Record<string, string>,
     resources: {
       "tasks.add": "Bu bilgisayardaki görev listesi (yazma)",

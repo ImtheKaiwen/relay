@@ -46,6 +46,7 @@ from relay_runtime.providers.openai_gateway import (
     build_tool_declarations,
 )
 from relay_runtime.storage.tasks_repository import TasksRepository
+from relay_runtime.vehicle.bridge import VehicleBridge
 from relay_runtime.voice.session import LiveSession
 from tests.mock_openai import MockRealtimeServer, ToolScript
 
@@ -66,6 +67,7 @@ class LiveHarness:
         *,
         ttl: float = 5.0,
         emotion: EmotionEngine | None = None,
+        vehicle: VehicleBridge | None = None,
     ) -> None:
         self.server = server
         self.events: list[tuple[str, dict[str, Any], int | None]] = []
@@ -73,7 +75,9 @@ class LiveHarness:
         self.repo = TasksRepository(tmp_path / "live.db")
         self.metrics = RuntimeMetrics()
         self.gate = InteractiveApprovalGate(self._on_approval, ttl_seconds=ttl)
-        self.tools = RelayToolRuntime(repository=self.repo, approval_gate=self.gate)
+        self.tools = RelayToolRuntime(
+            repository=self.repo, approval_gate=self.gate, vehicle=vehicle
+        )
         self.emotion = emotion or EmotionEngine(UnavailableAdapter, self._on_emotion)
         declarations, reverse = build_tool_declarations(self.tools.provider_tool_schemas())
         self.adapter = OpenAIRealtimeMediaAdapter(
@@ -102,6 +106,7 @@ class LiveHarness:
             clear_audio=lambda: 0,
             metrics=self.metrics,
             on_stopped=self._on_stopped,
+            vehicle=vehicle,
         )
 
     def _on_stopped(self) -> None:

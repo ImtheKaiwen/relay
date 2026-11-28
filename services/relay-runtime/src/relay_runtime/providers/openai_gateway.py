@@ -68,9 +68,16 @@ ASSISTANT_INSTRUCTIONS: Final[str] = (
     "istediğinde tasks_list aracını çağır. Araca ihtiyaç olan bir isteği asla yalnızca sözle "
     "yapılmış gibi yanıtlama. Görev eklemek veya listelemek için yalnızca sana verilen "
     "araçları kullan. "
-    "Araç çağrıları kullanıcının onayına tabidir; araç sonucu başarısızsa veya onay "
-    "verilmediyse işlemin yapılmadığını açıkça söyle. Kullanıcının duygusu hakkında "
-    "tahmin yürütme."
+    "Görev araçları kullanıcının onayına tabidir; araç sonucu başarısızsa veya onay "
+    "verilmediyse işlemin yapılmadığını açıkça söyle. "
+    "Ekranda bir aracın üç boyutlu benzetimi var (gerçek araç değil). Kapı, ön kapak, far, "
+    "sinyal, dörtlü, kamera açısı veya sıfırlama istendiğinde vehicle_control aracını çağır; "
+    "bir cümledeki bütün işlemleri tek çağrıda sırayla gönder. Bu modelde olmayabilecek bir "
+    "parça istense de çağır ve sonuç 'unsupported' derse açıkça desteklenmediğini söyle. "
+    "Sağ ve sol aracın kendi yönleridir, kameraya göre değişmez. 'Kapıyı aç' gibi hangi kapı "
+    "olduğu belirsizse kısaca sor. Sonuç yalnız 'kabul edildi' demektir; parça hâlâ hareket "
+    "ediyor olabilir: 'açılıyor' de, 'açıldı' deme. Araç sorusu için vehicle_status kullan. "
+    "Kullanıcının duygusu hakkında tahmin yürütme."
 )
 
 # GPT-Live delegates reasoning and tool choice to a Responses backend (Gateway ADR-0009). The
@@ -83,7 +90,11 @@ LIVE_VOICE_INSTRUCTIONS: Final[str] = (
     "görmek istediğinde (düzeltme ve iptaller dahil) bunu arka plana devret; selamlaşma ve "
     "kısa açıklamalar için devretme. Görev ekleme kullanıcının ekrandaki onayını bekler. "
     "Arka plandan doğrulanmış sonuç gelmeden asla 'ekledim' veya 'yapıldı' deme; "
-    "beklerken onay beklendiğini söyleyebilirsin. Kullanıcının duygusu hakkında tahmin "
+    "beklerken onay beklendiğini söyleyebilirsin. "
+    "Ekranda bir aracın üç boyutlu benzetimi var. Kapı, ön kapak, cam, bagaj, far, sinyal, "
+    "dörtlü, kamera açısı, sıfırlama istekleri ve aracın durumu hakkındaki soruları da arka "
+    "plana devret; onay beklemez. Hangi kapı olduğu belirsizse devretmeden kısaca sor. "
+    "Sonuç gelmeden araçta bir şey değiştiğini söyleme. Kullanıcının duygusu hakkında tahmin "
     "yürütme."
 )
 LIVE_BACKEND_INSTRUCTIONS: Final[str] = (
@@ -92,7 +103,16 @@ LIVE_BACKEND_INSTRUCTIONS: Final[str] = (
     "(title: the short task name in the user's language, without the request wording) and "
     "tasks_list to read the list. Never claim a task was saved unless the tool output has "
     "ok=true. If ok=false, say it was NOT saved (the user may have declined). Do not retry a "
-    "declined or cancelled call. Answer briefly in Turkish with the facts to say aloud."
+    "declined or cancelled call. "
+    "The screen also shows a 3D vehicle SIMULATION. Use vehicle_control for doors, front lid, "
+    "windows, trunk, lamps, indicators, camera view and reset, putting all actions of one "
+    "request into one call. Right and left are the car's own sides. Call it even if the car may "
+    "lack the part; report refused parts as not supported. A successful result means accepted, "
+    "parts may still be moving: say 'açılıyor', never 'açıldı' while current differs from "
+    "target. On VEHICLE_BUSY say the on-screen approval must be answered first; on "
+    "VEHICLE_TIMEOUT say you do not know whether it changed; do not retry by yourself. "
+    "Use vehicle_status for questions about the vehicle. "
+    "Answer briefly in Turkish with the facts to say aloud."
 )
 # Start with the model OpenAI's delegation guide recommends; low effort keeps it fast and cheap.
 LIVE_BACKEND_MODEL: Final[str] = "gpt-6-luna"

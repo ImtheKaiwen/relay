@@ -271,3 +271,12 @@ Gateway tarafındaki provider-nötr semantik sözleşme (`SEMANTIC_CONTRACT_VERS
 - **Çalma:** `AudioPlayback`; `setSinkId` varsa seçilen çıkış, yoksa/reddedilirse Windows varsayılanı (`outputRouting: selected|default`). En fazla ~2 s ileri zamanlama; `turn_id` daha eski çerçeveler düşer; yeni tur/flush tüm kaynakları durdurur; `close()` sonrası gelen çerçeve düşer. Underrun: akış ortasında <300 ms boşluk.
 - **Bootstrap (host → runtime), additive:** `emotion_model_dir` (isteğe bağlı mutlak yol). Şema sürümü 1.0 korunur.
 - **Geliştirici ortam değişkenleri (protokol değil):** `RELAY_EMOTION_MODEL_DIR` (yalnız debug host), `RELAY_EMOTION_HOP_MS` (500/1000/1500/2000, varsayılan 1000), `RELAY_EMOTION_THREADS` (varsayılan 1).
+
+## WP-05D.3 eki: `vehicle/1` (araç benzetimi istek/yanıtı)
+
+- **İstek (runtime → UI olayı `vehicle.command`):** `{protocol:"vehicle/1", vehicle_request_id:"veh-<16 hex>", commands:[0..8]}`. Zarftaki `session_id`/`turn_id` oturuma bağlar. Boş `commands` = yalnız durum oku.
+- **Yanıt (UI → runtime komutu `vehicle.result`):** `{protocol, session_id, vehicle_request_id, results:[komut başına], state:{ready, visible, driver_side, openings{current,target}, lights, view}}`.
+- **Tek kullanım:** her istek en çok bir yanıtla kapanır; geç, yinelenen, bilinmeyen veya başka oturuma ait yanıt `VEHICLE_REQUEST_UNKNOWN` döner ve hiçbir şeyi değiştirmez. UI aynı istek kimliğini ikinci kez uygulamaz.
+- **Zaman aşımı:** 3 sn. Sonuç `VEHICLE_TIMEOUT`: değişip değişmediği **bilinmiyor** olarak bildirilir. Otomatik yeniden deneme yok.
+- **Kabul ≠ tamamlanma:** sonuç komutun kabul edildiğini söyler; `current != target` ise parça hâlâ hareket ediyordur.
+- Tanımlar: `packages/contracts/schemas/v1/{command,event}.schema.json`.

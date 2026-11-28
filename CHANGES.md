@@ -388,3 +388,10 @@ Ajan kabuğu paketli (MSIX) Claude uygulamasının alt süreci olduğundan `%APP
 - Modelden bağımsız komut sözleşmesi, yetenek ve durum yönetimi; kapı, ön kapak, far, sinyal, kamera ve sıfırlama gerçek model parçalarıyla.
 - Garaj'a açılır "Kontroller" alanı. Modelde olmayan parçalar "yok" olarak gösterilir ve komutta `unsupported` döner.
 - Agent tool'u, sesli komut, yeni izin politikası yok; CSP ve bağımlılıklar değişmedi.
+
+## WP-05D.3 — Sesli araç kontrolü
+
+- `vehicle.control` / `vehicle.status` (yalnız 3D benzetim, onaysız, `vehicle:simulate`); `vehicle/1` istek/yanıt protokolü; Live (delegation) ve Realtime araç bildirimleri ve Türkçe talimatlar.
+- Düzeltme: transkript, art arda gelen satırlardan sonra yeni mesajları takip etmeyi bırakabiliyordu.
+- Düzeltme: küçültülmüşken oluşturulan 3D sahne kendini görünür sanıyordu.
+- Yeni bağımlılık, Tauri komutu veya CSP değişikliği yok.

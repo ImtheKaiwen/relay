@@ -34,6 +34,7 @@ from relay_runtime.providers.openai_gateway import (
     build_gateway_provider,
 )
 from relay_runtime.storage.tasks_repository import TasksRepository
+from relay_runtime.vehicle.bridge import VehicleBridge
 from relay_runtime.voice.session import LiveSession
 
 FAKE_KEY = "sk-test-" + "d" * 40
@@ -126,14 +127,18 @@ class MockLive:
 
 
 class Harness:
-    def __init__(self, tmp_path: Path, server: MockLive) -> None:
+    def __init__(
+        self, tmp_path: Path, server: MockLive, vehicle: VehicleBridge | None = None
+    ) -> None:
         self.server = server
         self.events: list[tuple[str, dict[str, Any]]] = []
         self.audio_out: list[WireAudioFrame] = []
         self.stop_reasons: list[str] = []
         self.repo = TasksRepository(tmp_path / "live.db")
         self.gate = InteractiveApprovalGate(self._on_approval, ttl_seconds=5.0)
-        self.tools = RelayToolRuntime(repository=self.repo, approval_gate=self.gate)
+        self.tools = RelayToolRuntime(
+            repository=self.repo, approval_gate=self.gate, vehicle=vehicle
+        )
         self.emotion = EmotionEngine(UnavailableAdapter, self._on_emotion)
         self.provider = build_gateway_provider(
             OPENAI_GPT_LIVE_PROVIDER_ID,
@@ -153,6 +158,7 @@ class Harness:
             send_audio=self.audio_out.append,
             clear_audio=lambda: 0,
             metrics=RuntimeMetrics(),
+            vehicle=vehicle,
         )
         self._seq = 0
 

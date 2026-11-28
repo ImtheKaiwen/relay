@@ -9,16 +9,19 @@ export function ToolActivityList({ tools }: { tools: ToolActivity[] }) {
       label={tr.live.tools}
       empty={tr.live.noActivity}
       emptyHint={tr.live.noActivityHint}
-      items={tools.map((tool) => ({
+      items={tools.map((tool) => {
+        const vehicle = tool.toolName.startsWith("vehicle.");
+        return {
         id: tool.callId,
         name: tool.toolName,
         title: tr.approval.actions[tool.toolName] ?? tool.toolName,
         subject: typeof tool.target.title === "string" ? tool.target.title : null,
         status: tool.status,
-        statusText: tr.live.toolStatus[tool.status],
+        statusText: (vehicle && tr.live.vehicleStatus[tool.status]) || tr.live.toolStatus[tool.status],
         error: tool.errorCode,
-        steps: tool.stages.map((stage) => tr.live.toolStage[stage] ?? stage),
-      }))}
+        steps: tool.stages.map((stage) => (vehicle && tr.live.vehicleStage[stage]) || (tr.live.toolStage[stage] ?? stage)),
+        };
+      })}
     />
   );
 }

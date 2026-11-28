@@ -68,7 +68,9 @@ export class VehicleScene {
   private active = true;
   private disposed = false;
   private lost = false;
-  private minimised = false;
+  // The host also leaves the state on `window`: a scene created while minimised would otherwise
+  // never hear of it and would draw as if visible.
+  private minimised = (window as { relayMinimised?: boolean }).relayMinimised === true;
   private lastDraw = 0;
   private drawnSize = { width: 0, height: 0 };
   private transition: { start: number; from: [number, number, number]; to: [number, number, number] } | null = null;
@@ -303,6 +305,10 @@ export class VehicleScene {
   }
 
   private reportVisibility(): void {
+    // Why nothing is being drawn, if so (for tests and diagnosis).
+    this.canvas.dataset.suspended = [!this.active && "page", this.minimised && "minimised", this.lost && "context", document.hidden && "hidden"]
+      .filter(Boolean)
+      .join(" ");
     this.control.setVisible(this.seen());
     this.syncBlinking();
   }

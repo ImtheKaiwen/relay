@@ -36,6 +36,7 @@ from relay_runtime.providers.base import (
     TranscriptFinal,
 )
 from relay_runtime.tools.tasks import summarize_call
+from relay_runtime.vehicle.bridge import VehicleBridge
 from relay_runtime.voice.desktop_port import DesktopMediaPort
 
 logger = logging.getLogger(__name__)
@@ -60,6 +61,7 @@ class LiveSession:
         metrics: RuntimeMetrics,
         max_duration_s: int | None = None,
         on_stopped: Callable[[], None] | None = None,
+        vehicle: VehicleBridge | None = None,
     ) -> None:
         self.session_id = session_id
         self._provider = provider
@@ -85,6 +87,7 @@ class LiveSession:
         self._max_duration_s = max_duration_s
         self._limit_task: asyncio.Task[None] | None = None
         self._on_stopped = on_stopped
+        self._vehicle = vehicle
         self._withdrawn_calls: set[str] = set()
         self._budget_reached = False  # no further backend response may be requested
         self._budget_stop: asyncio.Task[None] | None = None
@@ -171,6 +174,8 @@ class LiveSession:
         cancelled = self._gate.cancel_session(self.session_id)
         if cancelled:
             logger.info("cancelled %d pending approvals on stop", cancelled)
+        if self._vehicle is not None:
+            self._vehicle.cancel_session(self.session_id)
         for task in list(self._tool_tasks):
             task.cancel()
         for task in list(self._tool_tasks):

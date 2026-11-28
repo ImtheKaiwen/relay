@@ -1,0 +1,23 @@
+{
+  "schema_version": "1.0",
+  "event_id": "evt-veh",
+  "session_id": "ses-0123456789",
+  "turn_id": 1,
+  "sequence": 9,
+  "timestamp_utc": "2026-11-28T10:00:00Z",
+  "type": "vehicle.command",
+  "payload": {
+    "protocol": "vehicle/1",
+    "vehicle_request_id": "veh-0123456789abcdef",
+    "commands": [
+      {
+        "type": "set_opening",
+        "target": "door.driver",
+        "percent": 100
+      },
+      {
+        "type": "reset"
+      }
+    ]
+  }
+}

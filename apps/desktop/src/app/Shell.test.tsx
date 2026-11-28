@@ -43,6 +43,7 @@ function Harness({ state }: { state: Partial<LiveState> }) {
       runtimeStatus: null,
       getClient: () => client as unknown as RuntimeClient,
       setAudioHandler: vi.fn(),
+      setVehicleHandler: vi.fn(),
       reconnect: vi.fn(),
       refreshCatalog: vi.fn(),
     } as unknown as RuntimeController;

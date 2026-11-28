@@ -86,6 +86,10 @@ class RuntimeMetrics:
         default_factory=lambda: LatencyWindow("emotion_inference")
     )
     interruption: LatencyWindow = field(default_factory=lambda: LatencyWindow("interruption"))
+    # runtime -> UI -> runtime for one vehicle request
+    vehicle_round_trip: LatencyWindow = field(
+        default_factory=lambda: LatencyWindow("vehicle_round_trip")
+    )
     inbound_audio_dropped: int = 0
     outbound_audio_dropped: int = 0
     outbound_emotion_context: int = 0
@@ -105,6 +109,7 @@ class RuntimeMetrics:
             "approval_wait": as_dict(self.approval_wait.summary()),
             "emotion_inference": as_dict(self.emotion_inference.summary()),
             "interruption": as_dict(self.interruption.summary()),
+            "vehicle_round_trip": as_dict(self.vehicle_round_trip.summary()),
             "inbound_audio_dropped": self.inbound_audio_dropped,
             "outbound_audio_dropped": self.outbound_audio_dropped,
             "outbound_emotion_context": self.outbound_emotion_context,

@@ -1,0 +1,40 @@
+{
+  "schema_version": "1.0",
+  "request_id": "ui-7",
+  "type": "vehicle.result",
+  "payload": {
+    "protocol": "vehicle/1",
+    "session_id": "ses-0123456789",
+    "vehicle_request_id": "veh-0123456789abcdef",
+    "results": [
+      {
+        "ok": true,
+        "changed": true,
+        "targets": [
+          "door.front_left"
+        ]
+      },
+      {
+        "ok": false,
+        "error": "unsupported",
+        "target": "trunk"
+      }
+    ],
+    "state": {
+      "ready": true,
+      "visible": true,
+      "driver_side": "left",
+      "openings": {
+        "door.front_left": {
+          "current": 12.5,
+          "target": 100
+        }
+      },
+      "lights": {
+        "headlights.low": false
+      },
+      "view": null
+    },
+    "script": "alert(1)"
+  }
+}

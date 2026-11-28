@@ -200,3 +200,11 @@ Kullanıcı için iki farklı anahtar: (a) `Duygu analizini etkinleştir`, (b) `
 ## WP-05D.2 eki: araç komutları
 
 Araç komutları yalnız ekrandaki 3D çizimi değiştirir; fiziksel araç, CAN Bus veya OBD bağlantısı yoktur ve bu sözleşme bunlara bağlanmayacaktır. Komutlar WebView içinde kalır (yeni IPC komutu, ağ trafiği, izin veya CSP değişikliği yok). Dışarıdan gelecek komutlar için `parseCommand` bilinmeyen tür/hedef/alanı ve aralık dışı değeri reddeder. Onay politikası değişmemiştir; sesli komutun onay gerektirip gerektirmeyeceği ayrı bir karardır.
+
+## WP-05D.3 eki: sesli araç kontrolü ve simulation-only yetki
+
+- `vehicle.control` / `vehicle.status` yalnız `vehicle:simulate` yetkisini ister ve **kullanıcı onayı istemez** (ürün kararı): etkileri ekrandaki 3D çizimle sınırlı ve geri alınabilir. Gerçek araç, CAN, OBD veya donanım bağlantısı yoktur.
+- Görev araçlarının izin ve onay kuralları, ücretli oturum onayı ve oturum sınırları **değişmedi**.
+- Bir onay beklerken değiştiren araç komutları `VEHICLE_BUSY` ile reddedilir; onay kartı gizlenmez ve atlanmaz. Salt okuma serbesttir.
+- Model yalnız sözleşmedeki sabit komutları (en çok 8) gönderebilir; runtime (pydantic) ve UI (`parseCommand`) ayrı ayrı doğrular. Betik, kabuk veya genel IPC yolu yoktur. Yeni Tauri komutu ve CSP değişikliği yoktur.
+- Ücretli canlı oturumda araç komutu ve sonuçtaki 3D durum (parça yüzdeleri, lambalar, görünüm) OpenAI'ye gider; onay kartındaki metin buna göre güncellendi.

@@ -23,6 +23,11 @@ sequence u32, turn u32, monotonic ms u32) followed by PCM16LE mono 16 kHz.
 - TypeScript: `apps/desktop/src/shared/api/contracts.test.ts` (Ajv + decoder).
 - Rust: `apps/desktop/src-tauri/src/sidecar/protocol.rs` tests (serde, control fixtures).
 
+## Vehicle exchange
+
+`vehicle.command` (event) and `vehicle.result` (command) carry their own `protocol: "vehicle/1"`;
+see `documents/03_PROTOCOLS_AND_CONTRACTS.md`.
+
 ## Versioning
 
 `schema_version` major.minor; unknown major ⇒ reject (fail closed). Emotion

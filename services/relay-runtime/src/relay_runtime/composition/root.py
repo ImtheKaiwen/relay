@@ -26,6 +26,7 @@ from relay_runtime.contracts.envelope import (
     EventType,
     InputTextPayload,
     SessionStartPayload,
+    VehicleResultPayload,
 )
 from relay_runtime.emotion.adapters.fake import FakeEmotionAdapter
 from relay_runtime.emotion.adapters.ser_v5 import (
@@ -42,6 +43,7 @@ from relay_runtime.observability.metrics import RuntimeMetrics
 from relay_runtime.observability.redaction import GLOBAL_SECRETS
 from relay_runtime.providers.catalog import ProviderCatalog
 from relay_runtime.storage.tasks_repository import TasksRepository
+from relay_runtime.vehicle.bridge import VehicleBridge
 from relay_runtime.voice.session import LiveSession
 
 logger = logging.getLogger(__name__)
@@ -105,8 +107,16 @@ class RuntimeApp:
         self.approval_gate = InteractiveApprovalGate(
             self._publish_approval, ttl_seconds=options.approval_ttl_s
         )
+        self.vehicle = VehicleBridge(
+            self._publish_vehicle,
+            approval_pending=self.approval_gate.has_pending,
+            record_round_trip=self.metrics.vehicle_round_trip.record,
+        )
         self.tools = RelayToolRuntime(
-            repository=self.repository, approval_gate=self.approval_gate, metrics=self.metrics
+            repository=self.repository,
+            approval_gate=self.approval_gate,
+            metrics=self.metrics,
+            vehicle=self.vehicle,
         )
         self.catalog = ProviderCatalog(
             allow_live=options.allow_live,
@@ -199,6 +209,13 @@ class RuntimeApp:
         self.diagnostics.record(event.kind, status=event.payload.get("status"))
         self._send(event.kind, event.payload, session_id=event.session_id, turn_id=event.turn_id)  # type: ignore[arg-type]
 
+    def _publish_vehicle(self, session_id: str, turn_id: int, payload: dict[str, Any]) -> bool:
+        """Only the UI of the session that proposed the call receives it."""
+        if self.connection is None or self.session is None or self.session.session_id != session_id:
+            return False
+        self._send("vehicle.command", payload, session_id=session_id, turn_id=turn_id)
+        return True
+
     async def _publish_emotion(self, event: EmotionEvent) -> None:
         self._send(event.kind, event.payload, session_id=event.session_id, turn_id=event.turn_id)
 
@@ -283,6 +300,19 @@ class RuntimeApp:
                     session_id=self.session.session_id,
                 )
                 self._result(rid, outcome.ok, outcome.error)
+            case "vehicle.result":
+                assert isinstance(payload, VehicleResultPayload)
+                session = self.session
+                accepted = (
+                    session is not None
+                    and payload.session_id == session.session_id
+                    and self.vehicle.resolve(
+                        session.session_id,
+                        payload.vehicle_request_id,
+                        payload.model_dump(include={"results", "state"}, exclude_none=True),
+                    )
+                )
+                self._result(rid, accepted, None if accepted else ErrorCode.VEHICLE_REQUEST_UNKNOWN)
             case "emotion.set_mode":
                 assert isinstance(payload, EmotionSetModePayload)
                 result = await self.emotion.set_mode(
@@ -332,6 +362,7 @@ class RuntimeApp:
             metrics=self.metrics,
             max_duration_s=selection.max_duration_s,
             on_stopped=self._session_stopped,
+            vehicle=self.vehicle,
         )
         self.session = session
         started.append(session)
