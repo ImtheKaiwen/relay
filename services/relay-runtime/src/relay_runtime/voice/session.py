@@ -47,6 +47,16 @@ MAX_CONCURRENT_TOOL_CALLS: Final[int] = 4
 PROVIDER_READY_TIMEOUT_S: Final[float] = 12.0
 # Shorter sessions are not diagnosed: there was no time for anything to happen.
 MIN_DIAGNOSED_S: Final[float] = 5.0
+# A provider that needs a continuous stream gets silence when no microphone frame has arrived
+# for this long, in 20 ms frames at real-time pace.
+MIC_GAP_S: Final[float] = 0.2
+SILENT_FRAME: Final[bytes] = bytes(640)
+# After "interrupt" no silence is sent for this long: the next input would end the adapter's
+# suppression of the answer the user has just cut off.
+SILENCE_HOLD_AFTER_INTERRUPT_S: Final[float] = 2.0
+# GPT-Live sends no "answer finished" event for what it says itself: after this long without
+# new assistant words the session is listening again.
+SPOKEN_QUIET_S: Final[float] = 1.5
 
 Emit = Callable[[EventType, dict[str, Any], int | None], Awaitable[None]]
 
@@ -109,6 +119,13 @@ class LiveSession:
         self._user_transcripts = 0
         self._assistant_transcripts = 0
         self._tool_calls_seen = 0
+        self._continuous = bool(getattr(provider, "continuous_audio", False))
+        self._keepalive_task: asyncio.Task[None] | None = None
+        self._last_mic_at: float | None = None
+        self._hold_silence_until = 0.0
+        self._silence_frames = 0
+        self._marks: dict[str, int] = {}
+        self._quiet_task: asyncio.Task[None] | None = None
 
     # ------------------------------------------------------------------ properties
     @property
@@ -192,8 +209,39 @@ class LiveSession:
                 await self._fail(self._failure_code("PROVIDER_TIMEOUT"), "provider_not_ready")
             return
         if self._active:
+            if self._continuous:
+                self._keepalive_task = asyncio.create_task(
+                    self._keep_audio_flowing(), name="relay-live-silence"
+                )
             await self._state("ready")
             await self._state("listening")
+
+    async def _keep_audio_flowing(self) -> None:
+        """Send silence while the microphone is closed or has not started yet.
+
+        Without it a sentence followed by closing the microphone leaves GPT-Live waiting for
+        audio that never comes, and it neither transcribes nor answers.
+        """
+        period = 0.02
+        sent_until = time.monotonic()
+        sequence = 0
+        while self._active:
+            await asyncio.sleep(period)
+            now = time.monotonic()
+            speaking = self._last_mic_at is not None and now - self._last_mic_at < MIC_GAP_S
+            if speaking or now < self._hold_silence_until:
+                sent_until = now
+                continue
+            due = min(10, int((now - sent_until) / period))  # catch up with coarse timers
+            for _ in range(due):
+                sequence += 1
+                frame = WireAudioFrame(sequence, 0, self._since_start_ms(), SILENT_FRAME)
+                if self._port.push_inbound(frame):
+                    self._silence_frames += 1
+            sent_until += due * period
+
+    def _since_start_ms(self) -> int:
+        return int((time.monotonic() - self._started_at) * 1000)
 
     def _milestone(self, name: str) -> None:
         """Called by the wire trace, inside the adapter's task: only schedule."""
@@ -264,6 +312,8 @@ class LiveSession:
             self._monitor_task,
             self._limit_task,
             self._ready_task,
+            self._keepalive_task,
+            self._quiet_task,
         ):
             if task is not None and task is not asyncio.current_task():
                 task.cancel()
@@ -320,11 +370,14 @@ class LiveSession:
             "mic_signal_frames": self._mic_signal_frames,
             "mic_peak": self._mic_peak,
             "mic_dropped": self._port.inbound_dropped,
-            "mic_forwarded": self._port.inbound_forwarded,
+            "mic_forwarded": max(0, self._port.inbound_forwarded - self._silence_frames),
+            "silence_frames": self._silence_frames,
             "played_frames": self._port.outbound_frames,
             "user_transcripts": self._user_transcripts,
             "assistant_transcripts": self._assistant_transcripts,
             "tool_calls": self._tool_calls_seen,
+            "backend_responses_total": int(getattr(self._provider, "backend_responses", 0)),
+            **self._marks,
         }
         if trace is not None:
             data |= {
@@ -336,6 +389,11 @@ class LiveSession:
                 "sent_events": trace.event_counts(trace.sent),
                 "received_events": trace.event_counts(trace.received),
                 "provider_error_codes": ",".join(trace.errors),
+                "delegations": trace.received["session.delegation.created"],
+                "usage_seconds": trace.usage_seconds,
+                "input_tokens": trace.input_tokens,
+                "cached_tokens": trace.cached_tokens,
+                "output_tokens": trace.output_tokens,
                 **{f"{name}_ms": ms for name, ms in trace.milestones.items() if name != "closed"},
             }
         return data
@@ -358,6 +416,9 @@ class LiveSession:
         if not self._active:
             return
         if not frame.end_of_stream:
+            self._last_mic_at = time.monotonic()
+            self._marks.setdefault("first_mic_ms", self._since_start_ms())
+            self._marks["last_mic_ms"] = self._since_start_ms()
             self._mic_frames += 1
             peak = peak_of(frame.payload)
             self._mic_peak = max(self._mic_peak, peak)
@@ -396,6 +457,7 @@ class LiveSession:
 
     async def interrupt(self) -> dict[str, Any]:
         started = time.perf_counter()
+        self._hold_silence_until = time.monotonic() + SILENCE_HOLD_AFTER_INTERRUPT_S
         outcome = await self._bridge.interrupt()
         cancelled = self._gate.cancel_turns_before(self.session_id, self._bridge.current_turn_id)
         self._emotion.bind_session(self.session_id, self.turn_id)
@@ -429,6 +491,8 @@ class LiveSession:
                 else:
                     self._assistant_transcripts += 1
                 if event.speaker == "assistant":
+                    self._mark_reply()
+                    self._expect_quiet()
                     await self._state("speaking")
                 await self._emit(
                     "transcript.delta",
@@ -444,6 +508,7 @@ class LiveSession:
                     self._user_transcripts += 1
                 else:
                     self._assistant_transcripts += 1
+                    self._mark_reply()
                 await self._emit(
                     "transcript.final",
                     {"speaker": event.speaker, "text": event.text[:2000]},
@@ -451,6 +516,7 @@ class LiveSession:
                 )
             elif isinstance(event, ToolCallProposed):
                 self._tool_calls_seen += 1
+                self._marks.setdefault("tool_call_ms", self._since_start_ms())
                 self._spawn_tool(event)
             elif isinstance(event, ToolCallCancelled):
                 # Provider withdrew the call: its approval must not be usable any more.
@@ -493,6 +559,23 @@ class LiveSession:
             await asyncio.wait_for(self._bridge.wait_until_closed(propagate_error=False), 0.5)
         if self._active and self._bridge.state is not VoiceBridgeState.FAILED:
             await self._fail(self._failure_code("PROVIDER_CLOSED"), "provider_closed")
+
+    def _expect_quiet(self) -> None:
+        if not self._continuous:
+            return
+        if self._quiet_task is not None:
+            self._quiet_task.cancel()
+        self._quiet_task = asyncio.create_task(self._listen_after_quiet(), name="relay-live-quiet")
+
+    async def _listen_after_quiet(self) -> None:
+        await asyncio.sleep(SPOKEN_QUIET_S)
+        if self._active:
+            await self._state("listening")
+
+    def _mark_reply(self) -> None:
+        """First assistant words after the first tool result reached the provider."""
+        if "tool_result_ms" in self._marks:
+            self._marks.setdefault("spoken_after_result_ms", self._since_start_ms())
 
     def _spawn_tool(self, event: ToolCallProposed) -> None:
         if len(self._tool_tasks) >= MAX_CONCURRENT_TOOL_CALLS:
@@ -562,6 +645,8 @@ class LiveSession:
             delivered = await self._provider.submit_tool_result(
                 outcome.call_id, outcome.provider_output
             )
+            if delivered:
+                self._marks.setdefault("tool_result_ms", self._since_start_ms())
             await self._stage(
                 outcome.call_id,
                 outcome.tool_name,

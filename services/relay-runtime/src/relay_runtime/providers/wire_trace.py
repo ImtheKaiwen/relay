@@ -77,6 +77,11 @@ class ProviderTrace:
         self.errors: list[str] = []
         self.failure: str | None = None
         self.closed_by_provider = False
+        # Billing counters as the provider reports them (numbers only).
+        self.usage_seconds = 0
+        self.input_tokens = 0
+        self.cached_tokens = 0
+        self.output_tokens = 0
         self.milestones: dict[str, int] = {}
         self.listener: Callable[[str], None] | None = None
 
@@ -110,6 +115,7 @@ class ProviderTrace:
             if isinstance(nested, dict):
                 kind = f"response.event:{_name(nested.get('type'))}"
         self.received[kind] += 1
+        self._usage(kind, event)
         if kind in _AUDIO_OUT:
             self.audio_chunks_received += 1
         if kind == "error":
@@ -121,6 +127,28 @@ class ProviderTrace:
                 self._error(details.get("error") if isinstance(details, dict) else None)
         if milestone := _MILESTONES.get(kind):
             self.mark(milestone, every=milestone in {"speech", "response"})
+
+    def _usage(self, kind: str, event: dict[str, Any]) -> None:
+        if kind == "session.usage.updated":  # GPT-Live voice time, cumulative
+            usage = event.get("usage")
+            if isinstance(usage, dict):
+                self.usage_seconds = max(self.usage_seconds, _count(usage.get("seconds")))
+            return
+        if kind == "response.event:response.completed":  # GPT-Live backend model
+            nested = event.get("event")
+            response = nested.get("response") if isinstance(nested, dict) else None
+        elif kind == "response.done":  # Realtime
+            response = event.get("response")
+        else:
+            return
+        usage = response.get("usage") if isinstance(response, dict) else None
+        if not isinstance(usage, dict):
+            return
+        self.input_tokens += _count(usage.get("input_tokens"))
+        self.output_tokens += _count(usage.get("output_tokens"))
+        details = usage.get("input_tokens_details") or usage.get("input_token_details")
+        if isinstance(details, dict):
+            self.cached_tokens += _count(details.get("cached_tokens"))
 
     def broke(self, error: BaseException) -> None:
         """Connecting or the socket failed."""
@@ -141,14 +169,18 @@ class ProviderTrace:
         self.failure = self.failure or classify(f"{code} {error.get('message') or ''}")
 
     def event_counts(self, counts: Counter[str]) -> str:
-        """``name:count,...`` short enough for the diagnostics log."""
+        """``name:count,...`` bounded for the diagnostics log."""
         text = ""
         for name, count in sorted(counts.items()):
             part = f"{name}:{count}"
-            if len(text) + len(part) + 1 > 200:
+            if len(text) + len(part) + 1 > 600:
                 break
             text = f"{text},{part}" if text else part
         return text
+
+
+def _count(value: Any) -> int:
+    return int(value) if isinstance(value, int | float) and 0 <= value < 10**12 else 0
 
 
 def _name(value: Any) -> str:

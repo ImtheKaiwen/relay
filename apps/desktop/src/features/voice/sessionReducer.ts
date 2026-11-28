@@ -117,6 +117,8 @@ function addTranscript(state: LiveState, speaker: Speaker, text: string, final: 
     lines[lastIndex] = { ...last, text: final ? text : last.text + text, final };
     return { ...state, transcript: lines };
   }
+  // GPT-Live sends no "final" for a sentence: it is finished when someone else's line begins.
+  if (last && !last.final) lines[lastIndex] = { ...last, final: true };
   lines.push({ id: state.nextLineId, speaker, text, final });
   return { ...state, transcript: lines.slice(-MAX_TRANSCRIPT), nextLineId: state.nextLineId + 1 };
 }
@@ -142,6 +144,7 @@ function reduceEvent(state: LiveState, event: RuntimeEvent): LiveState {
           sessionId: null,
           approvals: [],
           capabilities: null,
+          transcript: next.transcript.map((line) => (line.final ? line : { ...line, final: true })),
           lastStopReason: event.payload.reason ?? null,
         };
       }

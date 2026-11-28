@@ -204,12 +204,16 @@ class GatewaySemanticProvider:
         tool_names: dict[str, str] | None = None,
         max_backend_responses: int | None = None,
         trace: ProviderTrace | None = None,
+        continuous_audio: bool = False,
     ) -> None:
         if not isinstance(adapter, SemanticRealtimePort):
             raise TypeError("adapter does not implement SemanticRealtimePort")
         self._descriptor = descriptor
         # What crossed the socket (names and counts only); None for injected test adapters.
         self.trace = trace
+        # GPT-Live decides when to listen and speak from the audio stream itself: after
+        # session.started it must keep arriving, silence included (live-conversations guide).
+        self.continuous_audio = continuous_audio
         self._media = adapter
         self._semantic: SemanticRealtimePort = adapter
         self._tool_names = dict(tool_names or {})
@@ -388,5 +392,6 @@ def build_gateway_provider(
             tool_names=reverse,
             max_backend_responses=MAX_BACKEND_RESPONSES_PER_SESSION,
             trace=trace,
+            continuous_audio=True,
         )
     raise ValueError("unknown gateway provider")

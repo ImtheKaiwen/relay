@@ -58,10 +58,22 @@ _FIELDS: Final[frozenset[str]] = frozenset(
         "closed_by_provider",
         "sent_events",
         "received_events",
+        "first_mic_ms",
+        "last_mic_ms",
+        "silence_frames",
+        "delegations",
+        "backend_responses_total",
+        "usage_seconds",
+        "input_tokens",
+        "cached_tokens",
+        "output_tokens",
+        "tool_call_ms",
+        "tool_result_ms",
+        "spoken_after_result_ms",
     }
 )
 # Identifier-like values only (codes, ids, states); anything else is dropped.
-_SAFE: Final[re.Pattern[str]] = re.compile(r"^[A-Za-z0-9_.,:-]{0,200}$")
+_SAFE: Final[re.Pattern[str]] = re.compile(r"^[A-Za-z0-9_.,:-]{0,600}$")
 
 
 class Diagnostics:
