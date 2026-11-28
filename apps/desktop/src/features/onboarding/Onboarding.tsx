@@ -2,10 +2,12 @@ import { BrandMark, Button } from "@relay/ui";
 import { ListChecks, Mic, ShieldCheck, Waypoints } from "lucide-react";
 import { useState } from "react";
 import { tr } from "../../shared/i18n/tr";
-import { EmotionConsent, type EmotionConsentValue } from "../emotion/EmotionConsent";
+import { EmotionConsent } from "../emotion/EmotionConsent";
+import type { EmotionConsentValue } from "../emotion/mode";
 
 interface Props {
-  onFinish: (consent: EmotionConsentValue) => void;
+  /** null: the consent step was skipped, so it is still to be asked. */
+  onFinish: (consent: EmotionConsentValue | null) => void;
 }
 
 const STEP_ICONS = [Mic, ListChecks, Waypoints, ShieldCheck] as const;
@@ -19,7 +21,7 @@ const INTRO = [
 /** Welcome -> capabilities -> technology -> emotion consent (S1, S1.5). */
 export function Onboarding({ onFinish }: Props) {
   const [step, setStep] = useState(0);
-  const [consent, setConsent] = useState<EmotionConsentValue>({ localAnalysis: false });
+  const [consent, setConsent] = useState<EmotionConsentValue>({ localAnalysis: false, share: false });
   const total = INTRO.length + 1;
   const intro = INTRO[step];
   const Icon = STEP_ICONS[step] ?? Mic;
@@ -49,13 +51,13 @@ export function Onboarding({ onFinish }: Props) {
             ))}
           </div>
           <div className="row onboarding-actions">
-            {/* Skip only skips intro slides; emotion consent stays OFF (05 §8.1). */}
+            {/* Skip leaves the permissions off; they are asked once later (05 §8.1). */}
             {intro && (
               <Button
                 variant="ghost"
                 size="lg"
                 onClick={() => {
-                  onFinish({ localAnalysis: false });
+                  onFinish(null);
                 }}
               >
                 {tr.common.skip}

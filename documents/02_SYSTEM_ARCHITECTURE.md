@@ -203,7 +203,7 @@ flowchart TB
     AG --> DB[SQLite tasks]
 ```
 
-**Önemli:** Diyagramdaki `Emotion Context Bridge → OpenAI` okları **önerilen davranışı** gösterir, mevcut Gateway/Agent'ın hazır bir API'sini ispatlamaz. Model/protokol bazında bağlam ekleme API'si M0/M-EM4 sırasında doğrulanır. Adaptif özellik veri yolu tamamlanana dek kapalıdır.
+**Önemli:** Diyagramdaki `Emotion Context Bridge → OpenAI` okları **önerilen davranışı** gösterir, mevcut Gateway/Agent'ın hazır bir API'sini ispatlamaz. Model/protokol bazında bağlam ekleme API'si M0/M-EM4 sırasında doğrulanır. Adaptif veri yolu WP-05D.5'te `emotion.tone` + Gateway `ConversationGuidancePort` ile eklendi; gerçek sağlayıcıda doğrulanmadığı için deneysel olarak işaretlidir.
 
 ### 12.1 Modül sorumlulukları
 
@@ -213,7 +213,8 @@ flowchart TB
 | `relay_runtime.emotion.preprocessing` | Sürümlü resample, VAD gating, feature extraction, fixed window | Canlı sesin zorunlu kritik yolunu yavaşlatma |
 | `relay_runtime.emotion.inference` | Model adapter ile local CPU inference, zaman ve kalite meta | Network call, API key alma, dosya/süreç yetkisi |
 | `relay_runtime.emotion.postprocess` | Etiket map, smoothing/hysteresis, düşük güven ve sessizlik işaretleri | İçsel duyguya kesin tanı koyma |
-| `relay_runtime.emotion.context_bridge` | Consent/policy+TTL+turn-boundary gate, sağlayıcıya özgü dar metadata | Prompt tekrarını spamlama, tool approval verme |
+| `relay_runtime.emotion.tone` | İzin + kararlılık + geçerlilik süresi; sabit tarz notu | Prompt tekrarını spamlama, tool approval verme |
+| `relay_runtime.emotion.web_service` | Web dağıtımı: tek paylaşılan model, oturum başına yalıtılmış buffer | Sağlayıcı anahtarı tutmak, ses/sonuç saklamak |
 | `relay_runtime.emotion.lifecycle` | Model doğrulama, warmup, watchdog, graceful disable | Ses/agent oturumunu worker'a bağımlı kılma |
 | React `features/emotion` | UI gösterim, mod aç/kapat, tanıtım/onay, erişilebilirlik | Yetki/policy hakemliği veya inference |
 | Rust `sidecar/model_resources` | Bundle integrity, asset dir, izinli worker başlatma | Model çıktılarını gerçeğe dönüştürme, UI kullanıcısı yerine karar verme |
@@ -231,7 +232,7 @@ services/relay-runtime/src/relay_runtime/emotion/
   preprocessing.py          # model-specific sample rate, VAD, windowing
   inference.py              # adapter + worker interface
   smoothing.py              # hysteresis / unknown-state
-  context_bridge.py         # OpenAI için yetenek-izin kontrollü bağlam
+  tone.py                   # izin ve kararlılık kontrollü konuşma tarzı notu
   adapters/{onnx,pytorch}.py  # yalnız gerçekten gereken adapter oluşturulur
 packages/contracts/schemas/emotion/
   emotion_observation.schema.json

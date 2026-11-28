@@ -13,7 +13,6 @@ from pydantic import ValidationError
 
 from relay_runtime.contracts.envelope import ErrorCode
 from relay_runtime.emotion.adapters.fake import TEST_MANIFEST, FakeEmotionAdapter
-from relay_runtime.emotion.context_bridge import EmotionContextBridge
 from relay_runtime.emotion.contract import (
     ArtifactIntegrityError,
     AudioWindow,
@@ -93,13 +92,49 @@ async def test_visual_only_requires_explicit_consent() -> None:
     assert engine.mode is EmotionMode.OFF
 
 
-async def test_adaptive_is_blocked_and_keeps_current_mode() -> None:
+@pytest.mark.security
+async def test_adaptive_needs_its_own_consent_and_keeps_the_current_mode() -> None:
     engine = EmotionEngine(FakeEmotionAdapter, Sink(), source="test_fake_adapter")
     await engine.set_mode(VISUAL)
-    result = await engine.set_mode(ModeRequest(EmotionMode.ADAPTIVE, CONSENT_VERSION, True, True))
-    assert result.ok is False
-    assert result.error is ErrorCode.EMOTION_MODE_BLOCKED
+    result = await engine.set_mode(ModeRequest(EmotionMode.ADAPTIVE, CONSENT_VERSION, True, False))
+    assert result.error is ErrorCode.EMOTION_CONSENT_REQUIRED
     assert engine.mode is EmotionMode.VISUAL_ONLY
+    result = await engine.set_mode(
+        ModeRequest(EmotionMode.ADAPTIVE, "emotion-consent-v1", True, True)
+    )
+    assert result.ok is False, "consent given to the old text does not cover sharing"
+    await engine.close()
+
+
+async def test_switching_sharing_on_and_off_does_not_reload_the_model() -> None:
+    loads: list[FakeEmotionAdapter] = []
+
+    def factory() -> FakeEmotionAdapter:
+        loads.append(FakeEmotionAdapter())
+        return loads[-1]
+
+    engine = EmotionEngine(factory, Sink(), source="test_fake_adapter")
+    adaptive = ModeRequest(EmotionMode.ADAPTIVE, CONSENT_VERSION, True, True)
+    for request in (VISUAL, adaptive, VISUAL, adaptive):
+        assert (await engine.set_mode(request)).ok
+    assert len(loads) == 1 and engine.mode is EmotionMode.ADAPTIVE
+    await engine.close()
+
+
+async def test_choosing_the_mode_again_retries_a_failed_load() -> None:
+    attempts: list[int] = []
+
+    def factory() -> FakeEmotionAdapter:
+        attempts.append(1)
+        if len(attempts) == 1:
+            raise RuntimeError("MODEL_LOAD_FAILED")
+        return FakeEmotionAdapter()
+
+    engine = EmotionEngine(factory, Sink(), source="test_fake_adapter")
+    await engine.set_mode(VISUAL)
+    assert engine.model_state is ModelState.UNAVAILABLE
+    await engine.set_mode(VISUAL)
+    assert engine.model_state is ModelState.READY and len(attempts) == 2
     await engine.close()
 
 
@@ -326,81 +361,6 @@ def test_verify_artifact_detects_tampering(tmp_path: Path) -> None:
 
 
 # ------------------------------------------------------------------ context bridge
-def _obs(label: str | None = "test_class_a", turn: int = 1) -> EmotionObservation:
-    return EmotionObservation(
-        session_id="ses-1",
-        turn_id=turn,
-        label=label,
-        score=0.9,
-        confidence_kind="uncalibrated_model_score",
-        quality="usable",
-        model_id="m",
-        model_version="v",
-        source="test_fake_adapter",
-        start_mono_ms=0,
-        end_mono_ms=1000,
-        latency_ms=1.0,
-    )
-
-
-@pytest.mark.security
-@pytest.mark.parametrize(
-    ("mode", "consent", "verified", "supported", "obs", "turn", "age", "reason"),
-    [
-        (EmotionMode.OFF, True, True, True, _obs(), 1, 0.0, "CONSENT_OR_MODE"),
-        (EmotionMode.VISUAL_ONLY, True, True, True, _obs(), 1, 0.0, "CONSENT_OR_MODE"),
-        (EmotionMode.ADAPTIVE, False, True, True, _obs(), 1, 0.0, "CONSENT_OR_MODE"),
-        (EmotionMode.ADAPTIVE, True, False, True, _obs(), 1, 0.0, "MODEL_NOT_VERIFIED"),
-        (EmotionMode.ADAPTIVE, True, True, True, _obs(None), 1, 0.0, "INSUFFICIENT_EVIDENCE"),
-        (EmotionMode.ADAPTIVE, True, True, True, _obs(turn=1), 2, 0.0, "STALE_TURN"),
-        (EmotionMode.ADAPTIVE, True, True, True, _obs(), 1, 60.0, "STALE_OBSERVATION"),
-        (EmotionMode.ADAPTIVE, True, True, False, _obs(), 1, 0.0, "PROVIDER_CONTEXT_UNSUPPORTED"),
-    ],
-)
-def test_context_bridge_fails_closed(
-    mode: EmotionMode,
-    consent: bool,
-    verified: bool,
-    supported: bool,
-    obs: EmotionObservation,
-    turn: int,
-    age: float,
-    reason: str,
-) -> None:
-    decision = EmotionContextBridge().evaluate(
-        obs,
-        mode=mode,
-        share_consent=consent,
-        model_verified=verified,
-        provider_supports_context=supported,
-        current_session="ses-1",
-        current_turn=turn,
-        observed_at_monotonic=0.0,
-        now_monotonic=age,
-    )
-    assert decision.applied is False
-    assert decision.reason_code == reason
-    assert decision.context is None
-
-
-def test_context_bridge_applies_once_per_turn_with_fixed_template() -> None:
-    bridge = EmotionContextBridge()
-    kwargs = dict(
-        mode=EmotionMode.ADAPTIVE,
-        share_consent=True,
-        model_verified=True,
-        provider_supports_context=True,
-        current_session="ses-1",
-        current_turn=1,
-        observed_at_monotonic=0.0,
-        now_monotonic=0.1,
-    )
-    first = bridge.evaluate(_obs(), **kwargs)  # type: ignore[arg-type]
-    assert first.applied and first.context is not None
-    assert "do not infer" in str(first.context["inference"])
-    assert bridge.evaluate(_obs(), **kwargs).reason_code == "ALREADY_APPLIED"  # type: ignore[arg-type]
-
-
 def test_windower_bounds_memory_and_emits_windows() -> None:
     windower = PcmWindower(sample_rate_hz=16000, window_ms=1000, hop_ms=500)
     frame = b"\x01\x00" * 320  # 20 ms

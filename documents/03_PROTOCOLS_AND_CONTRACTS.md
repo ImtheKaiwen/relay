@@ -170,8 +170,17 @@ Buradaki olay adları **Relay'e önerilen ürün sözleşmesidir**; GPT-Live/Gat
     "source": "local_emotion_model",
     "model_id": "approved-model",
     "model_version": "TBD",
+    "session_id": "ses-...",
+    "emotion": "neutral",
+    "validity": "valid",
+    "valid_for_ms": 8000,
+    "timestamp_ms": 1795960800000,
+    "energy": 0.61,
+    "model_status": "ready",
+    "model_score": 0.76,
     "label": "neutral",
-    "confidence": 0.76,
+    "uncertain": false,
+    "confidence": null,
     "confidence_kind": "uncalibrated_model_score",
     "quality": "usable",
     "latency_ms": 71
@@ -183,35 +192,27 @@ Buradaki olay adları **Relay'e önerilen ürün sözleşmesidir**; GPT-Live/Gat
 
 **Güvenilirlik kuralları:** `session_id`/`turn_id` güvenilir oturuma bağlı; `start < end`, UTC değil monotonic capture clock; eski turn/session observation reddi; max payload uzunluğu ve allowed labels; sekans artan; out-of-order sonuç için timestamp+turn filtre; finite `confidence` 0..1; `NaN`, sonsuz, eksik sürüm → ret. UI temel ses döngüsünden bağımsızdır.
 
+`emotion`, `validity` = `valid` değilse `neutral` olur (`no_speech`, `not_speech`, `low_confidence`, `error` nedenini söyler). `valid_for_ms` geçince tahmin yok sayılır. `energy` akustik ses düzeyidir, duygu değildir. `model_score` kalibre değildir ve yüzde olarak gösterilmez. Aynı yük web duygu servisinde de kullanılır (`emotion/web_service.py`).
+
 ### 10.2 Durum olayları
 
 | Event | Yön | Örnek alanlar | Not |
 |---|---|---|---|
 | `emotion.status` | runtime → UI | `mode`, `model_state`, `reason?` | `off/loading/ready/degraded/unavailable` |
 | `emotion.observation` | runtime → UI | `label`, `quality`, `confidence_kind`, `window` | Görselleştirme; düşük güvende belirsiz |
-| `emotion.context.applied` | runtime → UI/audit | `turn_id`, `policy_version`, `applied`, `reason_code` | İçerik/ham skor yok; “veri gönderildi” göstergesi doğru olmalı |
+| `emotion.guidance` | runtime → UI | `state` (`applied/cleared/rejected`), `tone` | Sağlayıcıya tarz notu gerçekten gönderildiğinde; içerik/skor yok |
 | `emotion.consent.changed` | UI→Rust→runtime | `requested_mode`, `consent_version` | Sadece kullanıcı doğrudan değiştirir; server kanonik durumu döner |
 | `emotion.error.public` | runtime → UI | `error_code`, `recoverable` | Model dosya yolu ya da özel ses içeriği gösterilmez |
 
 Mode ve consent state'e OpenAI veya modelden gelen metinle geçilmez. UI event'i yetki kaynağı değil, Rust/trusted runtime'ın tekrar doğrulanan niyet bildirimi sayılır.
 
-### 10.3 Context Bridge: dışarıya giden minimum bilgi
+### 10.3 Sağlayıcıya giden minimum bilgi
 
-Yalnız `adaptive` mod, `consent=true`, model kalitesi kabul edilmiş, algı süresi makul, sınıf stabil, aktif turn ile ilişkili ve provider adapter bir *verified semantic context insertion capability* bildiriyorsa aşağıdaki dar semantik nesne üretilebilir:
+Yalnız `adaptive` modda ve `09_EMOTION_ENGINE.md` §8 kurallarıyla sabit bir Türkçe tarz notu gider (Realtime `session.update`, GPT-Live `session.instructions.append`). Ses, skor, etiket ya da kullanıcı metni nota eklenmez. Duygu çıktıları `tool` veya `approval` yetkisini değiştirmez.
 
-```json
-{
-  "policy_version": "emotion-context-v1",
-  "turn_id": "turn-9",
-  "inference": {
-    "estimated_vocal_tone": "neutral",
-    "uncertain": true,
-    "instruction_hint": "Reply naturally; do not infer mental state from this signal."
-  }
-}
-```
+### Web duygu servisi protokolü
 
-Bu nesne **OpenAI wire mesajı değildir**. Provider adapter içindeki capability matrisi doğrulandıktan sonra sağlayıcıya uygun ve mümkünse sadece turn-boundary'de eklenir. Destek yoksa `context.applied` false ve `PROVIDER_CONTEXT_UNSUPPORTED`; görsel mod çalışmaya devam eder. Prompt enjeksiyonuna dönüşebilecek özgür metin/ses transkripti emotion modelinden alınmaz. Duygu çıktıları hiçbir zaman `tool` ya da `approval` yetkisini değiştirmez.
+WebSocket (TLS ters vekilde): `start{token, consent_version, local_analysis_consent}` → `ready{session_id}` → ikili 16 kHz mono PCM16 (mesaj ≤ 200 ms) → `observation{...}`. `/healthz` model yüklüyse 200. Kapanış kodları: 4400 hatalı istek, 4401 yetkisiz, 4429 yer yok, 4503 model yok.
 
 ### 10.4 `ModelManifest` (paket içi örnek sözleşme)
 

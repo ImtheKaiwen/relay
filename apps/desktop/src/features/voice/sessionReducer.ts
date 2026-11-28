@@ -7,6 +7,7 @@
 import type {
   ApprovalRequested,
   CatalogProvider,
+  EmotionGuidance,
   EmotionObservation,
   EmotionStatus,
   RuntimeEvent,
@@ -49,6 +50,7 @@ export interface LiveState {
   tasks: TaskItem[];
   emotionStatus: EmotionStatus | null;
   emotionObservation: EmotionObservation | null;
+  emotionGuidance: EmotionGuidance | null;
   catalog: CatalogProvider[];
   lastStopReason: string | null;
   /** Why the session is in its current state (e.g. the provider heard speech). */
@@ -72,6 +74,7 @@ export const initialLiveState: LiveState = {
   tasks: [],
   emotionStatus: null,
   emotionObservation: null,
+  emotionGuidance: null,
   catalog: [],
   lastStopReason: null,
   stateReason: null,
@@ -146,6 +149,8 @@ function reduceEvent(state: LiveState, event: RuntimeEvent): LiveState {
           capabilities: null,
           transcript: next.transcript.map((line) => (line.final ? line : { ...line, final: true })),
           lastStopReason: event.payload.reason ?? null,
+          emotionObservation: null,
+          emotionGuidance: null,
         };
       }
       return next;
@@ -208,7 +213,10 @@ function reduceEvent(state: LiveState, event: RuntimeEvent): LiveState {
         ...adopted,
         emotionStatus: event.payload,
         emotionObservation: event.payload.mode === "off" ? null : adopted.emotionObservation,
+        emotionGuidance: event.payload.mode === "adaptive" ? adopted.emotionGuidance : null,
       };
+    case "emotion.guidance":
+      return { ...adopted, emotionGuidance: event.payload };
     case "emotion.observation":
       if (adopted.emotionStatus?.mode === "off") return adopted; // never show results while off
       return { ...adopted, emotionObservation: event.payload };

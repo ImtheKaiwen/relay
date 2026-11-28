@@ -237,9 +237,9 @@ async def test_off_mode_never_spawns_a_worker() -> None:
     await engine.close()
 
 
-async def test_adaptive_stays_blocked_with_a_real_adapter() -> None:
+async def test_adaptive_without_sharing_consent_loads_nothing() -> None:
     engine = EmotionEngine(lambda: stub_adapter(), Sink(), source="local_emotion_model")
-    result = await engine.set_mode(ModeRequest(EmotionMode.ADAPTIVE, CONSENT_VERSION, True, True))
+    result = await engine.set_mode(ModeRequest(EmotionMode.ADAPTIVE, CONSENT_VERSION, True, False))
     assert result.ok is False and engine.mode is EmotionMode.OFF
     await engine.close()
 

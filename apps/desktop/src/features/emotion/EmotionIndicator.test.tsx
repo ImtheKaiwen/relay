@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { EmotionObservation, EmotionStatus } from "../../shared/api/contracts";
@@ -11,13 +11,30 @@ const ready: EmotionStatus = {
   source: "local_emotion_model",
   model_id: "ser-v5-runtime-int8",
   model_version: "2026-11-15",
-  adaptive_available: false,
-  adaptive_blocked_reason: "PROVIDER_CONTEXT_UNSUPPORTED",
+  adaptive_available: true,
+  adaptive_blocked_reason: null,
   queue_capacity: 2,
 };
 
 function obs(over: Partial<EmotionObservation>): EmotionObservation {
+  const label = over.label === undefined ? "happy" : over.label;
+  const validity =
+    over.quality === "silence"
+      ? "no_speech"
+      : over.quality === "out_of_domain"
+        ? "not_speech"
+        : label === null
+          ? "low_confidence"
+          : "valid";
   return {
+    session_id: "ses-1",
+    emotion: validity === "valid" ? (label ?? "neutral") : "neutral",
+    validity,
+    valid_for_ms: 8000,
+    timestamp_ms: 1,
+    energy: 0.5,
+    model_status: "ready",
+    model_score: 0.9,
     source: "local_emotion_model",
     model_id: "ser-v5-runtime-int8",
     model_version: "2026-11-15",
@@ -100,5 +117,51 @@ describe("EmotionIndicator (real model states)", () => {
       />,
     );
     expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("says low confidence is treated as neutral", () => {
+    render(<EmotionIndicator status={ready} observation={obs({ label: null, uncertain: true })} />);
+    expect(screen.getByText("Düşük güven — nötr kabul edildi")).toBeTruthy();
+  });
+
+  it("distinguishes ready from analysing", () => {
+    const { rerender } = render(<EmotionIndicator status={ready} observation={null} />);
+    expect(screen.getByText(/^Hazır/)).toBeTruthy();
+    rerender(<EmotionIndicator status={ready} observation={null} listening />);
+    expect(screen.getByText("Analiz ediliyor…")).toBeTruthy();
+  });
+
+  it("stops showing an estimate once it is too old", () => {
+    vi.useFakeTimers();
+    render(<EmotionIndicator status={ready} observation={obs({})} listening />);
+    expect(screen.getByText(/Neşeli/)).toBeTruthy();
+    act(() => {
+      vi.advanceTimersByTime(8001);
+    });
+    expect(screen.queryByText(/Neşeli/)).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it("offers to load a failed model again", async () => {
+    const retry = vi.fn();
+    render(
+      <EmotionIndicator
+        status={{ ...ready, model_state: "unavailable", reason: "MODEL_LOAD_FAILED" }}
+        observation={null}
+        onRetry={retry}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Yeniden dene" }));
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the style note only in adaptive mode", () => {
+    const guidance = { state: "applied", tone: "calm" } as const;
+    const { rerender } = render(<EmotionIndicator status={ready} observation={null} guidance={guidance} />);
+    expect(screen.queryByText(/tarz notu \(deneysel\)/)).toBeNull();
+    rerender(
+      <EmotionIndicator status={{ ...ready, mode: "adaptive" }} observation={null} guidance={guidance} />,
+    );
+    expect(screen.getByText("Konuşma tarzı notu (deneysel): sakin ve net")).toBeTruthy();
   });
 });

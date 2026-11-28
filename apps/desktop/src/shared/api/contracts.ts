@@ -128,7 +128,25 @@ export interface EmotionStatus {
   queue_capacity: number | null;
 }
 
+export type EmotionValidity = "valid" | "no_speech" | "not_speech" | "low_confidence" | "error";
+export type EmotionTone = "neutral" | "supportive" | "calm" | "energetic";
+
+export interface EmotionGuidance {
+  state: "applied" | "cleared" | "rejected";
+  tone: EmotionTone;
+}
+
 export interface EmotionObservation {
+  session_id: string;
+  /** The estimated class, or "neutral" when `validity` says there is no usable estimate. */
+  emotion: string;
+  validity: EmotionValidity;
+  valid_for_ms: number;
+  timestamp_ms: number;
+  energy: number | null;
+  model_status: EmotionModelState;
+  /** The model's own score; never shown as a percentage unless calibrated. */
+  model_score: number | null;
   source: "local_emotion_model" | "test_fake_adapter";
   model_id: string;
   model_version: string;
@@ -195,6 +213,7 @@ export interface EventPayloads {
   "error.public": { code: string; recoverable: boolean; message_key: string };
   "emotion.status": EmotionStatus;
   "emotion.observation": EmotionObservation;
+  "emotion.guidance": EmotionGuidance;
   "tasks.snapshot": { tasks: TaskItem[] };
   "catalog.snapshot": {
     providers: CatalogProvider[];
@@ -261,6 +280,7 @@ const EVENT_TYPES: ReadonlySet<string> = new Set<EventType>([
   "error.public",
   "emotion.status",
   "emotion.observation",
+  "emotion.guidance",
   "tasks.snapshot",
   "catalog.snapshot",
   "vehicle.command",
@@ -374,8 +394,22 @@ const PAYLOAD_CHECKS: Partial<Record<EventType, { keys: readonly string[]; check
     keys: ["code", "recoverable", "message_key"],
     check: (p) => isStr(p.code) && /^[A-Z][A-Z_]{2,48}$/.test(p.code) && isBool(p.recoverable) && isStr(p.message_key),
   },
+  "emotion.guidance": {
+    keys: ["state", "tone"],
+    check: (p) =>
+      oneOf(p.state, ["applied", "cleared", "rejected"]) &&
+      oneOf(p.tone, ["neutral", "supportive", "calm", "energetic"]),
+  },
   "emotion.observation": {
     keys: [
+      "session_id",
+      "emotion",
+      "validity",
+      "valid_for_ms",
+      "timestamp_ms",
+      "energy",
+      "model_status",
+      "model_score",
       "source",
       "model_id",
       "model_version",
@@ -388,6 +422,11 @@ const PAYLOAD_CHECKS: Partial<Record<EventType, { keys: readonly string[]; check
       "capture_window",
     ],
     check: (p) =>
+      isStr(p.session_id) &&
+      isStr(p.emotion) &&
+      /^[a-z][a-z0-9_]{0,31}$/.test(p.emotion) &&
+      oneOf(p.validity, ["valid", "no_speech", "not_speech", "low_confidence", "error"]) &&
+      isInt(p.valid_for_ms) &&
       oneOf(p.source, ["local_emotion_model", "test_fake_adapter"]) &&
       (p.label === null || (isStr(p.label) && /^[a-z][a-z0-9_]{0,31}$/.test(p.label))) &&
       isBool(p.uncertain) &&

@@ -28,11 +28,11 @@ export const tr = {
     emotionBody:
       "Relay, cihazınızda çalışan bir model aracılığıyla konuşmanızdaki ses tonu örüntüleri hakkında tahminler gösterebilir. Bu sonuçlar kesin duygu tespiti değildir.",
     emotionLocal: "Tahmini ses tonunu göster (yerel)",
-    emotionShare: "Yanıtların üslubunu uyarlamak için seçilmiş tahminleri OpenAI ile paylaş",
-    emotionShareBlocked:
-      "Şu anda kullanılamaz: sağlayıcı bağlam ekleme desteği ve model doğrulaması yok.",
-    emotionModelMissing:
-      "Not: Duygu modeli bu kurulumda yoksa izin verseniz bile analiz “kullanılamıyor” görünür.",
+    emotionShare: "Yanıtların konuşma tarzını uyarlamak için OpenAI'ye kısa bir tarz notu ilet",
+    emotionShareNote:
+      "Analiz bu bilgisayarda yapılır. Bu izin açıksa, tahmin kararlı olduğunda OpenAI'ye yalnız “daha sakin / anlayışlı / canlı konuş” türünden sabit bir not gider; skor, etiket veya ayrı bir ses kaydı gitmez. Deneyseldir: gerçek modelde sesin nasıl değiştiği henüz doğrulanmadı.",
+    emotionPolicyNote:
+      "Dikkat: OpenAI kullanım politikası, tıbbi veya güvenlik gerekçesi dışında iş ve eğitim ortamlarında duygu çıkarımını yasaklar. Bu ortamlarda açmayın.",
     emotionLater: "Sonradan Ayarlar > Gizlilik ve Duygu Analizi'nden değiştirebilirsiniz.",
     finish: "Kuruluma geç",
   },
@@ -225,7 +225,19 @@ export const tr = {
     title: "Tahmini ses tonu",
     off: "Duygu analizi kapalı",
     loading: "Model yükleniyor…",
-    waiting: "Ses örneği bekleniyor",
+    ready: "Hazır — görüşme başlayınca analiz eder",
+    analyzing: "Analiz ediliyor…",
+    lowConfidence: "Düşük güven — nötr kabul edildi",
+    retry: "Yeniden dene",
+    askSave: "Kaydet",
+    askClose: "Kapat",
+    styleApplied: "Konuşma tarzı notu (deneysel)",
+    styleStandard: "Konuşma tarzı: standart",
+    styleRejected: "Sağlayıcı tarz notunu kabul etmedi; görüşme etkilenmez",
+    tones: { supportive: "anlayışlı ve sakin", calm: "sakin ve net", energetic: "canlı", neutral: "standart" } as Record<
+      string,
+      string
+    >,
     uncertain: "Belirsiz / yeterli kanıt yok",
     degraded: "Analiz geçici olarak kullanılamıyor — görüşme devam eder",
     unavailable: "Analiz kullanılamıyor: model kurulu değil",
@@ -263,7 +275,8 @@ export const tr = {
     } as Record<string, string>,
     error: "Analiz durdu — görüşme devam eder",
     testAdapter: "TEST ADAPTÖRÜ — gerçek duygu modeli değil",
-    adaptiveNote: "Yanıt üslubu bu tahminden etkilenebilir",
+    adaptiveNote:
+      "Adaptif mod deneyseldir: tahmin kararlı olduğunda sağlayıcıya sabit bir konuşma tarzı notu gider. Sözleriniz her zaman tahminden önceliklidir.",
   },
   audio: {
     title: "Ses cihazları",

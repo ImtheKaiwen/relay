@@ -9,8 +9,10 @@ export interface Preferences {
   theme: ThemePreference;
   onboardingCompleted: boolean;
   model: { providerId: string; modelId: string } | null;
-  /** Last local-analysis choice the user made (re-applied after a runtime restart). */
-  emotionMode: "off" | "visual_only";
+  /** The user's emotion permissions as a mode (re-applied after a runtime restart). */
+  emotionMode: "off" | "visual_only" | "adaptive";
+  /** The user has answered the current consent text (asked once). */
+  emotionAsked: boolean;
 }
 
 const KEY = "relay.preferences.v1";
@@ -19,6 +21,7 @@ const DEFAULTS: Preferences = {
   onboardingCompleted: false,
   model: null,
   emotionMode: "off",
+  emotionAsked: false,
 };
 
 function sanitize(value: unknown): Preferences {
@@ -32,7 +35,11 @@ function sanitize(value: unknown): Preferences {
   return {
     theme,
     onboardingCompleted: raw.onboardingCompleted === true,
-    emotionMode: raw.emotionMode === "visual_only" ? "visual_only" : "off",
+    emotionMode:
+      raw.emotionMode === "visual_only" || (raw.emotionMode === "adaptive" && raw.emotionAsked === true)
+        ? raw.emotionMode
+        : "off",
+    emotionAsked: raw.emotionAsked === true,
     model:
       model && typeof model.providerId === "string" && typeof model.modelId === "string"
         ? { providerId: model.providerId.slice(0, 128), modelId: model.modelId.slice(0, 128) }

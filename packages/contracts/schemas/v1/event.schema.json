@@ -37,6 +37,7 @@
         "error.public",
         "emotion.status",
         "emotion.observation",
+        "emotion.guidance",
         "tasks.snapshot",
         "catalog.snapshot",
         "vehicle.command"
@@ -59,6 +60,7 @@
     { "$ref": "#/$defs/route/error.public" },
     { "$ref": "#/$defs/route/emotion.status" },
     { "$ref": "#/$defs/route/emotion.observation" },
+    { "$ref": "#/$defs/route/emotion.guidance" },
     { "$ref": "#/$defs/route/tasks.snapshot" },
     { "$ref": "#/$defs/route/catalog.snapshot" },
     { "$ref": "#/$defs/route/vehicle.command" }
@@ -120,6 +122,10 @@
       "emotion.observation": {
         "if": { "properties": { "type": { "const": "emotion.observation" } } },
         "then": { "properties": { "payload": { "$ref": "#/$defs/emotion_observation" } } }
+      },
+      "emotion.guidance": {
+        "if": { "properties": { "type": { "const": "emotion.guidance" } } },
+        "then": { "properties": { "payload": { "$ref": "#/$defs/emotion_guidance" } } }
       },
       "tasks.snapshot": {
         "if": { "properties": { "type": { "const": "tasks.snapshot" } } },
@@ -326,10 +332,27 @@
         "queue_capacity": { "type": ["integer", "null"], "minimum": 1, "maximum": 8 }
       }
     },
+    "emotion_guidance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "tone"],
+      "properties": {
+        "state": { "enum": ["applied", "cleared", "rejected"] },
+        "tone": { "enum": ["neutral", "supportive", "calm", "energetic"] }
+      }
+    },
     "emotion_observation": {
       "type": "object",
       "additionalProperties": false,
       "required": [
+        "session_id",
+        "emotion",
+        "validity",
+        "valid_for_ms",
+        "timestamp_ms",
+        "energy",
+        "model_status",
+        "model_score",
         "source",
         "model_id",
         "model_version",
@@ -342,6 +365,14 @@
         "capture_window"
       ],
       "properties": {
+        "session_id": { "type": "string" },
+        "emotion": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$" },
+        "validity": { "enum": ["valid", "no_speech", "not_speech", "low_confidence", "error"] },
+        "valid_for_ms": { "type": "integer", "minimum": 1 },
+        "timestamp_ms": { "type": "integer", "minimum": 0 },
+        "energy": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "model_status": { "enum": ["off", "unavailable", "loading", "ready", "degraded", "error"] },
+        "model_score": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
         "source": { "enum": ["local_emotion_model", "test_fake_adapter"] },
         "model_id": { "type": "string" },
         "model_version": { "type": "string" },

@@ -108,6 +108,14 @@ describe("liveReducer", () => {
 
   it("never shows emotion observations while emotion is off", () => {
     const observation = {
+      session_id: "ses-1",
+      emotion: "test_class_a",
+      validity: "valid" as const,
+      valid_for_ms: 8000,
+      timestamp_ms: 1,
+      energy: null,
+      model_status: "ready" as const,
+      model_score: null,
       source: "test_fake_adapter" as const,
       model_id: "m",
       model_version: "v",

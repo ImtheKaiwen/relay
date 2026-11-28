@@ -49,7 +49,7 @@ viewport(1280, 800)
 # Store the choice of a paid model as the app would; in a test build it cannot be started.
 page.js(
     "localStorage.clear(); localStorage.setItem('relay.preferences.v1', JSON.stringify({theme: 'dark', onboardingCompleted: true,"
-    " emotionMode: 'off', model: {providerId: 'openai-realtime-gateway', modelId: 'gpt-realtime'}})); 1"
+    " emotionMode: 'off', emotionAsked: true, model: {providerId: 'openai-realtime-gateway', modelId: 'gpt-realtime'}})); 1"
 )
 page.call("Page.reload")
 # Older builds show the card in the stage at once; newer ones open it from the dock.
