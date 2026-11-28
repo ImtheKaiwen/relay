@@ -75,8 +75,21 @@ export function SessionDock({ session, model, connectionOpen, onPrepareLive, ext
   const connecting = busy && !sessionActive;
   // "Listening" would be untrue while the microphone is closed.
   const waitingForMic = sessionActive && !micOn && shownState === "listening";
-  const statusText = connecting ? tr.live.connecting : waitingForMic ? tr.live.sessionOpen : tr.live.orb[shownState];
+  // A paid provider counts as connected only once it has confirmed the session.
+  const awaitingProvider = sessionActive && state.sessionState === "connecting";
+  const hearing = sessionActive && shownState === "listening" && state.stateReason === "speech_detected";
+  const statusText =
+    connecting || awaitingProvider
+      ? tr.live.connecting
+      : waitingForMic
+        ? tr.live.sessionOpen
+        : hearing
+          ? tr.live.hearing
+          : tr.live.orb[shownState];
   const visual: OrbVisual = connecting ? "thinking" : interrupted ? "interrupted" : waitingForMic ? "idle" : ORB[shownState];
+
+  // gpt-realtime input transcription is off (it is billed separately): say so, or it looks broken.
+  const ownWordsHidden = session.activeModel?.providerId === "openai-realtime-gateway";
 
   const hint = !sessionActive
     ? !model
@@ -86,7 +99,9 @@ export function SessionDock({ session, model, connectionOpen, onPrepareLive, ext
         : tr.audio.micHint
     : !lastLine
       ? micOn
-        ? tr.live.transcriptHint
+        ? ownWordsHidden
+          ? tr.live.noOwnTranscript
+          : tr.live.transcriptHint
         : tr.live.micOffHint
       : null;
 

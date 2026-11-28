@@ -629,3 +629,17 @@ label.row.option-off {
     transition: none !important;
   }
 }
+
+/* The paid-session consent: its card inside a dialog, scrolling there instead of over the car. */
+.live-consent-dialog {
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  width: min(36rem, calc(100% - 2rem));
+  padding: var(--kw-space-16);
+}
+.live-consent-dialog .card {
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+

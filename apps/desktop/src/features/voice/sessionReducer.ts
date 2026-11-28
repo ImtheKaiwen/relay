@@ -51,6 +51,8 @@ export interface LiveState {
   emotionObservation: EmotionObservation | null;
   catalog: CatalogProvider[];
   lastStopReason: string | null;
+  /** Why the session is in its current state (e.g. the provider heard speech). */
+  stateReason: string | null;
   apiKeyConfigured: boolean;
   lastError: { code: string; recoverable: boolean } | null;
   nextLineId: number;
@@ -72,6 +74,7 @@ export const initialLiveState: LiveState = {
   emotionObservation: null,
   catalog: [],
   lastStopReason: null,
+  stateReason: null,
   apiKeyConfigured: false,
   lastError: null,
   nextLineId: 1,
@@ -114,6 +117,8 @@ function addTranscript(state: LiveState, speaker: Speaker, text: string, final: 
     lines[lastIndex] = { ...last, text: final ? text : last.text + text, final };
     return { ...state, transcript: lines };
   }
+  // GPT-Live sends no "final" for a sentence: it is finished when someone else's line begins.
+  if (last && !last.final) lines[lastIndex] = { ...last, final: true };
   lines.push({ id: state.nextLineId, speaker, text, final });
   return { ...state, transcript: lines.slice(-MAX_TRANSCRIPT), nextLineId: state.nextLineId + 1 };
 }
@@ -131,7 +136,7 @@ function reduceEvent(state: LiveState, event: RuntimeEvent): LiveState {
   switch (event.type) {
     case "session.state": {
       const { state: name, capabilities } = event.payload;
-      const next: LiveState = { ...adopted, sessionState: name };
+      const next: LiveState = { ...adopted, sessionState: name, stateReason: event.payload.reason };
       if (capabilities) next.capabilities = capabilities;
       if (name === "stopped" || name === "failed") {
         return {
@@ -139,6 +144,7 @@ function reduceEvent(state: LiveState, event: RuntimeEvent): LiveState {
           sessionId: null,
           approvals: [],
           capabilities: null,
+          transcript: next.transcript.map((line) => (line.final ? line : { ...line, final: true })),
           lastStopReason: event.payload.reason ?? null,
         };
       }

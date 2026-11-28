@@ -53,6 +53,7 @@ from relay_runtime.providers.base import (
     TranscriptFinal,
 )
 from relay_runtime.providers.pricing import GPT_LIVE_PRICING, GPT_REALTIME_PRICING
+from relay_runtime.providers.wire_trace import ProviderTrace, traced
 
 logger = logging.getLogger(__name__)
 
@@ -202,10 +203,17 @@ class GatewaySemanticProvider:
         *,
         tool_names: dict[str, str] | None = None,
         max_backend_responses: int | None = None,
+        trace: ProviderTrace | None = None,
+        continuous_audio: bool = False,
     ) -> None:
         if not isinstance(adapter, SemanticRealtimePort):
             raise TypeError("adapter does not implement SemanticRealtimePort")
         self._descriptor = descriptor
+        # What crossed the socket (names and counts only); None for injected test adapters.
+        self.trace = trace
+        # GPT-Live decides when to listen and speak from the audio stream itself: after
+        # session.started it must keep arriving, silence included (live-conversations guide).
+        self.continuous_audio = continuous_audio
         self._media = adapter
         self._semantic: SemanticRealtimePort = adapter
         self._tool_names = dict(tool_names or {})
@@ -323,15 +331,20 @@ def build_gateway_provider(
     """Construct the real Gateway adapter (no network I/O until media starts)."""
     if provider_id == OPENAI_REALTIME_PROVIDER_ID:
         from kaiwen_gateway.adapters.openai_realtime import (  # noqa: PLC0415 - optional transport
+            DEFAULT_OPENAI_REALTIME_URL,
             OpenAIRealtimeConfig,
             OpenAIRealtimeMediaAdapter,
+            connect_openai_realtime_websocket,
         )
 
         declarations, reverse = build_tool_declarations(tool_schemas)
+        trace = ProviderTrace()
         realtime = OpenAIRealtimeMediaAdapter(
             call_id=session_id,
             tenant_id=LOCAL_TENANT,
+            transport_connector=traced(connect_openai_realtime_websocket, trace),
             config=OpenAIRealtimeConfig(
+                endpoint_url=endpoint_url or DEFAULT_OPENAI_REALTIME_URL,
                 api_key=api_key,
                 model=model,
                 instructions=ASSISTANT_INSTRUCTIONS,
@@ -339,19 +352,24 @@ def build_gateway_provider(
                 tools=declarations,
             ),
         )
-        return GatewaySemanticProvider(OPENAI_REALTIME_DESCRIPTOR, realtime, tool_names=reverse)
+        return GatewaySemanticProvider(
+            OPENAI_REALTIME_DESCRIPTOR, realtime, tool_names=reverse, trace=trace
+        )
     if provider_id == OPENAI_GPT_LIVE_PROVIDER_ID:
         from kaiwen_gateway.adapters.openai_gpt_live import (  # noqa: PLC0415 - optional transport
             DEFAULT_OPENAI_GPT_LIVE_URL,
             OpenAIGPTLiveConfig,
             OpenAIGPTLiveMediaAdapter,
             ResponsesDelegationConfig,
+            connect_openai_gpt_live_websocket,
         )
 
         declarations, reverse = build_tool_declarations(tool_schemas)
+        trace = ProviderTrace()
         live = OpenAIGPTLiveMediaAdapter(
             call_id=session_id,
             tenant_id=LOCAL_TENANT,
+            transport_connector=traced(connect_openai_gpt_live_websocket, trace),
             config=OpenAIGPTLiveConfig(
                 endpoint_url=endpoint_url or DEFAULT_OPENAI_GPT_LIVE_URL,
                 api_key=api_key,
@@ -373,5 +391,7 @@ def build_gateway_provider(
             live,
             tool_names=reverse,
             max_backend_responses=MAX_BACKEND_RESPONSES_PER_SESSION,
+            trace=trace,
+            continuous_audio=True,
         )
     raise ValueError("unknown gateway provider")

@@ -35,10 +35,45 @@ _FIELDS: Final[frozenset[str]] = frozenset(
         "provider_error_codes",
         "database",
         "version",
+        # session.summary: counts and milliseconds only (providers/wire_trace.py)
+        "duration_ms",
+        "mic_frames",
+        "mic_signal_frames",
+        "mic_peak",
+        "mic_dropped",
+        "mic_forwarded",
+        "sent_audio_chunks",
+        "sent_audio_bytes",
+        "sent_audio_peak",
+        "received_audio_chunks",
+        "played_frames",
+        "connected_ms",
+        "ready_ms",
+        "speech_ms",
+        "response_ms",
+        "output_ms",
+        "user_transcripts",
+        "assistant_transcripts",
+        "tool_calls",
+        "closed_by_provider",
+        "sent_events",
+        "received_events",
+        "first_mic_ms",
+        "last_mic_ms",
+        "silence_frames",
+        "delegations",
+        "backend_responses_total",
+        "usage_seconds",
+        "input_tokens",
+        "cached_tokens",
+        "output_tokens",
+        "tool_call_ms",
+        "tool_result_ms",
+        "spoken_after_result_ms",
     }
 )
 # Identifier-like values only (codes, ids, states); anything else is dropped.
-_SAFE: Final[re.Pattern[str]] = re.compile(r"^[A-Za-z0-9_.,:-]{0,200}$")
+_SAFE: Final[re.Pattern[str]] = re.compile(r"^[A-Za-z0-9_.,:-]{0,600}$")
 
 
 class Diagnostics:

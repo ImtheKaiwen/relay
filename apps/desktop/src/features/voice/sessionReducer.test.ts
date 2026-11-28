@@ -146,3 +146,18 @@ describe("deriveOrbState", () => {
     expect(deriveOrbState({ ...open, sessionState: "failed" }, null)).toBe("error");
   });
 });
+
+describe("transcript of a provider without sentence ends (GPT-Live)", () => {
+  const delta = (speaker: "user" | "assistant", text: string) => ev("transcript.delta", { speaker, text_delta: text, revision: 1 });
+
+  it("joins fragments, finishes a line when the other side starts and on stop", () => {
+    let state: LiveState = { ...open, sessionId: "ses-a", sessionState: "listening" };
+    state = run(state, delta("user", "Sürücü "), delta("user", "kapısını aç"), delta("assistant", "Sürücü kapısı "), delta("assistant", "açılıyor."));
+    expect(state.transcript.map((l) => [l.speaker, l.text, l.final])).toEqual([
+      ["user", "Sürücü kapısını aç", true],
+      ["assistant", "Sürücü kapısı açılıyor.", false],
+    ]);
+    state = run(state, ev("session.state", { state: "stopped", reason: "user_stop" }));
+    expect(state.transcript.every((l) => l.final)).toBe(true);
+  });
+});

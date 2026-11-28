@@ -195,7 +195,9 @@ export function Transcript({
       <div
         ref={box}
         data-slot="transcript-lines"
-        className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto"
+        // No scroll anchoring: when the oldest line is dropped the browser would move the position
+        // up by itself, which would look like the reader scrolling away from the newest line.
+        className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto [overflow-anchor:none]"
         aria-live="polite"
         onScroll={(event) => {
           const el = event.currentTarget;

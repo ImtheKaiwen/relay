@@ -395,3 +395,16 @@ Ajan kabuğu paketli (MSIX) Claude uygulamasının alt süreci olduğundan `%APP
 - Düzeltme: transkript, art arda gelen satırlardan sonra yeni mesajları takip etmeyi bırakabiliyordu.
 - Düzeltme: küçültülmüşken oluşturulan 3D sahne kendini görünür sanıyordu.
 - Yeni bağımlılık, Tauri komutu veya CSP değişikliği yok.
+
+## WP-05D.4-R1 — Gerçek oturum hata giderme
+
+- Düzeltme: sağlayıcı bağlantıyı temiz kapatırsa oturum sessizce açık kalıyordu.
+- Ücretli oturum yalnız sağlayıcı onaylayınca “hazır” olur; hatalar anahtar/yetki/kota/zaman aşımı olarak ayrılır; hiçbir şey olmayan oturum ilk kopan katmanı söyler.
+- İçeriksiz oturum özeti `diagnostics.log` dosyasında.
+- Düzeltme: ücretli oturum onay kartı 3D sahnenin içine sıkışıyordu; artık ayrı pencerede.
+
+## WP-05D.4-R2 — GPT-Live
+
+- Düzeltme: GPT-Live'a ses akışı mikrofon kapalıyken duruyordu (belge kesintisiz akış ister); artık sessizlik gönderiliyor.
+- Düzeltme: GPT-Live düz yanıttan sonra “konuşuyor”da kalıyor ve satırlar kesinleşmiyordu.
+- Teşhis özetine ses zamanları, delegation ve kullanım sayaçları eklendi. Maliyet sınırları değişmedi.

@@ -193,6 +193,8 @@ class RuntimeApp:
                 self.diagnostics.record(event_type, count=len(data["tasks"]))
             case "error.public":
                 self.diagnostics.record(event_type, code=data["code"])
+            case "session.summary":
+                self.diagnostics.record(event_type, **data)
             case "session.state" if data["state"] in {"ready", "stopped"}:
                 capabilities = data.get("capabilities") or {}
                 self.diagnostics.record(
@@ -348,6 +350,8 @@ class RuntimeApp:
 
         async def emit(event_type: EventType, data: dict[str, Any], turn_id: int | None) -> None:
             self._diagnose(event_type, data, started)
+            if str(event_type) == "session.summary":
+                return  # written to the local diagnostics log only
             self._send(event_type, data, session_id=session_id, turn_id=turn_id)
 
         session = LiveSession(
