@@ -261,19 +261,19 @@ async def test_emotion_modes_over_websocket(
         "emotion.set_mode",
         {
             "mode": "adaptive",
-            "consent_version": "emotion-consent-v1",
+            "consent_version": "emotion-consent-v2",
             "local_analysis_consent": True,
-            "share_with_provider_consent": True,
+            "share_with_provider_consent": False,
         },
     )
     result = await client.result(rid)
-    assert result["error_code"] == "EMOTION_MODE_BLOCKED"
+    assert result["error_code"] == "EMOTION_CONSENT_REQUIRED"
     assert result["data"]["mode"] == "off"
     rid = await client.send(
         "emotion.set_mode",
         {
             "mode": "visual_only",
-            "consent_version": "emotion-consent-v1",
+            "consent_version": "emotion-consent-v2",
             "local_analysis_consent": True,
             "share_with_provider_consent": False,
         },

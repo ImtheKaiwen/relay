@@ -117,27 +117,23 @@ Bu interface Python sidecar ile ayrı worker arasında ortak kalır; tüm farkl�
 - Bir karelik sınıf değişimi UI'da ani etiket dönüşümü yaratmaz. `smoothing + minimum hold + hysteresis` yalnız referans performans karşılaştırmasında seçilir; titreşimi azaltırken gecikmeyi ölçmeliyiz.
 - Stability, confidence ve quality düşükse `unknown`/`belirsiz`; zorla bir duygu seçilmez. Hata oranları raporlanır, gizlenmez.
 
-## 8. Emotion Context Bridge — OpenAI'ye güvenli yönlendirme
+## 8. Konuşma tarzı yönlendirmesi (WP-05D.5, `emotion/tone.py`)
 
-**Ön koşulların tümü:** `mode=adaptive`, kullanıcı ayrı OpenAI aktarım izni vermiş, model doğrulanmış, `quality=usable`, skor kabul koşullarını geçiyor, observation güncel, session+turn eşleşiyor, provider adapter verified context-injection capability bildiriyor, turn için tekrar uygulanmamış.
+Önceki `context_bridge` tasarımının yerini aldı. Sağlayıcıya yalnız ürüne ait **sabit tarz notları** gider; ses, skor, etiket veya tahmin geçmişi gitmez.
 
-**Gating pseudocode (yalnız tasarım):**
+| Kural | Değer (ölçülmemiş başlangıç değerleri) |
+|---|---|
+| Koşul | `adaptive` mod (yerel analiz izni **ve** ayrı paylaşım izni, `emotion-consent-v2`), oturum hazır |
+| Eşleme | üzgün → anlayışlı; sinirli/korku/tiksinti → sakin ve net; neşeli → canlı; nötr/şaşkın → standart |
+| Kararlılık | aynı tarz art arda 2 tahmin, model skoru ≥ 0,45; sessizlik saymaz; düşük güven seriyi keser |
+| Geçerlilik | 8 sn doğrulanmazsa nötre döner ve not geri alınır |
+| Sıklık | tarz değişimi arası ≥ 15 sn, oturum başına ≤ 8; asistan konuşurken (son 2 sn) gönderilmez |
+| İzin geri alınırsa | yeni not gitmez; varsa hemen “standart tarza dön” gönderilir (tahmin içermez) |
+| Reddedilirse | o oturumda tarz notu bırakılır; görüşme sürer |
 
-```python
-if not consent.adaptive or not model.verified:
-    return NotApplied("consent_or_model_missing")
-if observation.session_id != current_session or observation.turn_id != current_turn:
-    return NotApplied("stale_turn")
-if not policy.good_quality_fresh_stable(observation):
-    return NotApplied("insufficient_evidence")
-if not provider_caps.supports_context_insertion:
-    return NotApplied("unsupported_provider")
-return apply_once_at_response_boundary(policy.fixed_tone_hint(observation.label))
-```
+Gateway yöntemi `ConversationGuidancePort.set_guidance` (kaiwen-gateway PR #84, commit pinli): Realtime `session.update.instructions` (temel talimat + not), GPT-Live `session.instructions.append` (`delegation_id: null`; belgeye göre süren konuşmayı kesebilir). Yalnız belge ve sahte sunucu ile doğrulandı; **gerçek modelde sesin nasıl değiştiği doğrulanmadı.** Konuşma hızı alanı (`audio.output.speed`) kullanılmaz; ses perdesi/prozodi denetimi iddia edilmez.
 
-**Örnek davranış:** “Konuşma tonunda olası gerginlik sinyali var. Yanıtı kısa, sakin ve açık tut. Kullanıcıya duygu teşhisi koyma.” Modelin bilinmeyen/kararsız tahminlerinde bu mesaj üretilmez. Prompt metni modele ait serbest çıktı değildir; ürünce imzalanmış/sürümlemiş sabit ve sınırlı talimat şablonlarından gelir. Tahminler *yetki, kullanıcı hakkı veya tool risk sınıfı* değiştirmez.
-
-**Provider uyumu:** OpenAI Realtime ve GPT-Live aynı protokole sahip varsayılmaz; kullanılan `session.update`, iç bağlam veya yanıt seviyesinde metin ekleme kabiliyeti ayrı smoke ile doğrulanır. Bağlam eklenemiyorsa **silent fallback değil**, `context.applied=false` ve açık neden kaydı. Yalnız `visual_only` aktif kalır. Session içindeki önceki bağlamın geri alınamayacağı düşünülerek hassas/yanıltıcı tanısal ifade eklenmez.
+**Politika riski:** OpenAI kullanım politikası (yürürlük 2026-11-20) tıbbi/güvenlik gerekçesi dışında iş ve eğitim ortamlarında duygu çıkarımını yasaklar. Kurum içi gösterimde açılmadan önce hukuk/uyum görüşü gerekir.
 
 ## 9. Performans ve kaynak tahsisi
 

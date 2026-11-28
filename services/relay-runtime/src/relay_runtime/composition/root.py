@@ -220,6 +220,8 @@ class RuntimeApp:
 
     async def _publish_emotion(self, event: EmotionEvent) -> None:
         self._send(event.kind, event.payload, session_id=event.session_id, turn_id=event.turn_id)
+        if self.session is not None and event.observation is not None:
+            await self.session.on_emotion(event.observation)
 
     def _result(
         self, request_id: str, ok: bool, error: ErrorCode | None = None, **data: Any
@@ -317,18 +319,23 @@ class RuntimeApp:
                 self._result(rid, accepted, None if accepted else ErrorCode.VEHICLE_REQUEST_UNKNOWN)
             case "emotion.set_mode":
                 assert isinstance(payload, EmotionSetModePayload)
-                result = await self.emotion.set_mode(
-                    ModeRequest(
-                        mode=EmotionMode(payload.mode),
-                        consent_version=payload.consent_version,
-                        local_analysis_consent=payload.local_analysis_consent,
-                        share_with_provider_consent=payload.share_with_provider_consent,
-                    )
-                )
-                self._send("emotion.status", self.emotion.status_payload())
-                self._result(rid, result.ok, result.error, mode=result.mode.value)
+                await self._set_emotion_mode(rid, payload)
             case _:
                 self._result(rid, False, ErrorCode.SCHEMA_INVALID)
+
+    async def _set_emotion_mode(self, rid: str, payload: EmotionSetModePayload) -> None:
+        result = await self.emotion.set_mode(
+            ModeRequest(
+                mode=EmotionMode(payload.mode),
+                consent_version=payload.consent_version,
+                local_analysis_consent=payload.local_analysis_consent,
+                share_with_provider_consent=payload.share_with_provider_consent,
+            )
+        )
+        if self.session is not None:
+            await self.session.refresh_guidance()
+        self._send("emotion.status", self.emotion.status_payload())
+        self._result(rid, result.ok, result.error, mode=result.mode.value)
 
     async def _start_session(self, rid: str, payload: SessionStartPayload) -> None:
         if self.session is not None:

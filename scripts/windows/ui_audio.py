@@ -39,7 +39,7 @@ page.call("Page.addScriptToEvaluateOnNewDocument", source=TONE)
 viewport(1280, 800)
 page.js(
     "localStorage.clear(); localStorage.setItem('relay.preferences.v1', JSON.stringify({theme: 'dark', onboardingCompleted: true,"
-    " emotionMode: 'off', model: {providerId: 'fake-scripted', modelId: 'fake-scripted-v1'}})); 1"
+    " emotionMode: 'off', emotionAsked: true, model: {providerId: 'fake-scripted', modelId: 'fake-scripted-v1'}})); 1"
 )
 page.call("Page.reload")
 wait(button("Oturumu başlat") + " && !" + button("Oturumu başlat") + ".disabled", 40)

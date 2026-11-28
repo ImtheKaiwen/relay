@@ -24,7 +24,9 @@ from typing import Any, Final
 
 from kaiwen_gateway.modules.voice import (
     AIRealtimeMediaPort,
+    ConversationGuidancePort,
     MalformedToolArgumentsError,
+    MediaPortError,
     ProviderErrorEvent,
     ResponseLifecycleEvent,
     SemanticBackpressureError,
@@ -41,6 +43,7 @@ from kaiwen_gateway.modules.voice import (
     ToolCallCancelled as GatewayToolCallCancelled,
 )
 
+from relay_runtime.emotion.tone import GUIDANCE_RESET
 from relay_runtime.providers.base import (
     ProviderCapabilities,
     ProviderDescriptor,
@@ -133,6 +136,8 @@ OPENAI_REALTIME_DESCRIPTOR: Final[ProviderDescriptor] = ProviderDescriptor(
         text_input=False,
         transcripts=True,  # assistant output transcripts; input transcription is off (cost)
         interruption=True,
+        # Documented and mock-tested through the Gateway; real behaviour not verified.
+        emotion_context_insertion=True,
     ),
     verification="not_verified",
     requires_api_key=True,
@@ -153,6 +158,8 @@ OPENAI_GPT_LIVE_DESCRIPTOR: Final[ProviderDescriptor] = ProviderDescriptor(
         text_input=False,
         transcripts=True,
         interruption=True,
+        # Documented and mock-tested through the Gateway; real behaviour not verified.
+        emotion_context_insertion=True,
     ),
     verification="not_verified",
     requires_api_key=True,
@@ -306,6 +313,22 @@ class GatewaySemanticProvider:
         except SemanticChannelError as exc:
             # Stale (interrupted/closed), duplicate or unknown: nothing was sent upstream.
             logger.info("tool result not delivered: %s", type(exc).__name__)
+            return False
+        return True
+
+    @property
+    def supports_guidance(self) -> bool:
+        return isinstance(self._media, ConversationGuidancePort)
+
+    async def set_guidance(self, guidance: str | None) -> bool:
+        """Apply or withdraw a speaking-style note; False if it cannot be sent now."""
+        adapter = self._media
+        if not isinstance(adapter, ConversationGuidancePort):
+            return False
+        try:
+            await adapter.set_guidance(guidance, reset_note=GUIDANCE_RESET)
+        except (MediaPortError, ValueError) as exc:
+            logger.info("speaking-style note not sent: %s", type(exc).__name__)
             return False
         return True
 

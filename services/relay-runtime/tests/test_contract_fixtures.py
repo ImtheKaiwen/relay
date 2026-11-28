@@ -133,7 +133,7 @@ async def test_every_event_emitted_by_the_runtime_matches_the_schema(tmp_path: P
                 "emotion.set_mode",
                 {
                     "mode": "visual_only",
-                    "consent_version": "emotion-consent-v1",
+                    "consent_version": "emotion-consent-v2",
                     "local_analysis_consent": True,
                     "share_with_provider_consent": False,
                 },

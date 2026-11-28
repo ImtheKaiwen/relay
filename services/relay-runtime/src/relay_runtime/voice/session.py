@@ -25,9 +25,12 @@ from relay_runtime.agent.tool_runtime import RelayToolRuntime, ToolCallRequest
 from relay_runtime.approvals.gate import InteractiveApprovalGate
 from relay_runtime.contracts.audio_frame import SAMPLE_RATE_HZ, WireAudioFrame
 from relay_runtime.contracts.envelope import ErrorCode, EventType
+from relay_runtime.emotion.contract import EmotionMode, EmotionObservation
 from relay_runtime.emotion.engine import EmotionEngine, PcmWindower
+from relay_runtime.emotion.tone import Tone, ToneConditioner
 from relay_runtime.observability.metrics import RuntimeMetrics
 from relay_runtime.providers.base import (
+    ProviderFailure,
     RealtimeProvider,
     ResponseDone,
     ToolCallCancelled,
@@ -57,6 +60,10 @@ SILENCE_HOLD_AFTER_INTERRUPT_S: Final[float] = 2.0
 # GPT-Live sends no "answer finished" event for what it says itself: after this long without
 # new assistant words the session is listening again.
 SPOKEN_QUIET_S: Final[float] = 1.5
+# A speaking-style note is not sent while the assistant produced words this recently: GPT-Live
+# documents that appended instructions can interrupt speech in progress.
+GUIDANCE_QUIET_S: Final[float] = 2.0
+GUIDANCE_TICK_S: Final[float] = 1.0
 
 Emit = Callable[[EventType, dict[str, Any], int | None], Awaitable[None]]
 
@@ -126,6 +133,18 @@ class LiveSession:
         self._silence_frames = 0
         self._marks: dict[str, int] = {}
         self._quiet_task: asyncio.Task[None] | None = None
+        self._assistant_at: float | None = None
+        self._tone_task: asyncio.Task[None] | None = None
+        self._conditioner: ToneConditioner | None = None
+        if getattr(provider, "supports_guidance", False):
+            self._conditioner = ToneConditioner(
+                provider.set_guidance,  # type: ignore[attr-defined]
+                allowed=lambda: self._active
+                and self._ready.is_set()
+                and emotion.mode is EmotionMode.ADAPTIVE,
+                assistant_quiet=self._assistant_quiet,
+                notify=self._guidance_changed,
+            )
 
     # ------------------------------------------------------------------ properties
     @property
@@ -213,8 +232,36 @@ class LiveSession:
                 self._keepalive_task = asyncio.create_task(
                     self._keep_audio_flowing(), name="relay-live-silence"
                 )
+            if self._conditioner is not None:
+                self._tone_task = asyncio.create_task(self._tick_tone(), name="relay-live-tone")
             await self._state("ready")
             await self._state("listening")
+
+    # ------------------------------------------------------------------ speaking style
+    async def on_emotion(self, observation: EmotionObservation) -> None:
+        """Called by the composition for this session's own estimates."""
+        if self._conditioner is not None and observation.session_id == self.session_id:
+            await self._conditioner.observe(observation)
+
+    async def refresh_guidance(self) -> None:
+        """Consent changed: withdraw a note that may no longer stand."""
+        if self._conditioner is not None:
+            await self._conditioner.tick()
+
+    async def _tick_tone(self) -> None:
+        """Estimates expire even when no new one arrives (microphone closed, silence)."""
+        while self._active:
+            await asyncio.sleep(GUIDANCE_TICK_S)
+            await self.refresh_guidance()
+
+    def _assistant_quiet(self) -> bool:
+        spoke = self._assistant_at
+        return spoke is None or time.monotonic() - spoke >= GUIDANCE_QUIET_S
+
+    async def _guidance_changed(self, state: str, tone: Tone) -> None:
+        if state == "applied":
+            self._metrics.outbound_emotion_context += 1
+        await self._emit("emotion.guidance", {"state": state, "tone": tone}, self.turn_id)
 
     async def _keep_audio_flowing(self) -> None:
         """Send silence while the microphone is closed or has not started yet.
@@ -314,6 +361,7 @@ class LiveSession:
             self._ready_task,
             self._keepalive_task,
             self._quiet_task,
+            self._tone_task,
         ):
             if task is not None and task is not asyncio.current_task():
                 task.cancel()
@@ -377,6 +425,9 @@ class LiveSession:
             "assistant_transcripts": self._assistant_transcripts,
             "tool_calls": self._tool_calls_seen,
             "backend_responses_total": int(getattr(self._provider, "backend_responses", 0)),
+            # Counts only: which tones were estimated is never recorded.
+            "style_notes_sent": self._conditioner.changes if self._conditioner else 0,
+            "style_notes_cleared": self._conditioner.cleared if self._conditioner else 0,
             **self._marks,
         }
         if trace is not None:
@@ -491,6 +542,7 @@ class LiveSession:
                 else:
                     self._assistant_transcripts += 1
                 if event.speaker == "assistant":
+                    self._assistant_at = time.monotonic()
                     self._mark_reply()
                     self._expect_quiet()
                     await self._state("speaking")
@@ -526,27 +578,38 @@ class LiveSession:
                 self._gate.cancel_call(self.session_id, event.call_id)
             elif isinstance(event, ResponseDone):
                 await self._state("listening")
-            else:  # ProviderFailure
-                if event.code == "BACKEND_BUDGET_EXCEEDED":
-                    await self.stop("live_limit_reached")
-                    return
-                if event.code == "BACKEND_BUDGET_REACHED":
-                    self._budget_reached = True
-                    if not self._tool_tasks:
-                        await self.stop("live_limit_reached")
-                        return
-                    continue  # let the pending approval finish, then stop
-                code = ErrorCode(self._failure_code("PROVIDER_UNAVAILABLE"))
-                if event.code == "responses_validation_failed":
-                    code = ErrorCode.TOOL_BACKEND_UNAVAILABLE
-                elif event.code == "backend_response_failed":
-                    code = ErrorCode.TOOL_FAILED
-                logger.warning("provider reported error code %s", event.code[:64])
-                await self._error(code.value, recoverable=event.recoverable)
-                if code is ErrorCode.TOOL_BACKEND_UNAVAILABLE:
-                    await self._state("listening", "tool_backend_rejected")  # new capabilities
+            elif await self._provider_failed(event):  # ProviderFailure
+                return
         if self._active:
             await self._provider_went_quiet()
+
+    async def _provider_failed(self, event: ProviderFailure) -> bool:
+        """Handle a provider error; True means stop reading its events."""
+        if event.code == "guidance_rejected":
+            # Only the speaking style is affected; the conversation goes on unchanged.
+            logger.warning("provider rejected a speaking-style note")
+            if self._conditioner is not None:
+                await self._conditioner.rejected()
+            return False
+        if event.code == "BACKEND_BUDGET_EXCEEDED":
+            await self.stop("live_limit_reached")
+            return True
+        if event.code == "BACKEND_BUDGET_REACHED":
+            self._budget_reached = True
+            if not self._tool_tasks:
+                await self.stop("live_limit_reached")
+                return True
+            return False  # let the pending approval finish, then stop
+        code = ErrorCode(self._failure_code("PROVIDER_UNAVAILABLE"))
+        if event.code == "responses_validation_failed":
+            code = ErrorCode.TOOL_BACKEND_UNAVAILABLE
+        elif event.code == "backend_response_failed":
+            code = ErrorCode.TOOL_FAILED
+        logger.warning("provider reported error code %s", event.code[:64])
+        await self._error(code.value, recoverable=event.recoverable)
+        if code is ErrorCode.TOOL_BACKEND_UNAVAILABLE:
+            await self._state("listening", "tool_backend_rejected")  # new capabilities
+        return False
 
     async def _provider_went_quiet(self) -> None:
         """The provider's event stream ended while the session is on.

@@ -15,7 +15,9 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import { ApprovalCard } from "../features/approvals/ApprovalCard";
 import { SessionConversation } from "../features/conversation/SessionConversation";
 import { ApiKeySetup } from "../features/credentials/ApiKeySetup";
+import { EmotionAskDialog } from "../features/emotion/EmotionAskDialog";
 import { EmotionIndicator } from "../features/emotion/EmotionIndicator";
+import { consentFor, type EmotionConsentValue, modeFor, setModePayload } from "../features/emotion/mode";
 import { GaragePage } from "../features/garage/GaragePage";
 import { LiveTestDialog } from "../features/live/LiveTestDialog";
 import { ModelSelection } from "../features/models/ModelSelection";
@@ -134,6 +136,16 @@ export function Shell({ host, runtime, prefs, updatePrefs, route, setRoute }: Pr
   const connectionOpen = runtime.state.connection === "open";
   const modelId = session.activeModel?.modelId ?? null;
   const emotionOn = state.emotionStatus !== null && state.emotionStatus.mode !== "off";
+  const requestEmotion = async (...modes: ("off" | "visual_only" | "adaptive")[]) => {
+    const client = runtime.getClient();
+    for (const mode of modes) await client?.request("emotion.set_mode", setModePayload(mode)).catch(() => null);
+  };
+  const answerEmotion = (value: EmotionConsentValue) => {
+    updatePrefs({ emotionAsked: true, emotionMode: modeFor(value) });
+    void requestEmotion(modeFor(value));
+  };
+  // Selecting the current mode again makes the runtime load a failed model once more.
+  const retryEmotion = () => void requestEmotion(state.emotionStatus?.mode ?? "off");
 
   const recovery: ReactNode = runtimeDown && route !== "settings" && (
     <div className="recovery-slot">
@@ -304,6 +316,9 @@ export function Shell({ host, runtime, prefs, updatePrefs, route, setRoute }: Pr
                 compact
                 status={state.emotionStatus}
                 observation={state.emotionObservation}
+                guidance={state.emotionGuidance}
+                listening={state.sessionId !== null}
+                onRetry={retryEmotion}
                 onOpenSettings={() => {
                   setRoute("settings");
                 }}
@@ -314,6 +329,9 @@ export function Shell({ host, runtime, prefs, updatePrefs, route, setRoute }: Pr
       }
     >
       {recovery}
+      {prefs.onboardingCompleted && !prefs.emotionAsked && connectionOpen && (
+        <EmotionAskDialog initial={consentFor(prefs.emotionMode)} onAnswer={answerEmotion} />
+      )}
       <WorkspacePages page={page} render={pages} override={sub} />
     </AppShell>
   );

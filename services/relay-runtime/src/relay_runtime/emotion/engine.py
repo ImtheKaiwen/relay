@@ -9,20 +9,22 @@ Guarantees enforced here and covered by tests:
 * Mode changes bump an *epoch*; queued windows and in-flight results of an older
   epoch are discarded (consent-revocation race, EM-T07).
 * Adapter load/infer errors or timeouts degrade only emotion; voice is untouched.
-* ``adaptive`` stays BLOCKED: no provider has a verified context-insertion
-  capability and no verified model exists (AGENTS.md "Yalnız doğrulanmış API").
+* ``adaptive`` needs both consents. The engine itself sends nothing anywhere: what may
+  reach a provider is decided per session by ``emotion.tone.ToneConditioner``.
 * Observations are bound to the current session/turn; stale ones are dropped.
 """
 
 from __future__ import annotations
 
+import array
 import asyncio
 import contextlib
 import logging
+import math
 import time
 from collections import deque
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Final, Literal
 
 from relay_runtime.contracts.envelope import ErrorCode
@@ -32,14 +34,17 @@ from relay_runtime.emotion.contract import (
     EmotionObservation,
     EmotionSource,
     ManifestInput,
+    ModelManifest,
     ModelState,
+    RawInference,
 )
 from relay_runtime.emotion.inference import EmotionModelAdapter
 from relay_runtime.observability.metrics import RuntimeMetrics
 
 logger = logging.getLogger(__name__)
 
-CONSENT_VERSION: Final[str] = "emotion-consent-v1"
+# v2: the sharing consent became real (fixed speaking-style notes to OpenAI).
+CONSENT_VERSION: Final[str] = "emotion-consent-v2"
 _ACCEPTING: Final[frozenset[ModelState]] = frozenset({ModelState.READY, ModelState.DEGRADED})
 
 
@@ -49,6 +54,61 @@ class EmotionEvent:
     session_id: str | None
     turn_id: int | None
     payload: dict[str, Any]
+    # In-process only (never serialised): what the tone conditioner reads.
+    observation: EmotionObservation | None = field(default=None, compare=False)
+
+
+def normalize(
+    manifest: ModelManifest,
+    window: AudioWindow,
+    raw: RawInference,
+    *,
+    source: EmotionSource,
+    latency_ms: float,
+    model_status: str,
+) -> EmotionObservation | None:
+    """Raw adapter output -> the one result contract used by the desktop and web builds."""
+    label, score, quality = raw.label, raw.score, str(raw.quality)
+    if label is not None and label not in manifest.output.labels:
+        label = None  # never surface a label the model card does not define
+    if quality not in {"usable", "low_signal", "silence", "out_of_domain", "error"}:
+        quality = "error"
+    try:
+        if score is not None and score < manifest.output.uncertain_threshold:
+            label = None
+        if quality != "usable":
+            label = None
+        calibrated = manifest.output.score_semantics == "calibrated_probability"
+        return EmotionObservation(
+            session_id=window.session_id,
+            turn_id=window.turn_id,
+            label=label,
+            score=score,
+            confidence_kind="calibrated_probability" if calibrated else "uncalibrated_model_score",
+            quality=quality,  # type: ignore[arg-type]
+            model_id=manifest.model_id,
+            model_version=manifest.version,
+            source=source,
+            start_mono_ms=window.start_mono_ms,
+            end_mono_ms=window.end_mono_ms,
+            latency_ms=latency_ms,
+            energy=loudness(window.pcm_mono),
+            observed_at_ms=int(time.time() * 1000),
+            model_status=model_status,
+        )
+    except ValueError:
+        return None  # NaN/inf/out-of-range scores are rejected
+
+
+def loudness(pcm: bytes) -> float:
+    """RMS level of 16-bit audio on a -60..0 dBFS scale mapped to 0..1."""
+    samples = array.array("h", pcm[: len(pcm) // 2 * 2])[::4]  # every 4th is enough
+    if not samples:
+        return 0.0
+    rms = math.sqrt(sum(x * x for x in samples) / len(samples)) / 32768.0
+    if rms <= 0.0:
+        return 0.0
+    return min(1.0, max(0.0, (20.0 * math.log10(rms) + 60.0) / 60.0))
 
 
 EmotionPublisher = Callable[[EmotionEvent], Awaitable[None]]
@@ -148,8 +208,8 @@ class EmotionEngine:
             "source": self._source if self._mode is not EmotionMode.OFF else None,
             "model_id": manifest.model_id if manifest else None,
             "model_version": manifest.version if manifest else None,
-            "adaptive_available": False,
-            "adaptive_blocked_reason": "PROVIDER_CONTEXT_UNSUPPORTED",
+            "adaptive_available": True,
+            "adaptive_blocked_reason": None,
             "queue_capacity": self._queue.maxlen,
         }
 
@@ -161,21 +221,26 @@ class EmotionEngine:
 
     # ----------------------------------------------------------------- consent/mode
     async def set_mode(self, request: ModeRequest) -> ModeResult:
-        if request.mode is EmotionMode.ADAPTIVE:
-            # Fail closed: keep the current mode, explain why (05 §8.3).
-            return ModeResult(
-                False, self._mode, ErrorCode.EMOTION_MODE_BLOCKED, "PROVIDER_CONTEXT_UNSUPPORTED"
-            )
-        if request.mode is EmotionMode.VISUAL_ONLY:
-            if request.consent_version != CONSENT_VERSION or not request.local_analysis_consent:
-                return ModeResult(False, self._mode, ErrorCode.EMOTION_CONSENT_REQUIRED)
-            if self._mode is not EmotionMode.VISUAL_ONLY:
-                self._mode = EmotionMode.VISUAL_ONLY
-                self._epoch += 1
-                self._drop_queue()
-                await self._start()
+        if request.mode is EmotionMode.OFF:
+            await self._stop(reason=None)
             return ModeResult(True, self._mode)
-        await self._stop(reason=None)
+        consented = request.consent_version == CONSENT_VERSION and request.local_analysis_consent
+        if request.mode is EmotionMode.ADAPTIVE:
+            consented = consented and request.share_with_provider_consent
+        if not consented:
+            return ModeResult(False, self._mode, ErrorCode.EMOTION_CONSENT_REQUIRED)
+        failed = self._state in {ModelState.UNAVAILABLE, ModelState.ERROR}
+        if self._mode is EmotionMode.OFF or failed:
+            if failed:
+                await self._stop(reason=None)  # "retry": release what is left, load again
+            self._mode = request.mode
+            self._epoch += 1
+            self._drop_queue()
+            await self._start()
+        elif self._mode is not request.mode:
+            # Local analysis goes on: only whether notes may leave the device changed.
+            self._mode = request.mode
+            await self._emit_status()
         return ModeResult(True, self._mode)
 
     async def _start(self) -> None:
@@ -352,34 +417,14 @@ class EmotionEngine:
         if window.session_id != self._session_id or window.turn_id != self._turn_id:
             self.windows_dropped_stale += 1
             return None
-        if label is not None and label not in manifest.output.labels:
-            label = None  # never surface a label the model card does not define
-        if quality not in {"usable", "low_signal", "silence", "out_of_domain", "error"}:
-            quality = "error"
-        try:
-            if score is not None and score < manifest.output.uncertain_threshold:
-                label = None
-            if quality != "usable":
-                label = None
-            calibrated = manifest.output.score_semantics == "calibrated_probability"
-            return EmotionObservation(
-                session_id=window.session_id,
-                turn_id=window.turn_id,
-                label=label,
-                score=score,
-                confidence_kind="calibrated_probability"
-                if calibrated
-                else "uncalibrated_model_score",
-                quality=quality,  # type: ignore[arg-type]
-                model_id=manifest.model_id,
-                model_version=manifest.version,
-                source=self._source,
-                start_mono_ms=window.start_mono_ms,
-                end_mono_ms=window.end_mono_ms,
-                latency_ms=latency_ms,
-            )
-        except ValueError:
-            return None  # NaN/inf/out-of-range scores are rejected
+        return normalize(
+            manifest,
+            window,
+            RawInference(label, score, quality),  # type: ignore[arg-type]
+            source=self._source,
+            latency_ms=latency_ms,
+            model_status=self._state.value,
+        )
 
     async def _maybe_publish(self, observation: EmotionObservation) -> None:
         now = time.monotonic()
@@ -393,6 +438,7 @@ class EmotionEngine:
                 observation.session_id,
                 observation.turn_id,
                 observation.public(),
+                observation,
             )
         )
 

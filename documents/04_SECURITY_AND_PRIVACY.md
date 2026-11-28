@@ -121,7 +121,7 @@ Duygu çıkarımı, ham ses kaydı olmasa bile kişilerle ilişkili ve mahremiye
 | Ses → OpenAI canlı görüşme | Mikrofon/capture | **Evet**, seçili OpenAI ses hizmetine | Relay'de varsayılan ham ses kaydı yok; sağlayıcı saklama politikası ayrıca açıklanır |
 | Ses → yerel Emotion Engine | **Evet**, kullanıcı `visual_only`/`adaptive` açarsa | Hayır, varsayılan yerel inference | Ham pencere buffer'ı geçici; varsayılan disk yazımı yok |
 | Tahmini etiket/skor → Relay UI | **Evet**, transient | Hayır (`visual_only`) | Varsayılan geçmiş yok |
-| Süzülmüş duygu bağlamı → OpenAI | Yalnız `adaptive` | **Evet**, açık **ayrı** consent ve capability gate ile | Provider'ın saklama koşulları ayrıca belirtilir |
+| Sabit konuşma tarzı notu → OpenAI | Yalnız `adaptive` | **Evet**, açık **ayrı** consent ve capability gate ile | Not tahmine dayanır ama skor/etiket/ses içermez; sağlayıcının saklama koşulları geçerlidir. İş/eğitim ortamında politika riski: 09 §8 |
 | Model dosyası, manifest | Paket içinden okunur | Runtime'da otomatik indirilmiyor | Installer asset; kullanıcının cihazında |
 
 Kullanıcı için iki farklı anahtar: (a) `Duygu analizini etkinleştir`, (b) `Yanıtları uyarlamak için tahminleri OpenAI ile paylaş`. İkincisi birincisinden bağımsız açık onay ister. Consent geri alınırsa tahmin bağlamı gönderilmez; kuyruktaki sonuçlar/oturum bağlamında uygulanmamış girişler iptal edilir. Bir önceki gönderim geri alınamaz; UI bunu dürüstçe açıklar.

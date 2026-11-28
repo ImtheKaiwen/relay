@@ -1,0 +1,22 @@
+# Allow-list: nothing enters a build context unless it is named here. The emotion model
+# (.local/, resources-staging/), installers, .env files and build outputs never do.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig*.json
+!apps/web
+!packages/ui
+!packages/vehicle
+!services/relay-runtime/src
+!deploy/web/Caddyfile
+**/node_modules
+**/dist
+**/target
+**/__pycache__
+**/.env
+**/.env.*
+**/*.onnx
+**/*.glb
+**/*.npz
+**/*.wav

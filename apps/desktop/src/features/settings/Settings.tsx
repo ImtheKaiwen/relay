@@ -9,8 +9,9 @@ import type { ThemePreference } from "../../shared/state/preferences";
 import { ApiKeySetup } from "../credentials/ApiKeySetup";
 import { AudioDevices } from "./AudioDevices";
 import { EmotionModelConfig } from "./EmotionModelConfig";
+import { EmotionSwitches } from "../emotion/EmotionConsent";
+import { consentFor, modeFor, setModePayload } from "../emotion/mode";
 
-export const EMOTION_CONSENT_VERSION = "emotion-consent-v1";
 
 const THEME_ICON = { light: Sun, dark: Moon, system: Monitor } as const;
 
@@ -33,7 +34,7 @@ interface Props {
   modelIssue: string | null;
   onRestartRuntime: () => void;
   /** Remember the last local-analysis choice so a restart can re-apply it. */
-  onEmotionMode: (mode: "off" | "visual_only") => void;
+  onEmotionMode: (mode: EmotionModeName) => void;
   /** The running session holds the microphone. */
   liveMicrophone?: boolean;
 }
@@ -63,16 +64,11 @@ export function Settings({
       return;
     }
     const result = await client
-      .request("emotion.set_mode", {
-        mode: next,
-        consent_version: EMOTION_CONSENT_VERSION,
-        local_analysis_consent: next !== "off",
-        share_with_provider_consent: next === "adaptive",
-      })
+      .request("emotion.set_mode", setModePayload(next))
       .catch(() => null);
     if (!result) setEmotionError("RUNTIME_UNAVAILABLE");
     else if (!result.ok) setEmotionError(result.error_code ?? "default");
-    else if (next !== "adaptive") onEmotionMode(next);
+    else onEmotionMode(next);
   };
 
   // "Onar / Yeniden dene": stop the engine and start it again in the user's current mode.
@@ -80,13 +76,7 @@ export function Settings({
     const client = getClient();
     const current = state.emotionStatus?.mode ?? "off";
     if (!client || current === "off") return;
-    const request = (mode: EmotionModeName) =>
-      client.request("emotion.set_mode", {
-        mode,
-        consent_version: EMOTION_CONSENT_VERSION,
-        local_analysis_consent: mode !== "off",
-        share_with_provider_consent: false,
-      });
+    const request = (mode: EmotionModeName) => client.request("emotion.set_mode", setModePayload(mode));
     await request("off").catch(() => null);
     await request(current).catch(() => null);
   };
@@ -184,23 +174,13 @@ export function Settings({
             <p>{tr.settings.privacyBody}</p>
           </section>
           <section className="card stack" aria-labelledby="s-emotion">
-            <div className="stack" role="radiogroup" aria-labelledby="s-emotion">
-              {(["off", "visual_only", "adaptive"] as const).map((option) => (
-                <label key={option} className={option === "adaptive" ? "row option option-off" : "row option"}>
-                  <input
-                    type="radio"
-                    name="emotion-mode"
-                    checked={mode === option}
-                    disabled={option === "adaptive" || state.connection !== "open"}
-                    onChange={() => void setMode(option)}
-                  />
-                  <span className={option === "adaptive" ? "muted" : undefined}>
-                    {tr.settings.emotionModes[option]}
-                  </span>
-                </label>
-              ))}
+            <div className="stack" role="group" aria-labelledby="s-emotion">
+              <EmotionSwitches
+                value={consentFor(mode)}
+                disabled={state.connection !== "open"}
+                onChange={(value) => void setMode(modeFor(value))}
+              />
             </div>
-            <p className="caption">{tr.onboarding.emotionShareBlocked}</p>
             {emotionError && (
               <p className="alert-error" role="alert">
                 {errorText(emotionError)}

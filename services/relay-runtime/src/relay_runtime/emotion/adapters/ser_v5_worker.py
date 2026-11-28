@@ -20,6 +20,7 @@ import json
 import struct
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -48,7 +49,11 @@ def _read_exact(stream: Any, size: int) -> bytes | None:
     return b"".join(chunks)
 
 
-def _load(model_dir: Path, threads: int) -> tuple[Any, Any, list[str], int]:
+def load_runtime(model_dir: Path, threads: int) -> tuple[Callable[[], Any], Any, list[str], int]:
+    """Load the ONNX sessions once; return a factory for independent per-stream processors.
+
+    The caller must have verified ``model_dir`` against the reviewed hash list.
+    """
     sys.path.insert(0, str(model_dir))
     import numpy as np  # noqa: PLC0415
     from ser.demo.confidence import Confidence  # type: ignore[import-not-found]  # noqa: PLC0415
@@ -67,19 +72,37 @@ def _load(model_dir: Path, threads: int) -> tuple[Any, Any, list[str], int]:
         threads=threads,
     )
     head = EmotionHead()
-    processor = StreamProcessor(
-        engine,
-        "detector",
-        None,  # single-user desktop: no in-car driver/passenger tracker
-        interjection=False,
-        labels=(head, LabelSmoother(head.classes, 0.5, 2)),
-        confidence=Confidence(),
-        nonspeech=NonSpeech(),
-    )
+    confidence, nonspeech = Confidence(), NonSpeech()  # read-only tables, safe to share
+
+    def new_processor() -> Any:
+        return StreamProcessor(
+            engine,
+            "detector",
+            None,  # no in-car driver/passenger tracker
+            interjection=False,
+            labels=(head, LabelSmoother(head.classes, 0.5, 2)),  # history is per stream
+            confidence=confidence,
+            nonspeech=nonspeech,
+        )
+
     # Warm-up: one second of silence compiles kernels without producing a label.
-    processor.push(np.zeros(HOP, np.float32))
-    processor.reset()
-    return processor, np, list(head.classes), int(HOP)
+    new_processor().push(np.zeros(HOP, np.float32))
+    return new_processor, np, list(head.classes), int(HOP)
+
+
+def analyze(
+    processor: Any, np: Any, payload: bytes, *, refill: bool, stride: int
+) -> dict[str, Any]:
+    """One window of 16 kHz PCM16 -> {label, score, quality}.
+
+    Contiguous window: only the newest ``stride`` samples are new audio. Otherwise (first
+    window or windows were dropped) the 3 s buffer is refilled in a single step.
+    """
+    wav = np.frombuffer(payload, dtype="<i2").astype(np.float32) / 32768.0
+    out = processor.push(wav if refill else wav[-stride:])
+    if refill:
+        processor.since = 0
+    return _classify(out[0] if out else {})
 
 
 def _classify(result: dict[str, Any]) -> dict[str, Any]:
@@ -104,7 +127,8 @@ def main() -> int:
     threads = int(sys.argv[2]) if len(sys.argv) > 2 else 1
     started = time.perf_counter()
     try:
-        processor, np, labels, hop = _load(model_dir, threads)
+        new_processor, np, labels, hop = load_runtime(model_dir, threads)
+        processor = new_processor()
     except ImportError as error:
         _reply({"type": "fatal", "code": "RUNTIME_DEPS_MISSING", "detail": type(error).__name__})
         return 3
@@ -133,21 +157,15 @@ def main() -> int:
             return 0
         began = time.perf_counter()
         try:
-            wav = np.frombuffer(payload, dtype="<i2").astype(np.float32) / 32768.0
             refill = first or bool(flags & FLAG_GAP) or n_samples <= hop
-            # Contiguous window: only the newest hop is new audio. Otherwise (first window or
-            # windows were dropped) refill the 3 s buffer in a single step.
             stride = (flags >> STRIDE_SHIFT) or hop
-            out = processor.push(wav if refill else wav[-stride:])
-            if refill:
-                processor.since = 0
+            window = analyze(processor, np, payload, refill=refill, stride=stride)
             first = False
-            window = out[0] if out else {}
             _reply(
                 {
                     "id": request_id,
                     "ok": True,
-                    **_classify(window),
+                    **window,
                     "ms": round((time.perf_counter() - began) * 1000, 1),
                 }
             )

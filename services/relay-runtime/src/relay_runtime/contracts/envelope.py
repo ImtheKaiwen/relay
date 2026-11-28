@@ -228,6 +228,7 @@ EventType = Literal[
     "error.public",
     "emotion.status",
     "emotion.observation",
+    "emotion.guidance",
     "tasks.snapshot",
     "catalog.snapshot",
     "vehicle.command",

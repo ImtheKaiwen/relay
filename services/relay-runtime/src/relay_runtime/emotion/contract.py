@@ -36,6 +36,10 @@ class ModelState(StrEnum):
 Quality = Literal["usable", "low_signal", "silence", "out_of_domain", "error"]
 EmotionSource = Literal["local_emotion_model", "test_fake_adapter"]
 ConfidenceKind = Literal["uncalibrated_model_score", "calibrated_probability"]
+# Whether ``emotion`` is the model's estimate ("valid") or the neutral fallback, and why.
+Validity = Literal["valid", "no_speech", "not_speech", "low_confidence", "error"]
+# An estimate older than this says nothing about what is being said now.
+VALID_FOR_MS: Final[int] = 8_000
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,6 +78,9 @@ class EmotionObservation:
     start_mono_ms: int
     end_mono_ms: int
     latency_ms: float
+    energy: float | None = None  # loudness of the window, 0..1; acoustic, not an emotion
+    observed_at_ms: int = 0  # Unix time in milliseconds
+    model_status: str = "ready"
 
     def __post_init__(self) -> None:
         if self.score is not None and (not math.isfinite(self.score) or not 0 <= self.score <= 1):
@@ -85,8 +92,33 @@ class EmotionObservation:
     def uncertain(self) -> bool:
         return self.label is None or self.quality != "usable"
 
+    @property
+    def validity(self) -> Validity:
+        if self.quality == "silence":
+            return "no_speech"
+        if self.quality == "out_of_domain":
+            return "not_speech"
+        if self.quality == "error":
+            return "error"
+        return "valid" if not self.uncertain else "low_confidence"
+
+    @property
+    def emotion(self) -> str:
+        """The estimated class, or "neutral" whenever the estimate cannot be relied on."""
+        return self.label if self.validity == "valid" and self.label else "neutral"
+
     def public(self) -> dict[str, object]:
         return {
+            "session_id": self.session_id,
+            "emotion": self.emotion,
+            "validity": self.validity,
+            "valid_for_ms": VALID_FOR_MS,
+            "timestamp_ms": self.observed_at_ms,
+            "energy": None if self.energy is None else round(self.energy, 3),
+            "model_status": self.model_status,
+            # The model's own score. Uncalibrated unless confidence_kind says otherwise, so
+            # it is never shown as a percentage.
+            "model_score": None if self.score is None else round(self.score, 4),
             "source": self.source,
             "model_id": self.model_id,
             "model_version": self.model_version,
