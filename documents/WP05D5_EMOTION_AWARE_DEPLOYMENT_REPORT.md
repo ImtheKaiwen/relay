@@ -42,7 +42,19 @@ Model değiştirilmedi, eğitilmedi.
 - Kart durumları: hazır, yükleniyor, analiz ediliyor, nötr/tahmin, düşük güven, konuşma yok, kullanılamıyor + **Yeniden dene**. Gösterge yalnız bilgidir; görev, izin veya araç tetiklemez.
 - Model yüklenemezse ses ve araç kontrolü etkilenmez.
 
-BUILD_SECTION
+### Derleme ve doğrulama
+
+| Çıktı | Değer |
+|---|---|
+| Normal kimlikli uygulama (ajan çalıştırmadı) | `apps\desktop\src-tauri	arget\d5eleaseelay-desktop.exe` (yanında `relay-runtime\` ve `models\`) |
+| Şirket içi installer | `installers-internal\Relay_0.1.0-wp05d5_x64-setup-INTERNAL-with-emotion-model.exe`, 94.740.905 bayt (≈ 90 MiB) |
+| Installer SHA-256 | `6bfd3cf5ee870f2016185ae94a5acf9d52d323297210009cd0cd980d604ec575` |
+| Installer içeriği | NSIS dosya listesinde `model_emb_int8.onnx`, `silero_vad.onnx`, `onnxruntime.dll`, numpy, `relay-runtime.exe` var; 354 MB fp32 model yok |
+| Python gereksinimi | yok (işçi donmuş sidecar'ın kendisi) |
+
+Installer **kurulup denenmedi** (bu makinede kullanıcı verisine dokunacak kurulum testi çalıştırılmadı). İçerik, derlemenin ürettiği NSIS dosya listesinden doğrulandı; paketli davranış aynı bileşenlerden kurulan test kimlikli kopyada doğrulandı. Donmuş sidecar model yüklemesini Python bulmadan kendi alt süreciyle yapar; Python kurulu olmayan temiz bir makinede `NOT_TESTED`.
+
+Paketli test uygulamasında (`scripts/windows/ui_emotion.py`): izinler bir kez soruldu, model kendiliğinden ≈ 0,6 sn'de hazır oldu (sıcak disk), yerel bir konuşma kaydıyla gerçek modelden tahminler göründü (Nötr, Sinirli, Tiksinti, düşük güven, konuşma yok), yüzde gösterilmedi, oturum sonunda sonuç silindi, ikinci açılışta sorulmadı, CSP ihlali yok. Model klasörü olmayan kopyada “kullanılamıyor” + “Yeniden dene” göründü ve sesli oturum çalıştı. Kayıt mikrofon yerine verildi; **gerçek mikrofon testi değildir**.
 
 ## 5. Web / Docker
 
@@ -82,7 +94,18 @@ Başka oturuma ait sonuç: 0. Yükleme ≈ 2 sn, boşta 191 MB. Aşırı yükte 
 
 ## 7. Testler
 
-TEST_SECTION
+| Takım | Sonuç |
+|---|---|
+| Python (gerçek model ve paketli sidecar ile) | 334 geçti, 1 atlandı (POSIX yolu) |
+| Masaüstü arayüz / araç paketi / ui / web | 165 / 33 / 13 / 4 geçti |
+| lint, tip denetimi (ruff, pyright, eslint, tsc) | temiz |
+| Paketli: duygu, ses hattı (sentetik), gezinti | geçti |
+| Paketli: sesli araç / araç / kabul / kontrol | 51/51, 32/32, 49/49, 57/57 geçti (betikler yeni “bir kez sor” penceresini kapatacak biçimde güncellendi) |
+| kaiwen-gateway (PR #84) | 1241 geçti, 24 canlı test atlandı; ruff ve mypy temiz |
+| Docker imajı / compose | `NOT_TESTED` |
+| GitHub CI/Security | çalışmıyor (ödeme/harcama limiti) |
+
+İstenen durumların karşılığı: yanlış pozitif, düşük güven, sessizlik, çelişen ve hızlı değişen tahminler, asistan konuşurken gönderim, izin geri alma, reddedilen not (`test_tone.py`, `test_tone_providers.py`); eşzamanlı oturum, yalıtım, sınırlar, yükleme hatası ve yeniden deneme, bağlantı kapanınca temizlik (`test_emotion_web_service.py`). Konteyner başlatma/yeniden başlatma denenmedi. Asistanın kesilmesi yalnız kural düzeyinde sınandı.
 
 Gerçek mikrofon testi: **yapılmadı** (`NOT_TESTED`).
 

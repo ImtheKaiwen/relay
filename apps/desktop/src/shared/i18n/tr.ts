@@ -242,8 +242,7 @@ export const tr = {
     degraded: "Analiz geçici olarak kullanılamıyor — görüşme devam eder",
     unavailable: "Analiz kullanılamıyor: model kurulu değil",
     unavailableReasons: {
-      MODEL_NOT_PROVIDED:
-        "Analiz kullanılamıyor: model klasörü seçilmedi (Ayarlar > Yerel duygu modeli)",
+      MODEL_NOT_PROVIDED: "Analiz kullanılamıyor: duygu modeli bu kurulumda yok",
       MODEL_DIR_MISSING: "Analiz kullanılamıyor: model klasörü bulunamadı",
       MODEL_FILE_MISSING: "Analiz kullanılamıyor: model dosyaları eksik",
       MODEL_INTEGRITY_FAILED: "Analiz kullanılamıyor: model dosyası doğrulanamadı (hash uyuşmuyor)",

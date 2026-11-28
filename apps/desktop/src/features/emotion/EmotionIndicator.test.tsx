@@ -101,7 +101,7 @@ describe("EmotionIndicator (real model states)", () => {
         onOpenSettings={open}
       />,
     );
-    expect(screen.getByText(/model klasörü seçilmedi \(Ayarlar > Yerel duygu modeli\)/)).toBeTruthy();
+    expect(screen.getByText(/duygu modeli bu kurulumda yok/)).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Yerel duygu modeli ayarlarını aç" }));
     expect(open).toHaveBeenCalledTimes(1);
   });

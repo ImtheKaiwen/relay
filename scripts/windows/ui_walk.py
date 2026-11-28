@@ -244,6 +244,13 @@ def panel_width() -> int:
     return page.js("Math.round(document.querySelector('[data-slot=transcript-panel]')?.getBoundingClientRect().width ?? 0)")
 
 
+def answer_emotion_question() -> None:
+    """Skipping onboarding leaves the one-time emotion question: save it with both off."""
+    time.sleep(0.5)
+    page.js("[...document.querySelectorAll('[role=dialog] button')].find(b => b.textContent.trim() === 'Kaydet')?.click(); 1")
+    time.sleep(0.5)
+
+
 page.call("Page.enable")
 page.call(
     "Page.addScriptToEvaluateOnNewDocument",
@@ -276,6 +283,7 @@ page.js(
 )
 wait("document.querySelector('[data-page=garage]')")
 wait(button("Oturumu başlat") + " && !" + button("Oturumu başlat") + ".disabled", 40)
+answer_emotion_question()
 time.sleep(0.5)
 both("04-garage")
 click("Kenar çubuğunu daralt")
