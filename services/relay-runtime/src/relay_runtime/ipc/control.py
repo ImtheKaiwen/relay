@@ -53,6 +53,8 @@ class Bootstrap(BaseModel):
     allowed_origins: Annotated[list[str], Field(min_length=1, max_length=8)]
     allow_live: bool = False
     emotion_dev_preview: bool = False
+    # Off unless the operator of this installation enables emotion inference.
+    emotion_allowed: bool = False
     emotion_model_dir: Annotated[str, Field(min_length=1, max_length=1024)] | None = None
     # Interpreter for the emotion worker (needed when the sidecar is a frozen executable).
     emotion_python: Annotated[str, Field(min_length=1, max_length=1024)] | None = None

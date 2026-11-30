@@ -3,26 +3,13 @@
 }
 
 {$RELAY_SITE:localhost} {
-	# "internal": Caddy's own certificate authority, for local testing only. For a real
-	# domain remove this line so Caddy obtains a public certificate.
+	# "internal": Caddy's own certificate authority, for local testing only. For a real domain
+	# set RELAY_TLS to your e-mail address so a public certificate is obtained.
 	tls {$RELAY_TLS:internal}
 	header {
-		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
-		X-Content-Type-Options "nosniff"
-		Referrer-Policy "no-referrer"
-		Permissions-Policy "microphone=(self), camera=()"
+		Strict-Transport-Security "max-age=31536000"
 		-Server
 	}
-	handle /emotion/healthz {
-		rewrite * /healthz
-		reverse_proxy emotion:8000
-	}
-	handle /emotion/ws {
-		reverse_proxy emotion:8000
-	}
-	handle {
-		root * /srv
-		try_files {path} /index.html
-		file_server
-	}
+	# Everything, page and WebSocket alike, is served by the backend, which sets the CSP.
+	reverse_proxy relay:8080
 }

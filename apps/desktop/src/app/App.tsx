@@ -15,6 +15,20 @@ export function App({ host: injectedHost }: { host?: DesktopHostClient }) {
   const [prefs, setPrefs] = useState<Preferences>(loadPreferences);
   const [route, setRoute] = useState<Route>("splash");
   const runtime = useRuntime(host);
+  // Whether this installation offers emotion analysis at all (deployment policy).
+  const [emotionOffered, setEmotionOffered] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    void host.appInfo().then(
+      (info) => {
+        if (alive) setEmotionOffered(info.emotionAllowed === true);
+      },
+      () => undefined,
+    );
+    return () => {
+      alive = false;
+    };
+  }, [host]);
   useTheme(prefs.theme);
 
   const updatePrefs = useCallback((patch: Partial<Preferences>) => {
@@ -49,6 +63,7 @@ export function App({ host: injectedHost }: { host?: DesktopHostClient }) {
   if (route === "onboarding") {
     return (
       <Onboarding
+        offerEmotion={emotionOffered}
         onFinish={(consent) => {
           if (consent) {
             updatePrefs({ emotionAsked: true, emotionMode: modeFor(consent) });
@@ -57,7 +72,8 @@ export function App({ host: injectedHost }: { host?: DesktopHostClient }) {
               void client.request("emotion.set_mode", setModePayload(modeFor(consent))).catch(() => undefined);
             }
           }
-          setRoute("apiKey");
+          // In the browser the key lives on the server: there is nothing to enter.
+          setRoute(host.kind === "web" ? "model" : "apiKey");
         }}
       />
     );

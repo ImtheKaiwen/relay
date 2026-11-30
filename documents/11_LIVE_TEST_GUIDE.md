@@ -2,7 +2,7 @@
 
 **Relay / 2026-11-24 / WP-02, WP-04 güncellemesi.** Bu rehber, Relay'i gerçek OpenAI modeliyle ilk kez **kendinizin** denemesi içindir. Geliştirme ve CI bu adımları hiçbir zaman otomatik çalıştırmaz.
 
-> Canlı yol yalnızca mock sunucuyla doğrulandı. Gerçek OpenAI ile çalıştığı henüz **doğrulanmadı**. İlk deneme bu doğrulamanın kendisidir.
+> Güncel durum (0.1.0-rc.1): GPT-Realtime ve GPT-Live ile sesli araç kontrolü kullanıcı tarafından doğrulandı. Diğer yollar için [CURRENT_STATE](CURRENT_STATE.md).
 
 > Cihaz (mikrofon/hoparlör) ve yerel duygu testlerini adım adım anlatan güncel rehber: [13 — Real Device Test Guide](13_REAL_DEVICE_TEST_GUIDE.md).
 

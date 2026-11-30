@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
@@ -34,6 +35,9 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run pyright
       - run: uv run pytest -q
+      - name: Version consistency
+        working-directory: .
+        run: uv run --project services/relay-runtime python scripts/release/check_version.py
 
   frontend:
     name: Frontend (lint, typecheck, test, build)
@@ -53,6 +57,7 @@ jobs:
       - working-directory: apps/desktop
         run: pnpm exec vite build
       - run: pnpm build:web
+      - run: pnpm --filter @relay/desktop build:web-app
 
   rust:
     name: Rust host (Windows)
@@ -99,6 +104,30 @@ jobs:
           fi
           grep -q "requires .--features ui-lab" build.log
 
+  web:
+    name: Web stack (Docker Compose, HTTPS/WSS, test provider)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.7"
+      - name: Build, start and check the stack
+        run: |
+          alice=$(openssl rand -hex 24); bob=$(openssl rand -hex 24)
+          printf 'RELAY_WEB_USERS=alice:%s,bob:%s\nRELAY_WEB_ALLOW_TEST_PROVIDER=1\n' "$alice" "$bob" > "$RUNNER_TEMP/stack.env"
+          docker compose --env-file "$RUNNER_TEMP/stack.env" -f deploy/web/compose.yaml up -d --build --wait
+          cd services/relay-runtime && uv sync --locked
+          uv run python ../../scripts/web/stack_test.py --url https://localhost:8443 --insecure \
+            --users "alice:$alice,bob:$bob" --compose ../../deploy/web/compose.yaml --env-file "$RUNNER_TEMP/stack.env"
+      - name: Image sizes and resource use
+        if: always()
+        run: |
+          docker images --format '{{.Repository}}:{{.Tag}} {{.Size}}'
+          docker stats --no-stream
+          docker compose --env-file "$RUNNER_TEMP/stack.env" -f deploy/web/compose.yaml logs --tail 50
+          docker compose --env-file "$RUNNER_TEMP/stack.env" -f deploy/web/compose.yaml down -v
+
   package:
     name: Windows package (sidecar + NSIS installer)
     runs-on: windows-latest
@@ -140,7 +169,10 @@ jobs:
         shell: pwsh
         run: |
           $installer = (Get-ChildItem apps/desktop/src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1).FullName
-          ./scripts/windows/installer-smoke.ps1 -Installer $installer -CheckNoDebugPort
+          # The installed app must run without any Python: take the runner's off PATH.
+          $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -notmatch 'python|\\uv' }) -join ';'
+          if (Get-Command python -ErrorAction SilentlyContinue) { throw 'python is still on PATH' }
+          ./scripts/windows/installer-smoke.ps1 -Installer $installer -CheckNoDebugPort -KeepRunningCheck
       - name: Installer checksum (proves the build even if the artifact cannot be stored)
         id: installer
         shell: pwsh

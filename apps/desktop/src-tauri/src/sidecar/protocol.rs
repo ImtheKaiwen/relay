@@ -21,6 +21,7 @@ pub enum HostMessage<'a> {
         allowed_origins: &'a [String],
         allow_live: bool,
         emotion_dev_preview: bool,
+        emotion_allowed: bool,
         #[serde(skip_serializing_if = "Option::is_none")]
         emotion_model_dir: Option<&'a str>,
         #[serde(skip_serializing_if = "Option::is_none")]
@@ -170,6 +171,7 @@ mod tests {
             allowed_origins: &origins,
             allow_live: false,
             emotion_dev_preview: false,
+            emotion_allowed: false,
             emotion_model_dir: None,
             emotion_python: None,
         };
@@ -221,6 +223,7 @@ mod tests {
             allowed_origins: &origins,
             allow_live: false,
             emotion_dev_preview: false,
+            emotion_allowed: false,
             emotion_model_dir: None,
             emotion_python: None,
         };

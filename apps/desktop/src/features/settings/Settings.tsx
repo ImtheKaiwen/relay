@@ -183,17 +183,28 @@ export function Settings({
               {tr.models.title}
             </button>
           </section>
-          <div className="card">
-            <ApiKeySetup
-              host={host}
-              compact
-              runtimeActive={state.connection === "open" ? state.apiKeyConfigured : null}
-              onRestartRuntime={onRestartRuntime}
-              onDone={() => {
-                runtime.refreshCatalog();
-              }}
-            />
-          </div>
+          {host.kind === "web" ? (
+            <section className="card stack" aria-label={tr.apiKey.title}>
+              <p>{tr.web.keyNote}</p>
+              <div>
+                <button type="button" className="btn" onClick={() => host.signOut?.()}>
+                  {tr.web.signOut}
+                </button>
+              </div>
+            </section>
+          ) : (
+            <div className="card">
+              <ApiKeySetup
+                host={host}
+                compact
+                runtimeActive={state.connection === "open" ? state.apiKeyConfigured : null}
+                onRestartRuntime={onRestartRuntime}
+                onDone={() => {
+                  runtime.refreshCatalog();
+                }}
+              />
+            </div>
+          )}
         </div>
 
         <div className="settings-group" id="g-audio">
@@ -211,24 +222,29 @@ export function Settings({
             <div className="stack" role="group" aria-labelledby="s-emotion">
               <EmotionSwitches
                 value={consentFor(mode)}
-                disabled={state.connection !== "open"}
+                disabled={state.connection !== "open" || state.emotionStatus?.adaptive_available === false}
                 onChange={(value) => void setMode(modeFor(value))}
               />
             </div>
+            {state.emotionStatus?.adaptive_available === false && (
+              <p className="note">{tr.onboarding.emotionPolicyOff}</p>
+            )}
             {emotionError && (
               <p className="alert-error" role="alert">
                 {errorText(emotionError)}
               </p>
             )}
           </section>
-          <EmotionModelConfig
-            host={host}
-            status={state.emotionStatus}
-            onApplied={() => {
-              reconnect();
-            }}
-            onRepair={repairEmotion}
-          />
+          {host.kind !== "web" && (
+            <EmotionModelConfig
+              host={host}
+              status={state.emotionStatus}
+              onApplied={() => {
+                reconnect();
+              }}
+              onRepair={repairEmotion}
+            />
+          )}
         </div>
 
         <div className="settings-group" id="g-diagnostics">
@@ -239,7 +255,7 @@ export function Settings({
               {tr.settings.link}: {tr.settings.linkStates[state.connection] ?? state.connection}
               {runtimeStatus ? ` · ${tr.settings.restarts}: ${String(runtimeStatus.restarts)}` : ""}
             </p>
-            <button type="button" className="btn" onClick={() => void restart()} disabled={host.kind === "mock"}>
+            <button type="button" className="btn" onClick={() => void restart()} disabled={host.kind !== "tauri"}>
               {tr.settings.restart}
             </button>
           </section>

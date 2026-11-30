@@ -2,7 +2,7 @@
 
 from typing import Final
 
-__version__: Final[str] = "0.1.0.dev0"
+__version__: Final[str] = "0.1.0rc1"
 PROTOCOL_VERSION: Final[str] = "1.0"
 CONTROL_PROTOCOL: Final[str] = "relay-control/1"
 

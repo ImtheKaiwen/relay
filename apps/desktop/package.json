@@ -1,11 +1,12 @@
 {
   "name": "@relay/desktop",
   "private": true,
-  "version": "0.1.0-dev.0",
+  "version": "0.1.0-rc.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:web-app": "tsc -b && vite build --mode web --outDir dist-web",
     "preview": "vite preview",
     "tauri": "tauri",
     "build:installer": "tauri build --bundles nsis --config src-tauri/tauri.release.conf.json",

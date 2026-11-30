@@ -1,6 +1,6 @@
 [package]
 name = "relay-desktop"
-version = "0.1.0-dev.0"
+version = "0.1.0-rc.1"
 description = "Relay desktop host: sidecar supervisor, credential vault, IPC security"
 edition = "2021"
 rust-version = "1.85"
@@ -14,6 +14,8 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 [features]
 # Shared-component probe build: no credential vault, no sidecar, no provider.
 ui-lab = []
+# Controlled emotion tests only; has no effect under the shipped identity.
+emotion-lab = []
 
 [build-dependencies]
 tauri-build = { version = "=2.7.6", features = [] }

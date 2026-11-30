@@ -212,3 +212,17 @@ Araç komutları yalnız ekrandaki 3D çizimi değiştirir; fiziksel araç, CAN 
 ## WP-05D.4 eki: gerçek oturum teşhisi
 
 Her oturum kapanırken `diagnostics.log` dosyasına bir `session.summary` satırı yazılır: yalnız sayılar ve milisaniyeler (mikrofon kare sayısı ve tepe değeri, iletilen/gönderilen ses parçası ve bayt, sağlayıcıyla gidip gelen olay **adları** ve sayıları, hata **kodları**). Ses, transkript, araç argümanı, sağlayıcı hata metni ve anahtar yazılmaz. Dosya yereldir, hiçbir yere gönderilmez. Sağlayıcı soketi, Gateway'in açık `transport_connector` noktasından gözlenir; ikinci bir OpenAI istemcisi yoktur.
+
+## Web sürümü güvenliği (WP-06)
+
+| Tehdit | Önlem | Test |
+|---|---|---|
+| Anahtarın sızması | Yalnız sunucu ortamında; tarayıcıya ve loglara gitmez | `test_web_server.py` |
+| Başka siteden soket | Origin birebir eşleşmeli; URL'de parametre reddedilir | aynı |
+| Kod deneme | Adres başına 5/dk, toplam 30/dk; belirteç özeti bellekte, süreli, iptal edilebilir | aynı |
+| Kullanıcılar arası sızıntı | Kullanıcı başına ayrı çalışma ortamı ve veritabanı; kimlik yalnız belirteçten | aynı |
+| Maliyet | Oturum onayı, ≤120 sn, kullanıcı ve toplam günlük sınır; defter okunamazsa ücretli oturum yok | aynı |
+| Kaynak tüketimi | Bağlantı sınırı, mesaj boyutu/hızı, boşta kapatma | aynı |
+| İçerik enjeksiyonu | Sayfa başına nonce'lu CSP, `unsafe-inline/eval` yok, `frame-ancestors 'none'` | aynı |
+
+Sunucu yalnız TLS vekili arkasında çalıştırılır. Vekil ele geçirilirse veya erişim kodu paylaşılırsa bu önlemler yeterli değildir.

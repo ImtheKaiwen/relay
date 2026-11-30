@@ -19,6 +19,8 @@ pub struct AppState {
 pub struct AppInfo {
     version: &'static str,
     host: &'static str,
+    #[serde(rename = "emotionAllowed")]
+    emotion_allowed: bool,
 }
 
 #[derive(Serialize)]
@@ -75,10 +77,11 @@ pub async fn vehicle_model(state: State<'_, AppState>) -> Result<tauri::ipc::Res
 }
 
 #[tauri::command]
-pub fn app_info() -> AppInfo {
+pub fn app_info(app: tauri::AppHandle) -> AppInfo {
     AppInfo {
         version: env!("CARGO_PKG_VERSION"),
         host: "tauri",
+        emotion_allowed: crate::emotion_allowed(&app.config().identifier),
     }
 }
 

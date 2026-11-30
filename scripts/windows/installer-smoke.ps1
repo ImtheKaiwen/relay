@@ -8,6 +8,11 @@
   (without it NSIS copies itself to %TEMP% and the original process returns immediately).
 .PARAMETER Installer
   Path to Relay_*_x64-setup.exe
+.PARAMETER ProductName
+  Product name and identifier of the installer under test. A separate test identity keeps a real
+  Relay installation, its data and its stored key untouched.
+.PARAMETER UpgradeFrom
+  An older installer of the same identity: installed first, then upgraded in place.
 .PARAMETER KeepRunningCheck
   Also start Relay.exe, then uninstall while it runs.
 .PARAMETER CheckNoDebugPort
@@ -20,14 +25,17 @@ param(
   [switch]$KeepRunningCheck,
   [switch]$ExpectBundledModel,
   [switch]$CheckNoDebugPort,
+  [string]$ProductName = 'Relay',
+  [string]$Identifier = 'app.relay.desktop',
+  [string]$UpgradeFrom,
   [int]$StepTimeoutSec = 180
 )
 $ErrorActionPreference = 'Stop'
-$installDir = Join-Path $env:LOCALAPPDATA 'Relay'
-$uninstKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Relay'
-$lnk = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Relay.lnk'
-$desktopLnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Relay.lnk'
-$dataDir = Join-Path $env:APPDATA 'app.relay.desktop'
+$installDir = Join-Path $env:LOCALAPPDATA $ProductName
+$uninstKey = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$ProductName"
+$lnk = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\$ProductName.lnk"
+$desktopLnk = Join-Path ([Environment]::GetFolderPath('Desktop')) "$ProductName.lnk"
+$dataDir = Join-Path $env:APPDATA $Identifier
 $failures = New-Object System.Collections.Generic.List[string]
 function Fail($m) { Write-Host "FAIL: $m"; $failures.Add($m) }
 function Step($name, [scriptblock]$body) {
@@ -64,7 +72,8 @@ function Wait-Gone([scriptblock]$StillThere, [int]$Seconds = 20) {
   }
   return -not (& $StillThere)
 }
-function Relay-Procs() { Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Name -in 'relay-desktop','relay-runtime' } }
+# Only processes of the installation under test: another Relay on this machine is not ours.
+function Relay-Procs() { Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Name -in 'relay-desktop','relay-runtime' -and $_.Path -and $_.Path.StartsWith($installDir + '\', [StringComparison]::OrdinalIgnoreCase) } }
 
 Write-Host "== precondition: remove any previous install"
 if (Test-Path $installDir) { $null = Uninstall; Remove-Item $installDir -Recurse -Force -ErrorAction SilentlyContinue }
@@ -73,12 +82,25 @@ Remove-Item $lnk -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force $dataDir | Out-Null
 Set-Content -Path (Join-Path $dataDir 'user-data-canary.txt') -Value 'must survive uninstall' -Encoding utf8
 
+if ($UpgradeFrom) {
+  Write-Host '== install the older version first'
+  $ec = Run-Proc $UpgradeFrom "/S /D=$installDir"
+  if ($ec -ne 0) { Fail "older install exit=$ec" }
+  $before = (Get-ItemProperty $uninstKey).DisplayVersion
+  Write-Host "installed version before upgrade: $before"
+}
+
 $t1 = Step 'install' { $script:ec = Run-Proc $Installer "/S /D=$installDir" }
 if ($ec -ne 0) { Fail "install exit=$ec" }
 if (-not (Test-Path (Join-Path $installDir 'relay-desktop.exe'))) { Fail 'relay-desktop.exe missing' }
 if (-not (Test-Path (Join-Path $installDir 'relay-runtime\relay-runtime.exe'))) { Fail 'relay-runtime.exe missing' }
 if (-not (Test-Path $uninstKey)) { Fail 'uninstall registry key missing after install' }
 if (-not (Test-Path $lnk)) { Fail 'Start Menu shortcut missing after install' }
+if (Test-Path $uninstKey) { Write-Host ("installed version: {0}" -f (Get-ItemProperty $uninstKey).DisplayVersion) }
+if ($UpgradeFrom) {
+  if ((Get-ItemProperty $uninstKey).DisplayVersion -eq $before) { Fail 'upgrade did not change the installed version' }
+  if (-not (Test-Path (Join-Path $dataDir 'user-data-canary.txt'))) { Fail 'upgrade deleted user data' }
+}
 $modelDir = Join-Path $installDir 'models\emotion\ser_v5_runtime'
 if ($ExpectBundledModel) {
   if (-not (Test-Path (Join-Path $modelDir 'models\model_emb_int8.onnx'))) { Fail 'bundled emotion model missing after install' }

@@ -7,5 +7,6 @@
     "http://tauri.localhost"
   ],
   "allow_live": false,
-  "emotion_dev_preview": false
+  "emotion_dev_preview": false,
+  "emotion_allowed": false
 }

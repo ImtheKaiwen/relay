@@ -57,9 +57,12 @@ Thumbs.db
 # Staged third-party model files and internal installers (never commit, never upload)
 apps/desktop/src-tauri/resources-staging/
 installers-internal/
+apps/desktop/dist-web/
+deploy/web/.env
 
 # 3D models: nothing is committed until its redistribution rights are verified
 *.glb
 *.gltf
 *.blend
 *.fbx
+dist-release/

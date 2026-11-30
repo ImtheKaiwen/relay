@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Protocol
 
 from relay_runtime.contracts.envelope import ErrorCode, LiveConsent
 from relay_runtime.providers.base import ProviderDescriptor, RealtimeProvider
@@ -33,6 +33,33 @@ from relay_runtime.providers.pricing import (
 )
 
 
+class LiveBudget(Protocol):
+    """How many paid sessions may still be started. The server shares one across runtimes."""
+
+    def limit(self) -> int: ...
+
+    def remaining(self) -> int: ...
+
+    def consume(self) -> None: ...
+
+
+class PerRunBudget:
+    """The desktop rule: a fixed number of paid sessions per application run."""
+
+    def __init__(self, limit: int) -> None:
+        self._limit = limit
+        self._started = 0
+
+    def limit(self) -> int:
+        return self._limit
+
+    def remaining(self) -> int:
+        return max(0, self._limit - self._started)
+
+    def consume(self) -> None:
+        self._started += 1
+
+
 @dataclass(frozen=True, slots=True)
 class Selection:
     provider: RealtimeProvider | None
@@ -49,17 +76,17 @@ class ProviderCatalog:
         allow_fake: bool = True,
         tool_schemas: Callable[[], Iterable[dict[str, Any]]] = lambda: (),
         max_live_sessions: int = MAX_LIVE_SESSIONS_PER_RUN,
+        budget: LiveBudget | None = None,
     ) -> None:
         self._allow_live = allow_live
         self._get_api_key = get_api_key
         self._allow_fake = allow_fake
         self._tool_schemas = tool_schemas
-        self._max_live = max_live_sessions
-        self._live_started = 0
+        self._budget = budget or PerRunBudget(max_live_sessions)
 
     @property
     def remaining_live_sessions(self) -> int:
-        return max(0, self._max_live - self._live_started)
+        return self._budget.remaining()
 
     def descriptors(self) -> tuple[ProviderDescriptor, ...]:
         return (FAKE_DESCRIPTOR, OPENAI_REALTIME_DESCRIPTOR, OPENAI_GPT_LIVE_DESCRIPTOR)
@@ -73,7 +100,9 @@ class ProviderCatalog:
             entry["selectable"] = selectable
             entry["unavailable_reason"] = reason
             entry["live_limits"] = (
-                live_limits(self.remaining_live_sessions) if descriptor.live else None
+                live_limits(self.remaining_live_sessions, self._budget.limit())
+                if descriptor.live
+                else None
             )
             entries.append(entry)
         return {"providers": entries, "pricing_catalog": None, "api_key_configured": has_key}
@@ -130,5 +159,5 @@ class ProviderCatalog:
         except ImportError:
             return Selection(None, ErrorCode.PROVIDER_UNAVAILABLE)
         # Budget is consumed when a paid session is constructed, success or not.
-        self._live_started += 1
+        self._budget.consume()
         return Selection(provider, None, max_duration_s=live_consent.max_duration_s)

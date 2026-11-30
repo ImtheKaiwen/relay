@@ -2,6 +2,16 @@
 
 **Relay / v0.2-draft / 2026-11-23 / statü: dağıtım tasarımı ve doğrulama planı**
 
+## 0. Güncel Windows dağıtımı (0.1.0-rc.1)
+
+Aşağıdaki bölümler tasarım tarihçesidir; uygulanan durum budur:
+
+- **Paket:** NSIS, kullanıcı başına kurulum (yönetici gerekmez), imzasız; `%LOCALAPPDATA%\Relay`. WebView2 yoksa Microsoft'tan indirilir.
+- **İçerik:** `relay-desktop.exe` (Tauri), `relay-runtime\` (PyInstaller onedir; Python, Gateway, Agent, ONNX Runtime dahil), `THIRD_PARTY_NOTICES.txt`. INTERNAL profilde ek olarak `models\emotion\ser_v5_runtime`.
+- **Süreç:** ana süreç sidecar'ı başlatır, kapanınca sonlandırır; tek örnek.
+- **Veri:** `%APPDATA%\app.relay.desktop` (görevler, tanılama); anahtar Kimlik Bilgisi Yöneticisi'nde. Güncelleme ve kaldırma kullanıcı verisini silmez.
+- **Profiller ve haklar:** [LICENSES_AND_NOTICES](LICENSES_AND_NOTICES.md). **Release:** [DEVELOPER_GUIDE](DEVELOPER_GUIDE.md).
+
 ## 1. Varsayılan kullanıcı deneyimi
 
 Kullanıcı bir Windows installer indirir, kurar, Relay'i açar ve OpenAI API anahtarını girer. Kullanıcıya Python, pip, Node, Rust veya Docker kurdurulmaz. Gerçek ses için internet ve OpenAI hesap erişimi gereklidir. Sandbox'a ihtiyaç duyan P2 araçları kurumsal politika izin veriyorsa ayrıca etkinleşir.

@@ -42,6 +42,15 @@ interface Pending {
   timer: ReturnType<typeof setTimeout>;
 }
 
+/** The desktop's loopback sidecar, or - in a browser - the backend that served this page. */
+export function isAllowedRuntimeUrl(url: string, page: { protocol: string; host: string } = window.location): boolean {
+  if (/^ws:\/\/127\.0\.0\.1:\d{1,5}\/$/.test(url)) return true;
+  const secure = page.protocol === "https:" ? "wss:" : "ws:";
+  // Plain ws only where the page itself is plain http, which the server allows for localhost.
+  if (page.protocol !== "https:" && !/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(page.host)) return false;
+  return url === `${secure}//${page.host}/relay/ws`;
+}
+
 export class RuntimeClient {
   private ws: WebSocket | null = null;
   private state: RuntimeClientState = "idle";
@@ -53,8 +62,8 @@ export class RuntimeClient {
   droppedAudioFrames = 0;
 
   constructor(private readonly options: RuntimeClientOptions) {
-    if (!/^ws:\/\/127\.0\.0\.1:\d{1,5}\/$/.test(options.url)) {
-      throw new Error("runtime URL must be ws://127.0.0.1:<port>/");
+    if (!isAllowedRuntimeUrl(options.url)) {
+      throw new Error("runtime URL must be the loopback sidecar or this page's own backend");
     }
   }
 

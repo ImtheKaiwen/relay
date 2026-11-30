@@ -7,6 +7,8 @@ interface Props {
   modelId: string;
   disabled: boolean;
   onStart: (consent: LiveConsent) => void;
+  /** The web backend counts paid sessions per day, the desktop app per run. */
+  daily?: boolean | undefined;
 }
 
 const DURATIONS = [15, 30, 60, 90, 120] as const;
@@ -25,7 +27,7 @@ function usd(value: number): string {
  * estimate only when the provider bills by duration, a hard duration limit and an
  * explicit acknowledgement. The estimate is never presented as a billing guarantee.
  */
-export function LiveTestConsent({ provider, modelId, disabled, onStart }: Props) {
+export function LiveTestConsent({ provider, modelId, disabled, onStart, daily = false }: Props) {
   const limits = provider.live_limits;
   const pricing = provider.pricing?.find((p) => p.model_id === modelId);
   const [seconds, setSeconds] = useState<number>(limits?.default_max_duration_s ?? 60);
@@ -114,7 +116,10 @@ export function LiveTestConsent({ provider, modelId, disabled, onStart }: Props)
       )}
       <p className="caption">{tr.liveTest.disclaimer(usd(limits.warn_threshold_usd))}</p>
       <p className="caption">
-        {tr.liveTest.remaining(limits.remaining_live_sessions, limits.max_live_sessions_per_run)}
+        {(daily ? tr.liveTest.remainingToday : tr.liveTest.remaining)(
+          limits.remaining_live_sessions,
+          limits.max_live_sessions_per_run,
+        )}
       </p>
 
       <label className="row caption" htmlFor={ackId}>
