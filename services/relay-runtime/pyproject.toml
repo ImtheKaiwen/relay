@@ -48,7 +48,7 @@ default-groups = ["dev", "emotion"]
 relay-runtime = "relay_runtime.__main__:main"
 
 [build-system]
-requires = ["hatchling==1.27.0"]
+requires = ["hatchling==1.33.0"]
 build-backend = "hatchling.build"
 
 [tool.hatch.metadata]
