@@ -10,7 +10,7 @@ interface Props {
   runtimeAvailable: boolean;
   /** Why the saved choice is unusable (see selectionIssue), if it is. */
   issue?: string | null;
-  onAddKey?: () => void;
+  onAddKey?: (() => void) | undefined;
   onRefresh?: () => void;
 }
 

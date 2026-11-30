@@ -97,14 +97,14 @@ GPT_LIVE_PRICING: Final[dict[str, ModelPricing]] = {
 }
 
 
-def live_limits(remaining_sessions: int) -> dict[str, Any]:
+def live_limits(remaining_sessions: int, limit: int = MAX_LIVE_SESSIONS_PER_RUN) -> dict[str, Any]:
     return {
         "notice_version": LIVE_NOTICE_VERSION,
         "default_max_duration_s": DEFAULT_LIVE_MAX_DURATION_S,
         "min_max_duration_s": MIN_LIVE_MAX_DURATION_S,
         "max_duration_s": HARD_LIVE_MAX_DURATION_S,
         "warn_threshold_usd": LIVE_WARN_THRESHOLD_USD,
-        "max_live_sessions_per_run": MAX_LIVE_SESSIONS_PER_RUN,
+        "max_live_sessions_per_run": limit,
         "remaining_live_sessions": max(0, remaining_sessions),
     }
 

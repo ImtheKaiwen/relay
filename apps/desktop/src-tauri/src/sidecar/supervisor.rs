@@ -34,6 +34,8 @@ pub struct SidecarLaunch {
     pub allowed_origins: Vec<String>,
     pub allow_live: bool,
     pub emotion_dev_preview: bool,
+    /// Deployment policy gate for emotion inference.
+    pub emotion_allowed: bool,
     /// Directory of the local emotion model (dev: RELAY_EMOTION_MODEL_DIR; packaged: bundle
     /// resource). The runtime verifies every file against reviewed hashes before using it.
     pub emotion_model_dir: Option<PathBuf>,
@@ -257,6 +259,7 @@ impl Supervisor {
             allowed_origins: &self.launch.allowed_origins,
             allow_live: self.launch.allow_live,
             emotion_dev_preview: self.launch.emotion_dev_preview,
+            emotion_allowed: self.launch.emotion_allowed,
             emotion_model_dir: emotion_model_dir.as_deref(),
             emotion_python: emotion_python.as_deref(),
         };
@@ -588,6 +591,7 @@ mod tests {
             allowed_origins: vec!["http://tauri.localhost".into()],
             allow_live: false,
             emotion_dev_preview: false,
+            emotion_allowed: false,
             emotion_model_dir: None,
             emotion_python: None,
         })
@@ -660,6 +664,7 @@ mod tests {
                 allowed_origins: vec!["http://tauri.localhost".into()],
                 allow_live: false,
                 emotion_dev_preview: false,
+                emotion_allowed: false,
                 emotion_model_dir: None,
                 emotion_python: None,
             },

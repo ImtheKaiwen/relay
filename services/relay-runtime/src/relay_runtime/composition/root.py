@@ -41,7 +41,7 @@ from relay_runtime.ipc.ws_server import UiConnection
 from relay_runtime.observability.diagnostics import Diagnostics
 from relay_runtime.observability.metrics import RuntimeMetrics
 from relay_runtime.observability.redaction import GLOBAL_SECRETS
-from relay_runtime.providers.catalog import ProviderCatalog
+from relay_runtime.providers.catalog import LiveBudget, ProviderCatalog
 from relay_runtime.storage.tasks_repository import TasksRepository
 from relay_runtime.vehicle.bridge import VehicleBridge
 from relay_runtime.voice.session import LiveSession
@@ -89,6 +89,10 @@ class RuntimeOptions:
     emotion_model_dir: Path | None = None
     emotion_python: str | None = None
     approval_ttl_s: float = 60.0
+    # Deployment policy gate for emotion inference (see emotion/engine.py).
+    emotion_allowed: bool = True
+    allow_fake: bool = True
+    live_budget: LiveBudget | None = None
 
 
 class RuntimeApp:
@@ -120,6 +124,8 @@ class RuntimeApp:
         )
         self.catalog = ProviderCatalog(
             allow_live=options.allow_live,
+            allow_fake=options.allow_fake,
+            budget=options.live_budget,
             get_api_key=self.secrets.openai_key,
             tool_schemas=self.tools.provider_tool_schemas,
         )
@@ -152,6 +158,7 @@ class RuntimeApp:
             source=source,  # type: ignore[arg-type]
             inference_timeout_s=infer_timeout_s,
             load_timeout_s=load_timeout_s,
+            allowed=options.emotion_allowed,
         )
         self.connection: UiConnection | None = None
         self.session: LiveSession | None = None

@@ -108,6 +108,7 @@ def test_real_model_produces_observations_over_the_real_ws(tmp_path: Path, froze
     proc = _spawn(tmp_path, frozen)
     bootstrap: dict[str, Any] = {
         "type": "bootstrap",
+        "emotion_allowed": True,
         "protocol": "relay-control/1",
         "ws_token": token,
         "data_dir": str(tmp_path / "data"),

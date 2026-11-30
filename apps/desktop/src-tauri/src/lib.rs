@@ -23,6 +23,13 @@ const RELEASE_ORIGINS: [&str; 3] = [
     "tauri://localhost",
 ];
 
+/// Deployment policy: emotion inference is off in shipped builds (workplace and education use
+/// is not permitted). Whoever operates this installation may enable it for permitted use by
+/// setting RELAY_EMOTION_ALLOWED=1 before starting the app.
+pub(crate) fn emotion_allowed() -> bool {
+    std::env::var("RELAY_EMOTION_ALLOWED").is_ok_and(|v| v == "1")
+}
+
 fn launch_config(data_dir: PathBuf) -> SidecarLaunch {
     let mut allowed_origins: Vec<String> =
         RELEASE_ORIGINS.iter().map(|s| (*s).to_owned()).collect();
@@ -54,6 +61,7 @@ fn launch_config(data_dir: PathBuf) -> SidecarLaunch {
             allowed_origins,
             allow_live,
             emotion_dev_preview,
+            emotion_allowed: emotion_allowed(),
             emotion_model_dir: std::env::var_os("RELAY_EMOTION_MODEL_DIR").map(PathBuf::from),
             emotion_python: std::env::var_os("RELAY_EMOTION_PYTHON").map(PathBuf::from),
         };
@@ -76,6 +84,7 @@ fn launch_config(data_dir: PathBuf) -> SidecarLaunch {
         allowed_origins,
         allow_live,
         emotion_dev_preview: false,
+        emotion_allowed: emotion_allowed(),
         // In-house/local testing: RELAY_EMOTION_MODEL_DIR may point at an external model folder.
         // The runtime still verifies every file against reviewed SHA-256 hashes before use, and
         // nothing is bundled or uploaded. Without it, the bundled resource folder (if any) is used.

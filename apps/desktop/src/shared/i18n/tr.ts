@@ -12,6 +12,21 @@ export const tr = {
     settings: "Ayarlar",
     close: "Kapat",
   },
+  web: {
+    title: "Relay'e giriş",
+    body: "Bu demo erişim koduyla açılır.",
+    code: "Erişim kodu",
+    submit: "Giriş yap",
+    signOut: "Oturumdan çık",
+    privacy:
+      "Mikrofon sesiniz, görüşme sırasında bu sunucu üzerinden OpenAI'ye iletilir. Ses ve konuşma metni kaydedilmez.",
+    keyNote: "OpenAI anahtarı sunucuda tutulur; tarayıcıya gönderilmez.",
+    errors: {
+      refused: "Erişim kodu kabul edilmedi.",
+      rate_limited: "Çok fazla deneme yapıldı. Bir dakika sonra yeniden deneyin.",
+      unreachable: "Sunucuya ulaşılamadı.",
+    },
+  },
   mock: {
     banner:
       "Önizleme modu: Tauri host ve yerel runtime bağlı değil. Görünen durumlar örnektir; hiçbir işlem gerçekleşmez.",
@@ -34,6 +49,8 @@ export const tr = {
       "Analiz bu bilgisayarda yapılır. Bu izin açıksa, tahmin kararlı olduğunda OpenAI'ye yalnız “daha sakin / anlayışlı / canlı konuş” türünden sabit bir not gider; skor, etiket veya ayrı bir ses kaydı gitmez. Deneyseldir: gerçek modelde sesin nasıl değiştiği henüz doğrulanmadı.",
     emotionPolicyNote:
       "Dikkat: OpenAI kullanım politikası, tıbbi veya güvenlik gerekçesi dışında iş ve eğitim ortamlarında duygu çıkarımını yasaklar. Bu ortamlarda açmayın.",
+    emotionPolicyOff:
+      "Bu kurulumda duygu analizi kapalıdır: iş ve eğitim ortamlarında duygu çıkarımına izin verilmez.",
     emotionLater: "Sonradan Ayarlar > Gizlilik ve Duygu Analizi'nden değiştirebilirsiniz.",
     finish: "Kuruluma geç",
   },
@@ -124,6 +141,8 @@ export const tr = {
     overThreshold: (limit: string) => `Tahmin ${limit} uyarı eşiğini aşıyor. Daha kısa süre seçin.`,
     disclaimer: (limit: string) =>
       `Uyarı eşiği ${limit}. Bu bir faturalandırma garantisi değildir: Relay yalnızca süre dolunca bağlantıyı kapatır; gerçek ücret OpenAI kullanım verisine göre belirlenir.`,
+    remainingToday: (left: number, max: number) =>
+      `Bugün kalan canlı oturum hakkı: ${String(left)}/${String(max)}. Başarısız denemeler de hak tüketir; otomatik yeniden deneme yoktur.`,
     remaining: (left: number, max: number) =>
       `Bu açılışta kalan canlı test hakkı: ${String(left)}/${String(max)}. Başarısız denemeler de hak tüketir; otomatik yeniden deneme yoktur.`,
     acknowledge: "Bu testin ücretli olduğunu ve maliyet sınırının yaklaşık olduğunu anladım.",
@@ -216,8 +235,8 @@ export const tr = {
       "vehicle.status": "Araç durumunu oku",
     } as Record<string, string>,
     resources: {
-      "tasks.add": "Bu bilgisayardaki görev listesi (yazma)",
-      "tasks.list": "Bu bilgisayardaki görev listesi (okuma)",
+      "tasks.add": "Relay görev listesi (yazma)",
+      "tasks.list": "Relay görev listesi (okuma)",
     } as Record<string, string>,
     note: "Bu izin yalnız bu istek için, bir kez geçerlidir. Yanıtlamazsanız veya Esc'e basarsanız işlem yapılmaz.",
     pending: "Karar gönderildi, sonuç bekleniyor…",

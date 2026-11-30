@@ -50,6 +50,7 @@ async def run(channel: ControlChannel) -> int:
             if bootstrap.emotion_model_dir
             else None,
             emotion_python=bootstrap.emotion_python,
+            emotion_allowed=bootstrap.emotion_allowed,
         )
     )
     server = RuntimeWsServer(

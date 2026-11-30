@@ -225,102 +225,136 @@ class RuntimeWsServer:
         connection = UiConnection(connection_id=f"conn-{self._counter}", ws=ws)
         previous, self._active = self._active, connection
         if previous is not None:
-            previous.closed = True
-            with contextlib.suppress(Exception):
-                await previous.ws.close(CLOSE_REPLACED, "replaced by newer connection")
-        writer = asyncio.create_task(self._writer(connection), name="relay-ws-writer")
+            await close_replaced(previous)
         try:
-            connection.send_event(
-                "auth.ok",
-                {"connection_id": connection.connection_id, "protocol_version": "1.0"},
+            await serve_connection(
+                connection,
+                self._handler,
+                command_rate=self._command_rate,
+                audio_rate=self._audio_rate,
             )
-            await self._handler.on_connected(connection)
-            await self._reader(connection)
         finally:
-            connection.closed = True
-            writer.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await writer
             if self._active is connection:
                 self._active = None
-            await self._handler.on_disconnected(connection)
 
-    async def _reader(self, connection: UiConnection) -> None:
-        commands = TokenBucket(*self._command_rate)
-        audio = TokenBucket(*self._audio_rate)
-        try:
-            async for message in connection.ws:
-                if connection.closed:
-                    return
-                if isinstance(message, bytes):
-                    if not audio.allow():
-                        continue  # audio flood: drop silently, bounded
-                    try:
-                        frame = decode_frame(message)
-                    except AudioFrameError:
-                        connection.send_event(
-                            "error.public", error_payload(ErrorCode.AUDIO_FORMAT_UNSUPPORTED)
-                        )
-                        continue
-                    self._handler.on_audio(connection, frame)
+
+async def close_replaced(previous: UiConnection) -> None:
+    previous.closed = True
+    with contextlib.suppress(Exception):
+        await previous.ws.close(CLOSE_REPLACED, "replaced by newer connection")
+
+
+async def serve_connection(
+    connection: UiConnection,
+    handler: CommandHandler,
+    *,
+    command_rate: tuple[float, float] = (30.0, 60.0),
+    audio_rate: tuple[float, float] = (100.0, 200.0),
+    on_activity: Callable[[], None] | None = None,
+) -> None:
+    """Run one already-authenticated connection until it closes (shared by both servers)."""
+    writer = asyncio.create_task(_writer(connection), name="relay-ws-writer")
+    try:
+        connection.send_event(
+            "auth.ok",
+            {"connection_id": connection.connection_id, "protocol_version": "1.0"},
+        )
+        await handler.on_connected(connection)
+        await _reader(connection, handler, command_rate, audio_rate, on_activity)
+    finally:
+        connection.closed = True
+        writer.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await writer
+        await handler.on_disconnected(connection)
+
+
+async def _reader(
+    connection: UiConnection,
+    handler: CommandHandler,
+    command_rate: tuple[float, float],
+    audio_rate: tuple[float, float],
+    on_activity: Callable[[], None] | None,
+) -> None:
+    commands = TokenBucket(*command_rate)
+    audio = TokenBucket(*audio_rate)
+    try:
+        async for message in connection.ws:
+            if connection.closed:
+                return
+            if on_activity is not None:
+                on_activity()
+            if isinstance(message, bytes):
+                if not audio.allow():
+                    continue  # audio flood: drop silently, bounded
+                try:
+                    frame = decode_frame(message)
+                except AudioFrameError:
+                    connection.send_event(
+                        "error.public", error_payload(ErrorCode.AUDIO_FORMAT_UNSUPPORTED)
+                    )
                     continue
-                if not commands.allow():
-                    connection.send_event("error.public", error_payload(ErrorCode.RATE_LIMITED))
-                    continue
-                await self._dispatch(connection, message)
-        except ConnectionClosed:
-            return
+                handler.on_audio(connection, frame)
+                continue
+            if not commands.allow():
+                connection.send_event("error.public", error_payload(ErrorCode.RATE_LIMITED))
+                continue
+            await _dispatch(connection, handler, message)
+    except ConnectionClosed:
+        return
 
-    async def _dispatch(self, connection: UiConnection, message: str) -> None:
-        try:
-            envelope, payload = parse_command(message)
-        except ContractError as error:
-            request_id = _best_effort_request_id(message)
-            connection.send_event(
-                "command.result",
-                {"request_id": request_id, "ok": False, "error_code": error.code.value},
-            )
-            return
-        if envelope.type == "auth":
-            connection.send_event(
-                "command.result",
-                {"request_id": envelope.request_id, "ok": True, "error_code": None},
-            )
-            return
-        try:
-            await self._handler.on_command(connection, envelope, payload)
-        except Exception:
-            logger.exception("command handler failed")
-            connection.send_event(
-                "command.result",
-                {
-                    "request_id": envelope.request_id,
-                    "ok": False,
-                    "error_code": ErrorCode.INTERNAL.value,
-                },
-            )
 
-    async def _writer(self, connection: UiConnection) -> None:
-        async def pump_json() -> None:
-            while True:
-                text = await connection.json_queue.get()
-                await connection.ws.send(text)
+async def _dispatch(connection: UiConnection, handler: CommandHandler, message: str) -> None:
+    try:
+        envelope, payload = parse_command(message)
+    except ContractError as error:
+        request_id = _best_effort_request_id(message)
+        connection.send_event(
+            "command.result",
+            {"request_id": request_id, "ok": False, "error_code": error.code.value},
+        )
+        return
+    if envelope.type == "auth":
+        connection.send_event(
+            "command.result",
+            {"request_id": envelope.request_id, "ok": True, "error_code": None},
+        )
+        return
+    try:
+        await handler.on_command(connection, envelope, payload)
+    except Exception:
+        logger.exception("command handler failed")
+        connection.send_event(
+            "command.result",
+            {
+                "request_id": envelope.request_id,
+                "ok": False,
+                "error_code": ErrorCode.INTERNAL.value,
+            },
+        )
 
-        async def pump_audio() -> None:
-            while True:
-                await connection.audio_ready.wait()
-                while connection.audio_queue:
-                    await connection.ws.send(connection.audio_queue.popleft())
-                connection.audio_ready.clear()
 
-        tasks = [asyncio.create_task(pump_json()), asyncio.create_task(pump_audio())]
-        try:
-            await asyncio.gather(*tasks)
-        except (ConnectionClosed, asyncio.CancelledError):
-            pass
-        finally:
-            for task in tasks:
-                task.cancel()
+async def _writer(connection: UiConnection) -> None:
+    async def pump_json() -> None:
+        while True:
+            text = await connection.json_queue.get()
+            await connection.ws.send(text)
+
+    async def pump_audio() -> None:
+        while True:
+            await connection.audio_ready.wait()
+            while connection.audio_queue:
+                await connection.ws.send(connection.audio_queue.popleft())
+            connection.audio_ready.clear()
+
+    tasks = [asyncio.create_task(pump_json()), asyncio.create_task(pump_audio())]
+    try:
+        await asyncio.gather(*tasks)
+    except (ConnectionClosed, asyncio.CancelledError):
+        pass
+    finally:
+        for task in tasks:
+            task.cancel()
 
 
 def _best_effort_request_id(message: str) -> str | None:

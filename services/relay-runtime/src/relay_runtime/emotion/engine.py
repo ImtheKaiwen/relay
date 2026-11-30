@@ -45,6 +45,7 @@ logger = logging.getLogger(__name__)
 
 # v2: the sharing consent became real (fixed speaking-style notes to OpenAI).
 CONSENT_VERSION: Final[str] = "emotion-consent-v2"
+POLICY_DISABLED: Final[str] = "DISABLED_BY_POLICY"
 _ACCEPTING: Final[frozenset[ModelState]] = frozenset({ModelState.READY, ModelState.DEGRADED})
 
 
@@ -144,6 +145,7 @@ class EmotionEngine:
         max_consecutive_failures: int = 3,
         ui_min_interval_s: float = 0.25,
         recovery_delays_s: tuple[float, ...] = (5.0, 15.0, 45.0),
+        allowed: bool = True,
     ) -> None:
         if queue_size < 1:
             raise ValueError("queue_size must be >= 1")
@@ -151,6 +153,9 @@ class EmotionEngine:
         self._publish = publish
         self._metrics = metrics or RuntimeMetrics()
         self._source: EmotionSource = source
+        # Deployment policy, above any user consent: inferring emotions is not permitted in
+        # workplace or education use (09 §8), so shipped builds start with it switched off.
+        self._allowed = allowed
         self._queue: deque[tuple[int, AudioWindow]] = deque(maxlen=queue_size)
         self._wakeup = asyncio.Event()
         self._timeout = inference_timeout_s
@@ -208,8 +213,8 @@ class EmotionEngine:
             "source": self._source if self._mode is not EmotionMode.OFF else None,
             "model_id": manifest.model_id if manifest else None,
             "model_version": manifest.version if manifest else None,
-            "adaptive_available": True,
-            "adaptive_blocked_reason": None,
+            "adaptive_available": self._allowed,
+            "adaptive_blocked_reason": None if self._allowed else POLICY_DISABLED,
             "queue_capacity": self._queue.maxlen,
         }
 
@@ -224,6 +229,8 @@ class EmotionEngine:
         if request.mode is EmotionMode.OFF:
             await self._stop(reason=None)
             return ModeResult(True, self._mode)
+        if not self._allowed:
+            return ModeResult(False, self._mode, ErrorCode.EMOTION_MODE_BLOCKED, POLICY_DISABLED)
         consented = request.consent_version == CONSENT_VERSION and request.local_analysis_consent
         if request.mode is EmotionMode.ADAPTIVE:
             consented = consented and request.share_with_provider_consent

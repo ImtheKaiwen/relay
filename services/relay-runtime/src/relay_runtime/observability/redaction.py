@@ -29,18 +29,24 @@ class SecretRegistry:
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self._secrets: set[str] = set()
+        # Counted: the web server hands the same key to several runtimes, and one of them
+        # going away must not stop the others' redaction.
+        self._secrets: dict[str, int] = {}
 
     def register(self, secret: str) -> None:
         if len(secret) < 6:
             # Very short values would redact ordinary words; refuse silently.
             return
         with self._lock:
-            self._secrets.add(secret)
+            self._secrets[secret] = self._secrets.get(secret, 0) + 1
 
     def unregister(self, secret: str) -> None:
         with self._lock:
-            self._secrets.discard(secret)
+            left = self._secrets.get(secret, 0) - 1
+            if left > 0:
+                self._secrets[secret] = left
+            else:
+                self._secrets.pop(secret, None)
 
     def redact(self, text: str) -> str:
         with self._lock:

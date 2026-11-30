@@ -19,6 +19,8 @@ pub struct AppState {
 pub struct AppInfo {
     version: &'static str,
     host: &'static str,
+    #[serde(rename = "emotionAllowed")]
+    emotion_allowed: bool,
 }
 
 #[derive(Serialize)]
@@ -79,6 +81,7 @@ pub fn app_info() -> AppInfo {
     AppInfo {
         version: env!("CARGO_PKG_VERSION"),
         host: "tauri",
+        emotion_allowed: crate::emotion_allowed(),
     }
 }
 

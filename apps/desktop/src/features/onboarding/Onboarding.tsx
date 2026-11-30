@@ -8,6 +8,8 @@ import type { EmotionConsentValue } from "../emotion/mode";
 interface Props {
   /** null: the consent step was skipped, so it is still to be asked. */
   onFinish: (consent: EmotionConsentValue | null) => void;
+  /** False when this installation does not offer emotion analysis: no consent step. */
+  offerEmotion?: boolean;
 }
 
 const STEP_ICONS = [Mic, ListChecks, Waypoints, ShieldCheck] as const;
@@ -19,10 +21,11 @@ const INTRO = [
 ] as const;
 
 /** Welcome -> capabilities -> technology -> emotion consent (S1, S1.5). */
-export function Onboarding({ onFinish }: Props) {
+export function Onboarding({ onFinish, offerEmotion = true }: Props) {
   const [step, setStep] = useState(0);
   const [consent, setConsent] = useState<EmotionConsentValue>({ localAnalysis: false, share: false });
-  const total = INTRO.length + 1;
+  const total = INTRO.length + (offerEmotion ? 1 : 0);
+  const last = step === total - 1;
   const intro = INTRO[step];
   const Icon = STEP_ICONS[step] ?? Mic;
 
@@ -77,11 +80,11 @@ export function Onboarding({ onFinish }: Props) {
               size="lg"
               className="onboarding-next"
               onClick={() => {
-                if (intro) setStep((s) => s + 1);
-                else onFinish(consent);
+                if (!last) setStep((s) => s + 1);
+                else onFinish(offerEmotion ? consent : null);
               }}
             >
-              {intro ? tr.common.next : tr.onboarding.finish}
+              {last ? tr.onboarding.finish : tr.common.next}
             </Button>
           </div>
         </div>

@@ -221,9 +221,13 @@ export function Shell({ host, runtime, prefs, updatePrefs, route, setRoute }: Pr
           selected={prefs.model}
           runtimeAvailable={connectionOpen}
           issue={issue}
-          onAddKey={() => {
-            setRoute("apiKey");
-          }}
+          onAddKey={
+            host.kind === "web"
+              ? undefined
+              : () => {
+                  setRoute("apiKey");
+                }
+          }
           onRefresh={refreshCatalog}
           onSelect={(choice) => {
             updatePrefs({ model: choice, onboardingCompleted: true });
@@ -279,6 +283,7 @@ export function Shell({ host, runtime, prefs, updatePrefs, route, setRoute }: Pr
               provider={session.catalogEntry}
               modelId={prefs.model.modelId}
               disabled={session.busy || !connectionOpen}
+              daily={host.kind === "web"}
               onStart={(value) => void session.start(value)}
             />
           )}
@@ -329,7 +334,7 @@ export function Shell({ host, runtime, prefs, updatePrefs, route, setRoute }: Pr
       }
     >
       {recovery}
-      {prefs.onboardingCompleted && !prefs.emotionAsked && connectionOpen && (
+      {prefs.onboardingCompleted && !prefs.emotionAsked && connectionOpen && state.emotionStatus?.adaptive_available && (
         <EmotionAskDialog initial={consentFor(prefs.emotionMode)} onAnswer={answerEmotion} />
       )}
       <WorkspacePages page={page} render={pages} override={sub} />

@@ -70,7 +70,7 @@ export function useRuntime(host: DesktopHostClient) {
         return;
       }
       const client = new RuntimeClient({
-        url: `ws://127.0.0.1:${connection.port}/`,
+        url: connection.url ?? `ws://127.0.0.1:${connection.port}/`,
         token: connection.token,
         onEvent: (event) => {
           // Handled at once, not through rendering: it needs an answer.
@@ -80,7 +80,10 @@ export function useRuntime(host: DesktopHostClient) {
         onAudio: (frame) => audioHandlerRef.current?.(frame),
         onState: (clientState) => {
           if (cancelled()) return;
-          if (clientState === "auth_failed") dispatch({ type: "connection", state: "auth_failed" });
+          if (clientState === "auth_failed") {
+            dispatch({ type: "connection", state: "auth_failed" });
+            host.sessionLost?.();
+          }
           if (clientState === "closed" && clientRef.current === client) {
             clientRef.current = null;
             dispatch({ type: "connection", state: "disconnected" });

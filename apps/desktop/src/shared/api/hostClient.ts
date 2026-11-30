@@ -17,6 +17,8 @@ export interface RuntimeStatus {
 export interface RuntimeConnection {
   port: number;
   token: string;
+  /** Web build only: the same-origin socket of the backend. */
+  url?: string;
 }
 
 /** Vault state and runtime state are separate: stored never implies active. */
@@ -41,11 +43,17 @@ export interface EmotionConfigView {
 
 export interface AppInfo {
   version: string;
-  host: "tauri" | "mock";
+  host: "tauri" | "mock" | "web";
+  /** Deployment policy: emotion inference may be offered at all. */
+  emotionAllowed?: boolean;
 }
 
 export interface DesktopHostClient {
-  readonly kind: "tauri" | "mock";
+  readonly kind: "tauri" | "mock" | "web";
+  /** Web build: the backend no longer accepts this sign-in. */
+  sessionLost?(): void;
+  /** Web build: end this sign-in. */
+  signOut?(): void;
   appInfo(): Promise<AppInfo>;
   runtimeStatus(): Promise<RuntimeStatus>;
   runtimeConnection(): Promise<RuntimeConnection | null>;
@@ -141,7 +149,7 @@ export class MockHostClient implements DesktopHostClient {
   }
 
   appInfo(): Promise<AppInfo> {
-    return Promise.resolve({ version: "0.1.0-dev.0", host: "mock" });
+    return Promise.resolve({ version: "0.1.0-dev.0", host: "mock", emotionAllowed: true });
   }
   runtimeStatus(): Promise<RuntimeStatus> {
     return Promise.resolve({ state: "stopped", restarts: 0, last_error_code: "MOCK_HOST" });

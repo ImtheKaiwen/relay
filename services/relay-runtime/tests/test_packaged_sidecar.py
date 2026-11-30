@@ -68,6 +68,7 @@ def _recv(proc: subprocess.Popen[bytes]) -> dict[str, Any]:
 def _bootstrap(tmp_path: Path, token: str) -> dict[str, Any]:
     return {
         "type": "bootstrap",
+        "emotion_allowed": True,
         "protocol": "relay-control/1",
         "ws_token": token,
         "data_dir": str(tmp_path / "data"),
