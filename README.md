@@ -4,6 +4,8 @@ Türkçe konuşan, onay kontrollü bir sesli asistan; ekrandaki 3D araç **benze
 
 **Sürüm:** 0.1.0-rc.1 (release candidate; yayımlanmış kararlı sürüm yok) · **Güncel durum ve dağıtım engelleri:** [documents/CURRENT_STATE.md](documents/CURRENT_STATE.md)
 
+**Geliştirme sona erdi (2026-11-30).** Sürüm donduruldu: yeni özellik ve test planlanmıyor; yalnız proje sahibinin açıkça onayladığı yayınlama işlemleri yapılır. Yayımlanmış release yoktur, PR zinciri birleştirilmemiştir ve doğrulanmamış noktalar vardır ([CURRENT_STATE](documents/CURRENT_STATE.md), [kapanış raporu](documents/WP06_FINAL_RELEASE_AND_DEPLOYMENT_REPORT.md#proje-kapanışı-2026-11-30)).
+
 > Gerçek araç, CAN, OBD veya donanım bağlantısı yoktur. Renault markası ve verisi kullanılmaz.
 
 ## Hızlı başlangıç

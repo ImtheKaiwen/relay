@@ -5,7 +5,7 @@
 
 ## Kapanış (WP-06, 2026-11-30)
 
-Yeni özellik planlanmıyor. Açık maddeler doğrulama ve haklarla ilgilidir: [CURRENT_STATE](CURRENT_STATE.md). Aşağısı tarihçedir.
+**Geliştirme sona erdi; sürüm donduruldu.** Planlanan geliştirme veya test yoktur; yalnız açıkça onaylanan yayınlama işlemleri yapılır. Tamamlananlar ve doğrulanmayanlar: [CURRENT_STATE](CURRENT_STATE.md). Aşağıdaki aşamalar ve `TODO` / `BLOCKED` etiketleri tarihçedir; yapılmış sayılmaz.
 
 ## 0. Gerçek ilerleme durumu (WP-01, 2026-11-23)
 

@@ -1,6 +1,6 @@
 # WP-06 — Final release ve web dağıtımı
 
-**Güncel karar ve durum için en alttaki [WP-06-R1](#wp-06-r1--public-depo-otomatik-doğrulama-2026-11-30) bölümüne bakın.**
+**Güncel durum için en alttaki [Proje kapanışı](#proje-kapanışı-2026-11-30) bölümüne bakın.** Önceki bölümler tarihçedir.
 
 **Tarih:** 2026-11-30 · **Branch:** `feat/wp06-release` (PR #40'ın branch'i üzerine) · **Sürüm:** 0.1.0-rc.1
 
@@ -235,3 +235,40 @@ Yayımlanmış gateway sürümü (0.1.0b2) gereken kanalları içermiyor. Relay 
 3. **CarConcept indirme:** KhronosGroup/glTF-Sample-Assets, ≈10 MB.
 4. **Birleştirme ve release onayı** (kontroller geçtikten sonra, topluca): gateway #84 + gateway ön sürümü; relay #33 → #34 → #35 → #36 → #37 → #40 → #41 sırayla; ardından `v0.1.0-rc.1` taslak prerelease.
 5. **Elle kalan:** fiziksel mikrofon/hoparlörle bir kısa görüşme (isteğe bağlı: temiz bir Windows'ta installer).
+
+---
+
+# Proje kapanışı (2026-11-30)
+
+Geliştirme sona erdi; Relay 0.1.0-rc.1 donduruldu. Kapanışta yeni test, derleme, ücretli çağrı, merge, release veya görünürlük değişikliği yapılmadı. Yalnız belgeler güncellendi; mevcut paket özetleri ve GitHub durumu okundu.
+
+## Tamamlanan
+
+Sesli ve yazılı oturum (GPT-Live, GPT-Realtime), transkript, onaylı görevler, 3D araç benzetimi (sesli ve elle), Windows installer, çok kullanıcılı web sürümü ve Docker Compose, duygu analizi (dağıtımda kapalı). Gerçek mikrofonla sesli araç kontrolü ve görsel tasarım kullanıcı tarafından doğrulandı.
+
+## Doğrulanmadan kapanan noktalar
+
+Gerçek sağlayıcıyla otomatik test; web'de gerçek OpenAI oturumu ve fiziksel mikrofon; gerçek mikrofonla duygu analizi; temiz Windows kurulumu; güncel installer dosyasının kurulum testi; GitHub CI, Security ve Release.
+
+## Paketler
+
+Güncel: `dist-release\Relay_0.1.0-rc.1_x64-setup.exe`, 33.682.505 B, SHA-256 `3ad860b56468afcb6231f4288111ee3bd5c17f640d0c18c4336b6efe47ff8bd6` (kapanışta dosyadan yeniden hesaplandı, eşleşiyor). Araç modeli içermez. `installers-internal\` altındaki dört paket eskidir ve kullanılmamalıdır; silinmedi.
+
+## PR zinciri ve birleştirme sırası
+
+1. kaiwen-gateway #84: taslak, çakışmasız, kendi CI'ı geçti. Relay `52d8f5de` commit'ine pinli; commit'in erişilebilir kalması için merge commit ile birleştirin veya branch'i silmeyin.
+2. relay #33 → #34 → #35 → #36 → #37 → #40 → #41: hepsi taslak ve çakışmasız; relay kontrolleri başlayamadığı için başarısız görünür. Her birleştirmeden sonra sıradaki PR'ın tabanı `main` yapılır; merge commit önerilir.
+
+Dependabot PR'ları zincirin parçası değildir ve incelenmedi.
+
+## Public / private etkisi
+
+| | Private kalırsa | Public olursa |
+|---|---|---|
+| CI / Security / Release | GitHub ödeme veya harcama limiti düzeltilmeden çalışmaz | standart runner'larda ücretsiz çalışması beklenir (denenmedi) |
+| Görünen | yalnız yetkili kişiler görür | tüm geçmiş, e-posta, Renault ifadeleri, model hazırlayanın adı, PR metinleri, loglar |
+| Ön koşul | ödeme düzeltmesi | yayımlama yetkisi, içerik ve lisans kararları (R1.1) |
+
+## GitHub release için kalanlar
+
+CI engelinin kaldırılması → PR #41 kontrollerinin geçmesi → yukarıdaki sırayla birleştirme → `main` üzerinde `v0.1.0-rc.1` etiketi (release workflow'u taslak prerelease üretir) → taslağın incelenip yayımlanması. Gateway'in yayımlanmış bir sürümüne geçilmezse kaynak commit pini sürer. Her adım ayrı onay ister.

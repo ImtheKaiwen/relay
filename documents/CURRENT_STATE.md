@@ -2,6 +2,8 @@
 
 **Sürüm:** 0.1.0-rc.1 · **Tarih:** 2026-11-30 · Ayrıntılı kanıt: [WP-06 raporu](WP06_FINAL_RELEASE_AND_DEPLOYMENT_REPORT.md)
 
+**Proje durumu: geliştirme sona erdi, sürüm donduruldu.** Yeni özellik, test veya yeniden derleme planlanmıyor. Kod `feat/wp06-release` branch'indedir (PR #41); `main`'de henüz yoktur. Aşağıdaki doğrulanmamış maddeler kapanışta açık kalmıştır.
+
 ## Çalışan özellikler
 
 Sesli ve yazılı oturum; GPT-Live ve GPT-Realtime (kullanıcının veya sunucunun anahtarıyla, her ücretli oturum için onay ve süre sınırıyla); canlı transkript; görev ekleme/listeleme (ekleme onay ister); 3D araç benzetimi (sesli ve elle); ücretsiz test sağlayıcısı; Windows kurulum paketi; çok kullanıcılı web arka ucu; yerel duygu analizi (dağıtılan sürümlerde **kapalı ve açılamaz**).
@@ -22,9 +24,19 @@ Docker Compose yığını (HTTPS/WSS, yalıtım, yeniden başlatma; yerel kontey
 
 - Gerçek mikrofonla duygu analizi ve duyguya göre sesli yanıt uyarlaması.
 - Web sürümünde gerçek OpenAI oturumu ve gerçek tarayıcı mikrofonu.
-- Gerçek sağlayıcıyla otomatik test paketi (hazır; bütçe onayı bekliyor).
+- Gerçek sağlayıcıyla otomatik test paketi (betik hazır; **hiç çalıştırılmadı**).
+- Güncel dağıtılabilir installer dosyasının kurulum testi (test aynı sürümün önceki derlemesiyle yapıldı).
 - Python/geliştirici aracı kurulu olmayan temiz Windows'ta kurulum.
 - GitHub Actions (CI, Security, Release): ödeme engeli yüzünden başlamıyor.
+
+## Teslim edilen paketler
+
+| Paket | Boyut | SHA-256 | Durum |
+|---|---|---|---|
+| `dist-release\Relay_0.1.0-rc.1_x64-setup.exe` | 33.682.505 B | `3ad860b56468afcb6231f4288111ee3bd5c17f640d0c18c4336b6efe47ff8bd6` | **güncel**; araç modeli içermez, 3D yerine çizim gösterir |
+| `installers-internal\` altındaki 4 exe | ≈94–95 MB | — | **eski; kullanılmamalı** (duygu modeli taşır, güncel duygu kısıtından önce derlendi) |
+
+İki klasör de git dışındadır; dosyalar yalnız bu bilgisayardadır. Yerel araç modeli (hakları doğrulanmadı) yalnız bu bilgisayarda kullanılır; hiçbir pakete girmez.
 
 ## Bilinen sınırlamalar
 

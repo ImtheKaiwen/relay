@@ -4,6 +4,8 @@ Aynı Relay arayüzü tarayıcıda; arka uçta her kullanıcıya ayrı oturum, g
 
 > **Durum:** Compose yığını yerelde gerçek konteynerlerde doğrulandı (sahte sağlayıcı): `scripts/web/stack_test.py` 18/18, sentetik Türkçe konuşmayla tarayıcı testi (`scripts/web/voice_acceptance.py`). Gerçek OpenAI oturumu ve fiziksel tarayıcı mikrofonu denenmedi. İnternete açmadan önce bkz. [CURRENT_STATE](../../documents/CURRENT_STATE.md).
 
+> Geliştirme kapandı (2026-11-30). Web kodu henüz `main`'de değil: `feat/wp06-release` branch'ini kullanın. Komutlar depo kökünde çalıştırılır; başlatmadan önce `deploy/web/.env` içinde `RELAY_WEB_USERS` doldurulmalıdır (örn. `demo:<16+ karakterlik rastgele kod>`).
+
 ## Servisler
 
 | Servis | Görev |
@@ -51,13 +53,13 @@ Her ücretli oturum ayrıca arayüzde süre (≤120 sn) ve maliyet onayı ister.
 ## VPS'e kurulum (henüz yapılmadı; kılavuz)
 
 1. 64 bit Linux VPS, Docker Engine + Compose eklentisi; alan adının A/AAAA kaydı VPS'e.
-2. Depoyu VPS'e alın (özel depo: salt okunur deploy anahtarı). `deploy/web/.env`:
+2. Depoyu VPS'e alın (özel depo: salt okunur deploy anahtarı); PR'lar birleşene kadar `git clone -b feat/wp06-release ...`. `deploy/web/.env`:
    `RELAY_SITE=relay.ornek.com`, `RELAY_TLS=<e-posta>`, `RELAY_BIND=0.0.0.0`, `RELAY_HTTPS_PORT=443`,
    `RELAY_WEB_PUBLIC_ORIGIN=https://relay.ornek.com`, güçlü erişim kodları. `chmod 600 deploy/web/.env`.
 3. Güvenlik duvarında yalnız 443 (ve SSH) açık; sertifika için gerekirse 80.
 4. `docker compose -f deploy/web/compose.yaml up -d --build`, sonra `https://relay.ornek.com/healthz`.
 5. OpenAI projesinde harcama sınırı tanımlayın; Relay'in sınırları fatura garantisi değildir.
-6. Güncelleme: yeni etiketi alın, aynı komutu çalıştırın. Yedek: `relay-data` volume'ü (görevler ve günlük sayaç).
+6. Güncelleme: yayımlanmış etiket yoktur; yayımlanırsa o etiketi alın ve aynı komutu çalıştırın. Yedek: `relay-data` volume'ü (görevler ve günlük sayaç).
 
 ## Kaynak ihtiyacı
 

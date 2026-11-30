@@ -6,6 +6,8 @@ Henüz yayınlanmış bir sürüm yoktur; doğrulanmamış bir release oluşturu
 
 ## [Unreleased]
 
+Geliştirme 2026-11-30'da sona erdi; sürüm donduruldu. Yeni özellik planlanmıyor. 0.1.0-rc.1 için etiket veya GitHub release oluşturulmadı.
+
 ## [0.1.0-rc.1] - 2026-11-30
 
 İlk release candidate. Kararlı sürüm değildir; bilinen engeller: `documents/CURRENT_STATE.md`.
@@ -18,11 +20,11 @@ Henüz yayınlanmış bir sürüm yoktur; doğrulanmamış bir release oluşturu
 - Uygulama içi simgeyle tutarlı Windows simgesi.
 
 ### Değişti
-- Duygu analizi kurulum politikasıyla kapalı gelir (`RELAY_EMOTION_ALLOWED=1` ile yalnız izinli kullanımda açılır).
+- Duygu analizi dağıtılan derlemelerde ve web'de kapalıdır ve açılamaz; yalnız `emotion-lab` laboratuvar derlemesi açabilir.
 - Görsel son düzenlemeler (WP-05F).
 
 ### Bilinen sınırlar
-- Installer imzasızdır. Docker imajları ve GitHub otomasyonu henüz doğrulanmadı. Paketlerde araç modeli ve duygu modeli yoktur.
+- Installer imzasızdır. Docker yığını yalnız yerelde ve sahte sağlayıcıyla doğrulandı. GitHub otomasyonu hiç çalışmadı. Gerçek sağlayıcı otomatik testi, web'de fiziksel mikrofon ve temiz Windows kurulumu denenmedi. Paketlerde araç modeli ve duygu modeli yoktur.
 
 ## Önceki geliştirme (sürümlenmemiş)
 
