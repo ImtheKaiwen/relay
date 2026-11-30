@@ -150,7 +150,7 @@ jobs:
           "name=$($f.Name)" >> $env:GITHUB_OUTPUT
           "sha256=$hash" >> $env:GITHUB_OUTPUT
           "size=$($f.Length)" >> $env:GITHUB_OUTPUT
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         id: upload
         # Build and smoke test are decided above. A rejected upload (e.g. account-level artifact
         # storage quota, seen on PR #23) must not hide or fake a successful build: the next step
