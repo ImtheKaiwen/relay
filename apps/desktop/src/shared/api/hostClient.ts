@@ -149,7 +149,7 @@ export class MockHostClient implements DesktopHostClient {
   }
 
   appInfo(): Promise<AppInfo> {
-    return Promise.resolve({ version: "0.1.0-dev.0", host: "mock", emotionAllowed: true });
+    return Promise.resolve({ version: "0.1.0-rc.1", host: "mock", emotionAllowed: true });
   }
   runtimeStatus(): Promise<RuntimeStatus> {
     return Promise.resolve({ state: "stopped", restarts: 0, last_error_code: "MOCK_HOST" });

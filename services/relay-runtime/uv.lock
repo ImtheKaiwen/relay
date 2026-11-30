@@ -662,7 +662,7 @@ wheels = [
 
 [[package]]
 name = "relay-runtime"
-version = "0.1.0.dev0"
+version = "0.1.0rc1"
 source = { editable = "." }
 default-groups = ["dev", "emotion"]
 dependencies = [

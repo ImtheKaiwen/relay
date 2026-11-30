@@ -2,6 +2,8 @@
 
 **Relay / 2026-11-24 / WP-04 kapanışı.** Bu rehber, testleri **sizin** başlatmanız içindir. Otomasyon gerçek mikrofon iznini vermez, ücretli OpenAI çağrısı yapmaz. Bu testlerin sonuçları şu an `NOT_TESTED` / `NOT_VERIFIED`'dir.
 
+> Duygu bölümü yalnız politikaya uygun (iş/eğitim dışı) kullanımda ve uygulama `RELAY_EMOTION_ALLOWED=1` ile başlatıldığında geçerlidir.
+
 ## 0. Hazırlık (1 dk)
 1. Kulaklık takın (hoparlör sesi mikrofona geri dönüp konuşmayı keser).
 2. Relay'i açın (Başlat menüsü → Relay). İlk açılışta tanıtımı geçin.

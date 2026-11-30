@@ -3,6 +3,10 @@
 **Relay / v0.2-draft / 2026-11-23 / statü: plan + gerçek ilerleme kaydı (§0, WP-01 sonrası)**
 
 
+## Kapanış (WP-06, 2026-11-30)
+
+Yeni özellik planlanmıyor. Açık maddeler doğrulama ve haklarla ilgilidir: [CURRENT_STATE](CURRENT_STATE.md). Aşağısı tarihçedir.
+
 ## 0. Gerçek ilerleme durumu (WP-01, 2026-11-23)
 
 Kanıt: `CHANGES.md` WP-01 bölümü ve `documents/10_INTEGRATION_CAPABILITY_MATRIX.md`. Etiketler: `DONE` (test kanıtlı), `PARTIAL`, `BLOCKED`, `TODO`.

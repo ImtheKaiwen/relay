@@ -65,3 +65,4 @@ deploy/web/.env
 *.gltf
 *.blend
 *.fbx
+dist-release/

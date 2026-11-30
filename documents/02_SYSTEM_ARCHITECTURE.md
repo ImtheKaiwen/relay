@@ -300,3 +300,14 @@ OpenAI (wss) ⇄ Gateway OpenAIRealtimeMediaAdapter ─┬─ media: AIRealtimeM
 ## WP-05D.3 eki: sesli araç kontrolü
 
 `provider → kaiwen-agent (vehicle.control) → VehicleBridge → vehicle.command → useVehicleCommands → VehicleController → 3D sahne → vehicle.result → tool sonucu → provider`. Aracın tek yetkili durumu UI'daki `VehicleController`'dır (elle panel de onu kullanır); runtime durum tutmaz. UI tarafındaki yanıtlayıcı (`packages/vehicle/src/remote.ts`) platform bağımsızdır. Ayrıntı: `WP05D3_VOICE_VEHICLE_CONTROL_REPORT.md`.
+
+## Web dağıtımı (WP-06)
+
+```
+tarayıcı ──HTTPS/WSS── Caddy (TLS) ── relay_runtime.web (tek süreç)
+                                        ├─ giriş: erişim kodu → kısa ömürlü belirteç
+                                        └─ bağlı her kullanıcıya ayrı RuntimeApp
+                                             (kendi veritabanı, onayları, araçları, araç köprüsü, ses oturumu)
+```
+
+Arayüz masaüstüyle aynı kaynaktan derlenir (`vite --mode web`); fark yalnız `WebHostClient`'tır (anahtar ekranı yok, belirteç sekmede). Protokol masaüstü protokolüdür. Paylaşılan tek şeyler sunucu anahtarı ve günlük ücretli oturum defteridir. Kapsam dışı: yatay ölçekleme, kurumsal kimlik, web'de duygu analizi (`emotion` servisi isteğe bağlı ve arka uca bağlı değildir).

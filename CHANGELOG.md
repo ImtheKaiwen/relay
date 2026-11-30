@@ -6,6 +6,26 @@ Henüz yayınlanmış bir sürüm yoktur; doğrulanmamış bir release oluşturu
 
 ## [Unreleased]
 
+## [0.1.0-rc.1] - 2026-11-30
+
+İlk release candidate. Kararlı sürüm değildir; bilinen engeller: `documents/CURRENT_STATE.md`.
+
+### Eklendi
+- Ekrandaki 3D araç benzetimi; sesli (GPT-Live, GPT-Realtime) ve elle kontrol.
+- Çok kullanıcılı web sürümü: erişim kodu, kullanıcı başına yalıtılmış veri ve oturum, günlük ücretli oturum sınırı, TLS vekili ile Docker Compose.
+- Yerel duygu analizi ve deneysel konuşma tarzı uyarlaması (varsayılan kapalı).
+- Dağıtım profilleri, üçüncü taraf bildirimleri, installer içerik denetimi, release otomasyonu.
+- Uygulama içi simgeyle tutarlı Windows simgesi.
+
+### Değişti
+- Duygu analizi kurulum politikasıyla kapalı gelir (`RELAY_EMOTION_ALLOWED=1` ile yalnız izinli kullanımda açılır).
+- Görsel son düzenlemeler (WP-05F).
+
+### Bilinen sınırlar
+- Installer imzasızdır. Docker imajları ve GitHub otomasyonu henüz doğrulanmadı. Paketlerde araç modeli ve duygu modeli yoktur.
+
+## Önceki geliştirme (sürümlenmemiş)
+
 ### Added
 - Relay masaüstü uygulaması iskeleti: splash, tanıtım, API anahtarı, model seçimi, canlı oturum, izin kartı, ayarlar ve hata kurtarma ekranları (açık/koyu/sistem tema).
 - API anahtarının Windows Kimlik Bilgisi Yöneticisi'nde saklanması; anahtar arayüze geri gönderilmez.
