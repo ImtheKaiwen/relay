@@ -8,13 +8,15 @@ COPY packages packages
 RUN pnpm install --frozen-lockfile --filter "@relay/desktop..." \
  && pnpm --filter @relay/desktop build:web-app
 
-FROM ghcr.io/astral-sh/uv:0.13.7-python3.11-bookworm-slim AS runtime-deps
+FROM python:3.11-slim-bookworm AS runtime-deps
 # git: the Gateway dependency is pinned to a commit of its public repository.
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
- && rm -rf /var/lib/apt/lists/*
+ && rm -rf /var/lib/apt/lists/* \
+ && pip install --no-cache-dir "uv==0.13.7"
 WORKDIR /app
 COPY services/relay-runtime/pyproject.toml services/relay-runtime/uv.lock services/relay-runtime/README.md ./
-RUN uv sync --locked --no-dev --no-install-project
+# No default groups: the emotion libraries do not belong in the web image.
+RUN uv sync --locked --no-default-groups --no-install-project
 
 FROM python:3.11-slim-bookworm
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/app/src \

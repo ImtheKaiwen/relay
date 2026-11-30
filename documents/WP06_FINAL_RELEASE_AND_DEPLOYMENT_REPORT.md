@@ -1,5 +1,7 @@
 # WP-06 — Final release ve web dağıtımı
 
+**Güncel karar ve durum için en alttaki [WP-06-R1](#wp-06-r1--public-depo-otomatik-doğrulama-2026-11-30) bölümüne bakın.**
+
 **Tarih:** 2026-11-30 · **Branch:** `feat/wp06-release` (PR #40'ın branch'i üzerine) · **Sürüm:** 0.1.0-rc.1
 
 ## 0. Karar
@@ -129,3 +131,107 @@ Tablo ve VPS önerisi `deploy/web/README.md` içindedir. Özet: arka uç boşta 
 6. Duygu/uyarlama gerçek testi (yalnız politikaya uygun ortamda).
 7. gateway #84 birleşmesi ve yayımlanmış sürüme geçiş.
 8. Kod imzalama sertifikası.
+
+---
+
+# WP-06-R1 — Public depo, otomatik doğrulama (2026-11-30)
+
+Yukarıdaki bölümler R1 öncesini anlatır; çelişen yerde bu bölüm geçerlidir.
+
+## R1.1 Public geçiş denetimi: **BLOCKED** (onay ve kararlar bekliyor)
+
+| Denetim | Sonuç |
+|---|---|
+| gitleaks 8.28.0 (resmî sürüm, SHA-256 doğrulandı), ayna klon, tüm dallar ve 59 PR referansı | **sızıntı yok** |
+| Hiç commit edilmiş hassas dosya türü (model, 3D, ses, anahtar, veritabanı, arşiv, ofis) | yok (yalnız `.env.example` dosyaları) |
+| Ekran görüntüleri (geçmiş dahil) | araç modeli yok, yalnız çizim; kişisel veri görülmedi |
+| Issue, PR gövdeleri ve yorumlar | anahtar, yerel yol, e-posta, Renault yok |
+| Actions: son 40 başarılı koşunun logları | anahtar, e-posta, yerel yol, Renault yok; artifact 0; secret ve değişken 0; 49 cache girişi |
+| Depo bağımlılıkları | gateway public, agent PyPI, tokens npm: özel bağımlılık yok |
+| Lisans dosyası | **yok** (`pyproject`: “Proprietary - all rights reserved”) |
+
+Sır sızıntısı yok; engel olan, **yayımlama yetkisi ve içerik kararlarıdır**:
+
+1. **Yayımlama yetkisi:** kodun şirkete/size ait olup olmadığını ben doğrulayamam. Siz (ve gerekiyorsa şirket) teyit etmelisiniz.
+2. **Renault:** 18 dosyada ve geçmişte (12 commit) Renault'a sunum hedefi, demo senaryoları ve riskleri yazılı. Bu bir iş ilişkisini açığa vurur. Gizliyse yalnız dosyaları düzeltmek yetmez (geçmişte kalır).
+3. **Üçüncü kişi:** duygu modelini hazırlayanın adı (Sanberk Doruk Çankaya), paketinin şartları, dosya adı/hash listesi ve ona bağlı entegrasyon kodu görünür olur. Model dosyaları depoda yoktur; yine de izni alınmalı.
+4. **Kişisel veri:** 135 commit'te e-postanız ve adınız görünür; birkaç belgede yerel kullanıcı yolu (`C:\Users\...`) var.
+5. **Lisans seçimi:** lisanssız public depo “tüm hakları saklı” demektir; bunu mu istediğiniz, yoksa açık lisans mı belirlenmeli.
+
+**Public yapılırsa görünecekler:** tüm dallar ve commit geçmişi (yazar adı/e-posta), 59 PR'ın referansları, açık ve kapalı PR/issue metinleri, Actions geçmişi ve logları, belgeler ve raporlar.
+
+**Seçenekler:** (a) yukarıdakileri onaylayıp depoyu olduğu gibi public yapmak; (b) geçmişsiz, temizlenmiş yeni bir public depo açmak (history rewrite gerektirmez; PR zinciri taşınmaz); (c) private kalıp GitHub faturalandırmasını düzeltmek. History rewrite, force push veya silme yapılmadı. Görünürlük değiştirilmedi.
+
+**CI engeli:** private depoda işler “recent account payments have failed or your spending limit needs to be increased” ile başlamıyor. Aynı hesabın public gateway deposunda CI çalışıyor; yani public geçiş (veya ödeme düzeltmesi) engeli kaldırır. Faturalandırma ayrıntısını okuyacak yetki (`user` kapsamı) yok; istemedim.
+
+## R1.2 Workflow sertleştirmesi (GitHub'da çalışmadı: `NOT_VERIFIED`)
+
+Yalnız `ubuntu-latest` / `windows-latest`; secret kullanan workflow ve `pull_request_target` yok; izinler `contents: read`; release yalnız bu depoda etiketle ve taslak olarak; gitleaks indirmesi SHA-256 ile doğrulanıyor; yeni **web** işi imajları derleyip `stack_test.py` koşar; installer duman testi Python'u PATH'ten çıkarır; artifact saklama 3 gün. Ücretli test hiçbir workflow'da yok.
+
+## R1.3 Docker: çözüldü, yerelde doğrulandı (gerçek konteyner, sahte sağlayıcı)
+
+**Neden:** 17 Kasım'dan kalma bayat `%LOCALAPPDATA%\Docker\run\dockerInference` soket dosyası. `run` klasörü **silinmeden** `run.stale-20261130` olarak yeniden adlandırıldı; Docker Desktop açıldı. Mevcut imaj ve volume'lerinize dokunulmadı.
+
+- `stack_test.py`: **18/18** — HTTPS, nonce'lu CSP, sağlık, yanlış kod, yabancı Origin, WSS, ücretli mod kapalı, mikrofon karesi akışı, çoklu araç komutu, görev onayı, kullanıcı yalıtımı, yanıt sesi, oturum kapatma, kaynak temizliği, **konteyner yeniden başlatmada veri korunması**, eski belirteçlerin geçersizliği.
+- Kaynak (`docker stats`): boşta `relay` 37 MB / %0, `proxy` 13 MB; 1 kullanıcı ses akışında %1–11 CPU, 4 kullanıcıda ≈%3, bellek ≈38 MB.
+- İmaj: `relay` **214 MB** (duygu kütüphaneleri çıkarıldı; ilk hali 399 MB), `caddy` 83 MB. İmajda model, anahtar, numpy yok; kullanıcı `uid 10001`; konteynerden OpenAI'ye TLS erişimi var.
+- Sınır: `HEAD` istekleri 502 döner (arka uç yalnız `GET` anlar); izleme araçlarını `GET /healthz`'e ayarlayın.
+
+## R1.4 Tarayıcıda sentetik konuşma testi (sahte sağlayıcı)
+
+`voice_acceptance.py`: başsız Edge, `getUserMedia` yerine Windows “Microsoft Tolga” sesiyle üretilmiş Türkçe cümleler, konteynerdeki web, yerel araç modeli bağlı. **20/20 geçti, 1 uygulanamaz.** Altı oturumluk ücretli planın ücretsiz provası da 6/6 geçti. Konuşma sesi sunucuya ulaştı; 3D modelde sürücü kapısı, yolcu kapısı %50, çoklu komut, farlar, desteklenmeyen parça, görev onayı doğrulandı. Sahte sağlayıcı duyamadığı için cümleler ayrıca yazıldı: **bu, konuşma tanımanın testi değildir** ve fiziksel mikrofon testi değildir.
+
+## R1.5 Ücretli gerçek sağlayıcı testi: hazır, **onay bekliyor** (`NOT_VERIFIED`)
+
+Komut: `run_paid_acceptance.py --approved-budget-usd <tutar>`. Aynı hat gerçek sağlayıcıyla; cümleler yazılmaz, yalnız ses gider. Sabit 6 oturum (GPT-Live-1 ×3, GPT-Live-1.1 ×1, GPT-Realtime ×2), her biri en çok 120 sn, tekrar yok; sunucu günlük sınırı 6; harcama sağlayıcının bildirdiği kullanımdan hesaplanır.
+
+| Kalem | Hesap |
+|---|---|
+| GPT-Live (4 oturum) | 0,05 USD/dk × en çok 8 dk = en çok 0,40 USD, arka plan modeli (`gpt-6-luna`) < 0,02 USD |
+| GPT-Realtime (2 oturum) | dakika başı token oranı belgelenmediği için **hesaplanamıyor**; oturum başına 0,60 USD ayrıldı |
+| **Önerilen üst sınır** | **2,00 USD** (beklenen daha düşük; ölçülmedi) |
+
+Fiyatlar: OpenAI fiyat sayfası, 2026-11-30. Anahtar `OPENAI_API_KEY`'den veya Relay'in Windows kasa kaydından okunur; yazdırılmaz, dosyaya veya komut satırına konmaz; konteynerler iş bitince kaldırılır. Koşu sürerken anahtar yerel konteyner ortamında bulunur.
+
+## R1.6 Duygu politikası: açık kapatıldı
+
+Önceki sürümdeki `RELAY_EMOTION_ALLOWED` değişkeni **kaldırıldı**. Dağıtılan derlemede duygu çıkarımı hiçbir yolla açılamaz (Rust testi); yalnız `emotion-lab` özellikli ve üretim dışı kimlikli laboratuvar derlemesi açabilir. Web Compose'dan duygu servisi ve imajı çıkarıldı. SER testleri yerelde modelin kendi örnekleri ve sentetik veriyle: model yükleme, VAD, çıkarım, skor, sessizlik, düşük güven, oturum yalıtımı ve model yokken fallback testlerinde 101 testin 100'ü geçti; kalan bir zamanlama testi yük altında takıldı, boşta 3/3 geçti. Türkçe doğruluk `NOT_MEASURED`.
+
+## R1.7 Lisanslı araç modeli araştırması
+
+| Aday | Lisans | Uygunluk |
+|---|---|---|
+| Khronos **CarConcept** (glTF-Sample-Assets) | CC BY 4.0 (© 2024 Darmstadt Graphics Group, Eric Chadwick); **Khronos logoları lisans dışı** | Kapılar ayrı ve menteşeli; far malzemesi var; ön kapak ve ayrı farlar doğrulanmadı; ≈10 MB |
+| Khronos ToyCar | CC0 (özet; doğrulanmadı) | açılan kapısı belirtilmiyor |
+
+CarConcept en güçlü aday. Kullanmak için: indirme (onayınız gerekir), logoların kaldırılması, `vehicle.json` eşlemesi, atıf ve testler. **Yapılmadı**; mevcut çizim fallback'i duruyor, dağıtılan paketlerde araç hareketi yoktur.
+
+## R1.8 Gateway bağımlılığı
+
+Yayımlanmış gateway sürümü (0.1.0b2) gereken kanalları içermiyor. Relay `52d8f5de` commit'ine pinli kalıyor. Sürüme bağlamak için #84'ün birleşmesi ve gateway'den yeni bir ön sürüm (ör. `v0.1.0b3`) yayımlanması gerekir; ikisi de onayınızı ister.
+
+## R1.9 Karar
+
+**BLOCKED** — public geçiş, GitHub CI/release ve gerçek sağlayıcı testi onay/karar bekliyor. Docker engeli kalktı. Masaüstü: PARTIAL_COMPLETE. Web: yerelde konteynerde doğrulandı (sahte sağlayıcı); gerçek sağlayıcı ve fiziksel mikrofon doğrulanmadan `WEB_RELEASE_READY` değil.
+
+## R1.8b Son yerel test koşusu
+
+| Takım | Sonuç | Tür |
+|---|---|---|
+| Rust (gerçek sidecar dahil), clippy (normal ve `emotion-lab`) | 30 geçti, temiz | gerçek süreç |
+| Arayüz: masaüstü / araç / ui / web | 169 / 33 / 13 / 4 geçti | mock |
+| Python | 348 geçti, 12 atlandı, 1 zamanlama testi yük altında kaldı (boşta 3/3) | mock + gerçek süreç |
+| Paketli: kapalı politika; duygu (lab); ses hattı; gezinti; sesli araç 51/51; araç 32/32; kabul 49/49; kontrol 57/57; görsel tarama | geçti (sesli araç ve görsel tarama ilk koşuda birer kez kaldı, tekrar koşuda geçti) | gerçek uygulama, sahte sağlayıcı, sentetik ses |
+| Konteyner `stack_test.py` | 18/18 | gerçek konteyner, sahte sağlayıcı |
+| Tarayıcıda sentetik konuşma | 20/20; plan provası 6/6 | sentetik ses, sahte sağlayıcı |
+| gitleaks (tüm geçmiş) | sızıntı yok | gerçek |
+
+İlk koşuda masaüstü ve web demo testlerinden birer tanesi 5 sn sınırında zaman aşımına uğradı; o sırada makinede bu işten bağımsız ağır süreçler çalışıyordu. Daha uzun sınırla hepsi geçti. **Dağıtılabilir installer R1 politikasıyla yeniden derlendi:** `dist-release\Relay_0.1.0-rc.1_x64-setup.exe`, 33.682.505 B, SHA-256 `3ad860b56468afcb6231f4288111ee3bd5c17f640d0c18c4336b6efe47ff8bd6`; içerik denetimi 131 dosya, geçti; ikili içinde `RELAY_EMOTION_ALLOWED` yok. Bu yeni dosyayla kurulum testi tekrarlanmadı (kurulum mantığı değişmedi). §3'teki eski özet geçersizdir. `installers-internal\` içindeki eski paketler eski anahtarı içerir ve **kullanılmamalıdır** (silmedim).
+
+## R1.10 Sizden gerekenler (tek seferde)
+
+1. **Public geçiş:** seçenek (a), (b) veya (c). (a)/(b) için yayımlama yetkisi, Renault ifadeleri, model hazırlayanın izni, e-posta görünürlüğü ve lisans cevabı.
+2. **Ücretli test bütçesi:** en çok 2,00 USD onayı.
+3. **CarConcept indirme:** KhronosGroup/glTF-Sample-Assets, ≈10 MB.
+4. **Birleştirme ve release onayı** (kontroller geçtikten sonra, topluca): gateway #84 + gateway ön sürümü; relay #33 → #34 → #35 → #36 → #37 → #40 → #41 sırayla; ardından `v0.1.0-rc.1` taslak prerelease.
+5. **Elle kalan:** fiziksel mikrofon/hoparlörle bir kısa görüşme (isteğe bağlı: temiz bir Windows'ta installer).

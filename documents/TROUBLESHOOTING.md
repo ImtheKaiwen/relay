@@ -13,6 +13,6 @@
 | Web: “Erişim kodu kabul edilmedi” / “Çok fazla deneme” | Kodu yöneticiden alın; bir dakika bekleyin. |
 | Web: bağlanamıyor | `RELAY_WEB_PUBLIC_ORIGIN` açtığınız adresle birebir aynı olmalı (şema, alan adı, port). `docker compose logs relay`. |
 | Web: mikrofon yok | Tarayıcı yalnız HTTPS (veya localhost) üzerinde mikrofon verir. |
-| Docker Desktop açılışta çöküyor (`...Docker\run\dockerInference` silinemiyor) | Bu depodan bağımsızdır. Önce Windows'u yeniden başlatın; sürerse Docker'ı güncelleyin. Dosyaları elle zorla silmeyin. |
+| Docker Desktop açılışta çöküyor (`...Docker\run\dockerInference` silinemiyor) | Bu depodan bağımsızdır. Docker Desktop kapalıyken `%LOCALAPPDATA%\Dockerun` klasörünü **silmeden yeniden adlandırın** (yalnız geçici soketler içerir), sonra Docker'ı açın. |
 
 **Tanılama günlüğü:** `%APPDATA%\app.relay.desktop\diagnostics.log`. İçinde ses, konuşma metni veya anahtar yoktur; yalnız sayaçlar ve hata kodları vardır. Destek isterken yalnız ilgili satırları paylaşın.

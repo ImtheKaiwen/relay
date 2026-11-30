@@ -60,7 +60,7 @@ Masaüstü anahtarı yalnız uygulamadan girilir. Web anahtarı yalnız sunucu o
 
 ## Duygu özelliği (yalnız izinli kullanım)
 
-Dağıtılan yapılandırmada kapalıdır. Politikaya uygun (iş/eğitim dışı) geliştirme denemesi için uygulamayı `RELAY_EMOTION_ALLOWED=1` ortam değişkeniyle başlatın; kullanıcı izinleri ayrıca istenir.
+Dağıtılan hiçbir sürümde açılamaz: ortam değişkeni veya ayar yoktur ve üretim kimliği her zaman kapalıdır. Yalnız iş/eğitim dışı kontrollü testler için laboratuvar derlemesi yapılabilir (`pnpm exec tauri build --features emotion-lab --config '{"identifier":"app.relay.lab"}'`); kullanıcı izinleri ayrıca istenir. Web sürümünde duygu çıkarımı yoktur.
 
 ## PR zinciri
 

@@ -23,11 +23,13 @@ const RELEASE_ORIGINS: [&str; 3] = [
     "tauri://localhost",
 ];
 
-/// Deployment policy: emotion inference is off in shipped builds (workplace and education use
-/// is not permitted). Whoever operates this installation may enable it for permitted use by
-/// setting RELAY_EMOTION_ALLOWED=1 before starting the app.
-pub(crate) fn emotion_allowed() -> bool {
-    std::env::var("RELAY_EMOTION_ALLOWED").is_ok_and(|v| v == "1")
+/// Deployment policy: shipped builds never infer emotions (not permitted in workplace or
+/// education use). There is deliberately no environment variable or setting for it: only a lab
+/// build (`--features emotion-lab`) with a non-production identity can, for controlled tests.
+const EMOTION_LAB: bool = cfg!(feature = "emotion-lab");
+
+pub(crate) fn emotion_allowed(identifier: &str) -> bool {
+    EMOTION_LAB && identifier != PRODUCTION_IDENTIFIER
 }
 
 fn launch_config(data_dir: PathBuf) -> SidecarLaunch {
@@ -61,7 +63,7 @@ fn launch_config(data_dir: PathBuf) -> SidecarLaunch {
             allowed_origins,
             allow_live,
             emotion_dev_preview,
-            emotion_allowed: emotion_allowed(),
+            emotion_allowed: false,
             emotion_model_dir: std::env::var_os("RELAY_EMOTION_MODEL_DIR").map(PathBuf::from),
             emotion_python: std::env::var_os("RELAY_EMOTION_PYTHON").map(PathBuf::from),
         };
@@ -84,7 +86,7 @@ fn launch_config(data_dir: PathBuf) -> SidecarLaunch {
         allowed_origins,
         allow_live,
         emotion_dev_preview: false,
-        emotion_allowed: emotion_allowed(),
+        emotion_allowed: false,
         // In-house/local testing: RELAY_EMOTION_MODEL_DIR may point at an external model folder.
         // The runtime still verifies every file against reviewed SHA-256 hashes before use, and
         // nothing is bundled or uploaded. Without it, the bundled resource folder (if any) is used.
@@ -131,6 +133,7 @@ fn restrict_launch(mut launch: SidecarLaunch, identifier: &str, ui_lab: bool) ->
     if !vault_allowed(identifier, ui_lab) {
         launch.allow_live = false;
     }
+    launch.emotion_allowed = emotion_allowed(identifier);
     if ui_lab {
         launch.program = PathBuf::new();
         launch.args.clear();
@@ -242,7 +245,21 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::{launch_config, packaged_sidecar_path, restrict_launch, scrubs_browser_arguments};
+    use super::{
+        emotion_allowed, launch_config, packaged_sidecar_path, restrict_launch,
+        scrubs_browser_arguments, PRODUCTION_IDENTIFIER,
+    };
+
+    #[test]
+    fn a_shipped_build_never_allows_emotion_inference() {
+        std::env::set_var("RELAY_EMOTION_ALLOWED", "1");
+        let mut launch = launch_config(std::path::PathBuf::from("data"));
+        launch.emotion_allowed = true;
+        let shipped = restrict_launch(launch, PRODUCTION_IDENTIFIER, false);
+        std::env::remove_var("RELAY_EMOTION_ALLOWED");
+        assert!(!shipped.emotion_allowed);
+        assert!(!emotion_allowed(PRODUCTION_IDENTIFIER));
+    }
     use std::path::{Path, PathBuf};
 
     #[test]

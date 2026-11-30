@@ -1,6 +1,6 @@
 """The shipped default: emotion analysis is off by policy and cannot be switched on from the UI.
 
-Run WITHOUT RELAY_EMOTION_ALLOWED. TEST identifier and debug port as for ui_walk.py.
+Run against a normal build (without the emotion-lab feature). TEST identifier and debug port as for ui_walk.py.
     uv run --project services/relay-runtime python scripts/windows/ui_policy.py <out-dir>
 """
 

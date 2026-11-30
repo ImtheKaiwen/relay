@@ -57,29 +57,6 @@ services:
     pids_limit: 128
     restart: unless-stopped
 
-  # Optional and not used by the web app: emotion inference is not offered in the web build
-  # (deployment policy). The model is never in an image; mount a folder you are licensed to use.
-  #   docker compose -f deploy/web/compose.yaml --profile emotion up -d --build
-  emotion:
-    profiles: [emotion]
-    build:
-      context: ../..
-      dockerfile: deploy/web/emotion.Dockerfile
-    environment:
-      RELAY_WEB_EMOTION_TOKEN: ${RELAY_WEB_EMOTION_TOKEN:-}
-      RELAY_WEB_HOST: 0.0.0.0
-    volumes:
-      - ${RELAY_MODEL_DIR:-./no-model}:/models/ser_v5_runtime:ro
-    networks: [internal]
-    read_only: true
-    tmpfs: [/tmp]
-    cap_drop: [ALL]
-    security_opt: [no-new-privileges:true]
-    mem_limit: 768m
-    cpus: 1.5
-    pids_limit: 64
-    restart: unless-stopped
-
 networks:
   edge:
   internal:

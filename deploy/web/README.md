@@ -2,7 +2,7 @@
 
 Aynı Relay arayüzü tarayıcıda; arka uçta her kullanıcıya ayrı oturum, görev listesi, onaylar ve araç durumu. OpenAI anahtarı yalnız sunucudadır.
 
-> **Durum:** arka uç ve tarayıcı arayüzü Windows'ta Docker'sız doğrulandı (sahte sağlayıcıyla). **Docker imajları ve Compose henüz derlenip çalıştırılmadı.** Gerçek OpenAI oturumu ve gerçek tarayıcı mikrofonu denenmedi. İnternete açmadan önce bkz. [CURRENT_STATE](../../documents/CURRENT_STATE.md).
+> **Durum:** Compose yığını yerelde gerçek konteynerlerde doğrulandı (sahte sağlayıcı): `scripts/web/stack_test.py` 18/18, sentetik Türkçe konuşmayla tarayıcı testi (`scripts/web/voice_acceptance.py`). Gerçek OpenAI oturumu ve fiziksel tarayıcı mikrofonu denenmedi. İnternete açmadan önce bkz. [CURRENT_STATE](../../documents/CURRENT_STATE.md).
 
 ## Servisler
 
@@ -10,7 +10,6 @@ Aynı Relay arayüzü tarayıcıda; arka uçta her kullanıcıya ayrı oturum, g
 |---|---|
 | `proxy` (Caddy) | TLS, HTTPS/WSS; tek dışa açık port |
 | `relay` | arayüz + giriş + oturumlar + Gateway/Agent |
-| `emotion` (isteğe bağlı profil) | duygu çıkarım servisi; web uygulaması **kullanmaz** (politika) |
 
 ## Yerel çalıştırma (Docker)
 
@@ -62,16 +61,15 @@ Her ücretli oturum ayrıca arayüzde süre (≤120 sn) ve maliyet onayı ister.
 
 ## Kaynak ihtiyacı
 
-Ölçüm (Windows, i5-12450H, **Docker dışında**, sahte sağlayıcı, kullanıcı başına 50 kare/sn ses, 20 sn):
+`docker stats` ölçümü (Docker Desktop, i5-12450H, sahte sağlayıcı, kullanıcı başına 50 kare/sn ses):
 
-| Durum | CPU (çekirdek) | RSS | Araç gidiş-dönüşü p50 / maks |
-|---|---|---|---|
-| boşta | ≈0 | 52 MB | — |
-| 1 kullanıcı | 0,01 | 53 MB | 7 / 16 ms |
-| 4 kullanıcı | 0,03 | 54 MB | 25 / 30 ms |
-| 8 kullanıcı | 0,05 | 56 MB | 59 / 1128 ms (bir kez ≈1,1 sn sıçrama; nedeni ayrıştırılmadı) |
+| Durum | `relay` CPU / bellek | `proxy` CPU / bellek |
+|---|---|---|
+| boşta | %0 / 37 MB | %0 / 13 MB |
+| 1 kullanıcı | %1–11 / 37–47 MB | ≈%0,5 / 14 MB |
+| 4 kullanıcı | ≈%3 / 38 MB | ≈%1,7 / 15 MB |
 
-Gerçek OpenAI oturumunun CPU/bellek yükü ve Docker içindeki değerler **ölçülmedi**; sahte sağlayıcı ağ ve ses kodlama yükünü temsil etmez. Duygu servisi (kullanılırsa) ayrıca konuşan oturum başına ≈0,3 çekirdek, ≈250 MB ister (WP-05D.5 ölçümü). Web arayüzü 1,5 MB (≈0,56 MB sıkıştırılmış). Docker imaj boyutları **ölçülmedi**.
+İmaj boyutu: `relay` 214 MB, `caddy` 83 MB. Web arayüzü 1,5 MB (≈0,56 MB sıkıştırılmış). Gerçek OpenAI oturumunun yükü **ölçülmedi** (sahte sağlayıcı ses kodlama yükünü temsil etmez). `HEAD` istekleri 502 döner; izlemeyi `GET /healthz` ile yapın.
 
 **Öneri (tahmin, ölçüm değil):** en az 1 vCPU / 1 GB RAM (≤4 kullanıcı); demo için 2 vCPU / 4 GB (imaj derlemesine de yer kalır). Satın almadan önce hedefte `docker stats` ile ölçün.
 
@@ -81,4 +79,4 @@ Ses oturumu ve (GPT-Live'da) arka plan modeli ayrı ücretlendirilir. Her oturum
 
 ## Araç modeli ve duygu
 
-İmajlarda model yoktur. Araç modeli bağlanmazsa uygulama çizim gösterir ve araç komutları uygulanmaz. Duygu çıkarımı web uygulamasında sunulmaz.
+İmajlarda model yoktur. Araç modeli bağlanmazsa uygulama çizim gösterir ve araç komutları uygulanmaz. Web dağıtımında duygu çıkarımı **yoktur** ve açılamaz (iş/eğitim ortamı kısıtı).
