@@ -85,7 +85,7 @@ Tablo ve VPS önerisi `deploy/web/README.md` içindedir. Özet: arka uç boşta 
 | Masaüstü / araç paketi / ui / web arayüz testleri | 169 / 33 / 13 / 4 geçti |
 | Rust (gerçek sidecar testi dahil), clippy | 29 geçti, temiz |
 | ruff, pyright, eslint, tsc, sürüm tutarlılığı | temiz |
-| Paketli arayüz betikleri | PACKAGED |
+| Paketli arayüz betikleri (test kimliği) | duygu (model var/yok), ses hattı, gezinti, onay kartı yerleşimi, görsel tarama geçti; sesli araç 51/51, araç 32/32, kabul 49/49, kontrol 57/57; varsayılan politika kapalıyken izin sorulmuyor ve anahtarlar pasif (`ui_policy.py`). Duygu ekranlarını sınayan betikler test derlemesinde `RELAY_EMOTION_ALLOWED=1` ile koştu |
 | Installer kurulum/güncelleme/kaldırma (test kimliği) | 0 hata |
 | Docker build / Compose | **BLOCKED** (yalnız `docker compose config` doğrulandı) |
 | GitHub CI / Security / Release | **BLOCKED** (ödeme) |
