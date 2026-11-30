@@ -1,4 +1,4 @@
-import { BrandMark, Button } from "@relay/ui";
+import { BrandTile, Button } from "@relay/ui";
 import { ListChecks, Mic, ShieldCheck, Waypoints } from "lucide-react";
 import { useState } from "react";
 import { tr } from "../../shared/i18n/tr";
@@ -29,8 +29,8 @@ export function Onboarding({ onFinish }: Props) {
   return (
     <main className="onboarding">
       <div className="onboarding-brand" aria-hidden="true">
-        <BrandMark />
-        <span>RELAY</span>
+        <BrandTile />
+        <span>Relay</span>
       </div>
       <section key={step} className="onboarding-card" aria-labelledby="onboarding-title">
         <span className="onboarding-icon">

@@ -197,7 +197,7 @@ export function Transcript({
         data-slot="transcript-lines"
         // No scroll anchoring: when the oldest line is dropped the browser would move the position
         // up by itself, which would look like the reader scrolling away from the newest line.
-        className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto [overflow-anchor:none]"
+        className="flex min-h-0 flex-1 flex-col overflow-auto py-4 pr-3 [overflow-anchor:none] [scrollbar-color:var(--border)_transparent] [scrollbar-width:thin]"
         aria-live="polite"
         onScroll={(event) => {
           const el = event.currentTarget;
@@ -209,22 +209,27 @@ export function Transcript({
         }}
       >
         {lines.length === 0 && <Empty icon={MessagesSquare} title={empty} hint={emptyHint} />}
-        {lines.map((line) => (
+        {lines.map((line, index) => (
           <div
             key={line.id}
             data-slot="line"
             data-speaker={line.speaker}
             data-final={line.final}
-            className={cn("flex max-w-[88%] flex-col gap-1", line.speaker === "user" ? "items-end self-end" : "items-start self-start")}
+            className={cn(
+              "flex max-w-[86%] shrink-0 flex-col gap-1.5",
+              line.speaker === "user" ? "items-end self-end" : "items-start self-start",
+              // A change of speaker gets more air than a continuation by the same one.
+              index > 0 && (lines[index - 1]?.speaker === line.speaker ? "mt-2" : "mt-5"),
+            )}
           >
-            <strong data-slot="line-speaker" className="text-xs font-medium text-subtle-foreground">
+            <strong data-slot="line-speaker" className="px-1 text-xs leading-none font-medium text-subtle-foreground">
               {line.speakerLabel}
             </strong>
             <span
               data-slot="line-text"
               className={cn(
-                "rounded-xl px-3 py-2 text-sm break-words",
-                line.speaker === "user" ? "bg-primary text-primary-foreground" : "bg-elevated",
+                "rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed break-words",
+                line.speaker === "user" ? "rounded-br-md bg-primary text-primary-foreground" : "rounded-bl-md bg-elevated",
                 !line.final && "border border-dashed border-input bg-transparent text-muted-foreground italic",
               )}
             >

@@ -1,4 +1,4 @@
-import { BrandMark } from "@relay/ui";
+import { BrandTile } from "@relay/ui";
 import { useEffect } from "react";
 import { tr } from "../../shared/i18n/tr";
 
@@ -15,8 +15,14 @@ export function Splash({ onDone }: { onDone: () => void }) {
   return (
     <div className="splash" aria-label={tr.appName}>
       <div className="splash-brand">
-        <BrandMark className="size-12" />
-        <div className="splash-word">{tr.appName}</div>
+        <BrandTile className="size-[4.5rem] rounded-[1.375rem]" markClassName="size-11" />
+        <div className="splash-text">
+          <div className="splash-word">{tr.appName}</div>
+          <div className="splash-tagline">{tr.splashTagline}</div>
+        </div>
+        <div className="splash-progress" aria-hidden="true">
+          <span />
+        </div>
       </div>
     </div>
   );

@@ -28,7 +28,7 @@ export function SheetContent({
   const opener = useRef<HTMLElement | null>(null);
   return (
     <SheetPrimitive.Portal>
-      <SheetPrimitive.Overlay data-slot="sheet-overlay" className="fixed inset-0 z-50 bg-black/55" />
+      <SheetPrimitive.Overlay data-slot="sheet-overlay" className="fixed inset-0 z-50 bg-black/55 duration-200 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none" />
       <SheetPrimitive.Content
         data-slot="sheet-content"
         aria-describedby={undefined}
@@ -42,8 +42,10 @@ export function SheetContent({
           (urgent ?? opener.current)?.focus();
         }}
         className={cn(
-          "fixed inset-y-0 z-50 flex w-[min(22rem,88vw)] flex-col bg-card text-card-foreground shadow-lg outline-none",
-          side === "right" ? "right-0 border-l border-border" : "left-0 border-r border-border",
+          "fixed inset-y-0 z-50 flex w-[min(23rem,88vw)] flex-col bg-card text-card-foreground shadow-lg outline-none duration-200 data-[state=closed]:animate-out data-[state=open]:animate-in motion-reduce:animate-none",
+          side === "right"
+            ? "right-0 border-l border-border data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right"
+            : "left-0 border-r border-border data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left",
           className,
         )}
         {...props}

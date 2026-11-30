@@ -192,7 +192,7 @@ class FakeScriptedProvider:
         elif parsed is not None:
             await self._say(parsed)  # ambiguous: ask, change nothing
         else:
-            await self._say("Fake provider: bu bir test yanıtıdır.")
+            await self._say("Test sağlayıcısı: bu bir test yanıtıdır.")
 
     async def _propose(self, name: str, arguments: dict[str, Any]) -> None:
         call_id = f"call-fake-{next(self._calls)}"

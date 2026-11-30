@@ -14,6 +14,9 @@ export interface DeviceList {
   inputs: AudioDevice[];
   outputs: AudioDevice[];
   labelsHidden: boolean;
+  /** Name of the device Windows currently uses by default, when the browser tells. */
+  inputDefault?: string | null;
+  outputDefault?: string | null;
 }
 
 export type MicPermission = "granted" | "denied" | "prompt" | "unknown";
@@ -35,7 +38,14 @@ export async function listAudioDevices(
       .filter((d) => d.kind === kind && d.deviceId !== "default" && d.deviceId !== "communications")
       .map((d, index) => ({ id: d.deviceId, label: d.label || `${fallback} ${String(index + 1)}` }));
   const audioDevices = devices.filter((d) => d.kind === "audioinput" || d.kind === "audiooutput");
+  // The browser's "default" pseudo entry repeats a real device as "Default - <name>".
+  const preferred = (kind: MediaDeviceKind): string | null => {
+    const entry = devices.find((d) => d.kind === kind && d.deviceId === "default");
+    return entry?.label.replace(/^[^-–]{1,20}[-–]\s*/, "") || null;
+  };
   return {
+    inputDefault: preferred("audioinput"),
+    outputDefault: preferred("audiooutput"),
     inputs: named("audioinput", "Mikrofon"),
     outputs: named("audiooutput", "Hoparlör"),
     labelsHidden: audioDevices.length > 0 && audioDevices.every((d) => d.label === ""),

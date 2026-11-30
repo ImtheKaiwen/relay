@@ -1,5 +1,5 @@
 import { Monitor, Moon, Sun } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { RuntimeController } from "../../app/useRuntime";
 import type { EmotionModeName } from "../../shared/api/contracts";
 import type { DesktopHostClient } from "../../shared/api/hostClient";
@@ -39,6 +39,37 @@ interface Props {
   liveMicrophone?: boolean;
 }
 
+/** Smooth only for people who have not asked for less motion. */
+function smooth(): ScrollBehavior {
+  return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: no-preference)").matches
+    ? "smooth"
+    : "auto";
+}
+
+/** The group the reader is looking at, for the segmented control. Display only. */
+function useSectionInView() {
+  const [section, setSection] = useState<string>(GROUPS[0][0]);
+  useEffect(() => {
+    const onScroll = (event: Event) => {
+      const box = event.target;
+      if (!(box instanceof HTMLElement) || !box.querySelector(".settings")) return;
+      const top = box.getBoundingClientRect().top;
+      const atEnd = box.scrollTop + box.clientHeight >= box.scrollHeight - 4;
+      let current: string = GROUPS[0][0];
+      for (const [id] of GROUPS) {
+        const group = document.getElementById(id);
+        if (group && (atEnd || group.getBoundingClientRect().top - top <= 96)) current = id;
+      }
+      setSection(current);
+    };
+    document.addEventListener("scroll", onScroll, true);
+    return () => {
+      document.removeEventListener("scroll", onScroll, true);
+    };
+  }, []);
+  return [section, setSection] as const;
+}
+
 /** S6 — appearance, OpenAI key, emotion/privacy, diagnostics, about. */
 export function Settings({
   host,
@@ -54,6 +85,7 @@ export function Settings({
 }: Props) {
   const { state, getClient, runtimeStatus, reconnect } = runtime;
   const [emotionError, setEmotionError] = useState<string | null>(null);
+  const [section, setSection] = useSectionInView();
   const mode = state.emotionStatus?.mode ?? "off";
 
   const setMode = async (next: EmotionModeName) => {
@@ -94,9 +126,11 @@ export function Settings({
             <li key={id}>
               <button
                 type="button"
-                className="btn btn-ghost"
+                className="settings-tab"
+                aria-current={section === id ? "true" : undefined}
                 onClick={() => {
-                  document.getElementById(id)?.scrollIntoView({ block: "start" });
+                  setSection(id);
+                  document.getElementById(id)?.scrollIntoView({ block: "start", behavior: smooth() });
                 }}
               >
                 {label}
@@ -201,8 +235,9 @@ export function Settings({
           <h2 id="s-diag">{tr.settings.diagnostics}</h2>
           <section className="card setting-line" aria-labelledby="s-diag">
             <p className="caption">
-              {tr.settings.runtime}: {runtimeStatus?.state ?? "—"} · WS: {state.connection}
-              {runtimeStatus ? ` · restarts: ${runtimeStatus.restarts}` : ""}
+              {tr.settings.runtime}: {tr.settings.runtimeStates[runtimeStatus?.state ?? ""] ?? runtimeStatus?.state ?? "—"} ·{" "}
+              {tr.settings.link}: {tr.settings.linkStates[state.connection] ?? state.connection}
+              {runtimeStatus ? ` · ${tr.settings.restarts}: ${String(runtimeStatus.restarts)}` : ""}
             </p>
             <button type="button" className="btn" onClick={() => void restart()} disabled={host.kind === "mock"}>
               {tr.settings.restart}

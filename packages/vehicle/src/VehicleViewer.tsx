@@ -168,8 +168,8 @@ function Viewer({ source, control }: { source: VehicleSource; control: VehicleCo
       {drawn && panelOpen && <ControlPanel id={panelId} control={control} />}
       </div>
       {drawn && (
-        <div data-slot="vehicle-toolbar" className="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 pb-2">
-          <div className="flex flex-wrap items-center gap-1">
+        <div data-slot="vehicle-toolbar" className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border px-3 py-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
           <Button
             size="sm"
             variant={panelOpen ? "default" : "outline"}
@@ -183,12 +183,17 @@ function Viewer({ source, control }: { source: VehicleSource; control: VehicleCo
             <SlidersHorizontal aria-hidden="true" />
             Kontroller
           </Button>
-          <div data-slot="vehicle-views" role="group" aria-label="Kamera görünümleri" className="flex flex-wrap gap-1">
+          <div data-slot="vehicle-views" role="group" aria-label="Kamera görünümleri" className="flex flex-wrap gap-0.5 rounded-lg bg-elevated p-0.5">
             {VIEW_IDS.map((id) => (
               <Button
                 key={id}
                 size="sm"
-                variant={state.view === id ? "secondary" : "ghost"}
+                variant="ghost"
+                className={
+                  state.view === id
+                    ? "h-7 rounded-md bg-card px-3 shadow-sm hover:bg-card"
+                    : "h-7 rounded-md px-3 text-muted-foreground hover:text-foreground"
+                }
                 aria-pressed={state.view === id}
                 onClick={() => {
                   control.execute({ type: "set_view", view: id });
@@ -200,7 +205,7 @@ function Viewer({ source, control }: { source: VehicleSource; control: VehicleCo
           </div>
           </div>
           {credit && (
-            <p data-slot="vehicle-credit" className="min-w-0 truncate text-xs text-subtle-foreground" title={credit.source}>
+            <p data-slot="vehicle-credit" className="ml-auto min-w-0 truncate text-[0.6875rem] leading-4 text-subtle-foreground" title={credit.source}>
               Model: {credit.author} · {credit.license}
               {credit.rights === "unverified" && " · hakları doğrulanmadı, yalnız yerel"}
             </p>

@@ -71,6 +71,14 @@ h3 {
   background: var(--card);
   font-weight: 500;
   cursor: pointer;
+  transition:
+    background-color 150ms,
+    border-color 150ms,
+    opacity 150ms,
+    transform 100ms;
+}
+.btn:active:not(:disabled) {
+  transform: scale(0.98);
 }
 .btn:hover:not(:disabled) {
   background: var(--hover);
@@ -115,6 +123,15 @@ select.input {
 }
 .input::placeholder {
   color: var(--subtle-foreground);
+  text-overflow: ellipsis;
+}
+.input:hover:not(:disabled) {
+  border-color: var(--muted-foreground);
+}
+.input:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -1px;
+  border-color: transparent;
 }
 
 /* ---------------------------------------------------------------- surfaces */
@@ -254,28 +271,45 @@ label.row input {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--kw-space-24);
+  gap: 1.75rem;
+  /* Optically centred: a little above the middle. */
+  margin-bottom: 4vh;
 }
-.splash-brand > svg {
-  animation: splash-in 600ms cubic-bezier(0.2, 0, 0, 1) both;
+.splash-brand > * {
+  animation: splash-in 420ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+.splash-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--kw-space-8);
+  animation-delay: 60ms;
 }
 .splash-word {
-  font-size: var(--kw-type-display-size);
+  font-size: 2.25rem;
+  line-height: 1.1;
   font-weight: 650;
-  letter-spacing: 0.42em;
-  padding-left: 0.42em;
-  text-transform: uppercase;
-  animation: splash-in 600ms cubic-bezier(0.2, 0, 0, 1) both;
+  letter-spacing: -0.02em;
 }
-.splash-word::after {
-  content: "";
+.splash-tagline {
+  font-size: 0.9375rem;
+  color: var(--muted-foreground);
+}
+.splash-progress {
+  width: 8rem;
+  height: 2px;
+  margin-top: var(--kw-space-8);
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--border);
+}
+.splash-progress > span {
   display: block;
-  height: 1px;
-  margin-top: var(--kw-space-12);
-  margin-right: 0.42em;
+  height: 100%;
   background: var(--foreground);
   transform-origin: left;
-  animation: splash-line 600ms 100ms cubic-bezier(0.2, 0, 0, 1) both;
+  /* As long as the splash itself stays (SPLASH_MS). */
+  animation: splash-line 700ms cubic-bezier(0.4, 0, 0.2, 1) both;
 }
 @keyframes splash-in {
   from {
@@ -312,10 +346,10 @@ label.row input {
 .onboarding-brand {
   display: flex;
   align-items: center;
-  gap: var(--kw-space-8);
-  font-size: 0.9375rem;
+  gap: var(--kw-space-12);
+  font-size: 1.0625rem;
   font-weight: 600;
-  letter-spacing: 0.24em;
+  letter-spacing: 0.01em;
 }
 .onboarding-card {
   display: flex;
@@ -383,6 +417,43 @@ label.row input {
 .dot[aria-current="step"] {
   width: 24px;
   background: var(--foreground);
+}
+
+/* A permission switch: the native checkbox, drawn as the switch it is announced as. */
+input[type="checkbox"][role="switch"] {
+  appearance: none;
+  position: relative;
+  width: 2.25rem;
+  height: 1.25rem;
+  margin: 0.125em 0 0;
+  border-radius: 999px;
+  border: 1px solid var(--input);
+  background: var(--elevated);
+  cursor: pointer;
+  transition: background-color 150ms;
+}
+input[type="checkbox"][role="switch"]::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: calc(1.25rem - 6px);
+  height: calc(1.25rem - 6px);
+  border-radius: 999px;
+  background: var(--muted-foreground);
+  transition: transform 150ms;
+}
+input[type="checkbox"][role="switch"]:checked {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+input[type="checkbox"][role="switch"]:checked::before {
+  background: var(--primary-foreground);
+  transform: translateX(1rem);
+}
+input[type="checkbox"][role="switch"]:disabled {
+  cursor: default;
+  opacity: 0.5;
 }
 
 /* A choice with its explanation, as one bordered target. */
@@ -470,28 +541,58 @@ label.row.option-off {
   margin: 0 auto;
   padding: 0 var(--kw-space-24) 4rem;
 }
-/* The app has the sidebar; the settings groups are reached from a sticky row of chips. */
+/* The app has the sidebar; the settings groups are reached from a sticky segmented control. */
 .settings-nav {
   position: sticky;
   top: 0;
   z-index: 10;
-  padding: var(--kw-space-12) 0;
+  padding: var(--kw-space-16) 0 var(--kw-space-12);
   background: var(--background);
 }
 .settings-nav ul {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--kw-space-8);
+  gap: 2px;
   margin: 0;
-  padding: 0;
+  padding: 3px;
   list-style: none;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) + 2px);
+  background: var(--elevated);
+  overflow-x: auto;
+  scrollbar-width: none;
 }
-.settings-nav .btn {
-  min-height: 2rem;
+.settings-nav li {
+  flex: 1 0 auto;
+}
+.settings-tab {
+  width: 100%;
+  min-height: 2.125rem;
   padding: 0 var(--kw-space-12);
-  border-color: var(--border);
-  border-radius: 999px;
+  border: 0;
+  border-radius: calc(var(--radius) - 2px);
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: var(--kw-type-compact-size);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 150ms,
+    color 150ms;
 }
+.settings-tab:hover {
+  color: var(--foreground);
+}
+.settings-tab:focus-visible {
+  outline-offset: -2px;
+}
+.settings-tab[aria-current="true"] {
+  background: var(--card);
+  color: var(--foreground);
+  font-weight: 600;
+  box-shadow: var(--shadow);
+}
+
 .settings-content {
   display: flex;
   flex-direction: column;
@@ -502,7 +603,7 @@ label.row.option-off {
   display: flex;
   flex-direction: column;
   gap: var(--kw-space-12);
-  scroll-margin-top: 4.5rem;
+  scroll-margin-top: 4.75rem;
 }
 .settings-group > h2 {
   margin: 0;
@@ -524,18 +625,79 @@ label.row.option-off {
   gap: var(--kw-space-12);
 }
 .choice {
+  position: relative;
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: var(--kw-space-8);
   padding: var(--kw-space-12);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   cursor: pointer;
+  transition:
+    background-color 150ms,
+    border-color 150ms;
+}
+/* The radio stays for keyboard and screen readers; the whole tile shows the choice. */
+.choice input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.choice:hover {
+  background: var(--hover);
 }
 .choice:has(input:checked) {
   border-color: var(--foreground);
   background: var(--elevated);
   font-weight: 600;
+}
+.choice:has(input:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* Audio devices: label, control and help text read as one field. */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kw-space-6);
+}
+.field-label {
+  font-size: var(--kw-type-compact-size);
+  font-weight: 600;
+}
+.field .caption {
+  margin: 0;
+}
+.select-wrap {
+  position: relative;
+  display: block;
+}
+.select-wrap select.input {
+  appearance: none;
+  padding-right: 2.5rem;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.select-wrap select.input:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.select-wrap > svg {
+  position: absolute;
+  top: 50%;
+  right: var(--kw-space-12);
+  transform: translateY(-50%);
+  color: var(--muted-foreground);
+  pointer-events: none;
+}
+.field-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kw-space-12);
+  padding-top: var(--kw-space-16);
+  border-top: 1px solid var(--border);
 }
 
 /* ---------------------------------------------------------------- workspace */
@@ -555,11 +717,14 @@ label.row.option-off {
 }
 .composer {
   display: flex;
+  align-items: stretch;
   gap: var(--kw-space-8);
 }
 .composer .input {
   flex: 1;
   min-width: 0;
+  height: 2.5rem;
+  font-size: var(--kw-type-compact-size);
 }
 .badge-short {
   display: none;
@@ -620,9 +785,12 @@ label.row.option-off {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .splash-brand > svg,
-  .splash-word,
-  .splash-word::after,
+  .splash-brand > *,
+  .splash-progress > span,
+  .btn,
+  .settings-tab,
+  input[role="switch"],
+  input[role="switch"]::before,
   .onboarding-card,
   .dot {
     animation: none !important;
