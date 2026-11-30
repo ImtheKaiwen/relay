@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CaptureError,
@@ -18,6 +19,11 @@ import { type AudioPrefs, loadAudioPrefs, saveAudioPrefs } from "../../shared/st
 import { LevelMeter } from "../audio/LevelMeter";
 
 const TEST_SECONDS = 5;
+
+/** The entry that follows Windows, naming the device it currently means when that is known. */
+function defaultLabel(name: string | null | undefined): string {
+  return name ? `${tr.audio.systemDefault} — ${name}` : tr.audio.systemDefault;
+}
 
 type Kind = "mic" | "self";
 
@@ -163,74 +169,92 @@ export function AudioDevices({ liveMicrophone = false }: { liveMicrophone?: bool
       <h3 id="s-audio">{tr.audio.title}</h3>
       <p className="caption">{tr.audio.headphones}</p>
 
-      <label className="stack">
-        <span>{tr.audio.microphone}</span>
-        <select
-          className="input"
-          value={micMissing ? "" : (prefs.micDeviceId ?? "")}
-          onChange={(e) => {
-            update({ ...prefs, micDeviceId: e.target.value || null });
-          }}
-        >
-          <option value="">{tr.audio.systemDefault}</option>
-          {devices.inputs.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.label}
-            </option>
-          ))}
-        </select>
-      </label>
-      {micMissing && (
-        <p className="alert-error" role="alert">
-          {tr.audio.micMissing}
-        </p>
-      )}
+      <div className="field">
+        <label className="field-label" htmlFor="audio-input">
+          {tr.audio.microphone}
+        </label>
+        <span className="select-wrap">
+          <select
+            id="audio-input"
+            className="input"
+            value={micMissing ? "" : (prefs.micDeviceId ?? "")}
+            onChange={(e) => {
+              update({ ...prefs, micDeviceId: e.target.value || null });
+            }}
+          >
+            <option value="">{defaultLabel(devices.inputDefault)}</option>
+            {devices.inputs
+              .filter((d) => d.id !== "")
+              .map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.label}
+                </option>
+              ))}
+          </select>
+          <ChevronDown size={16} aria-hidden="true" />
+        </span>
+        {micMissing && (
+          <p className="alert-error" role="alert">
+            {tr.audio.micMissing}
+          </p>
+        )}
+      </div>
 
-      <label className="stack">
-        <span>{tr.audio.speaker}</span>
-        <select
-          className="input"
-          disabled={!sinkSupported}
-          value={speakerMissing ? "" : (prefs.speakerDeviceId ?? "")}
-          onChange={(e) => {
-            update({ ...prefs, speakerDeviceId: e.target.value || null });
-          }}
-        >
-          <option value="">{tr.audio.systemDefault}</option>
-          {devices.outputs.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.label}
-            </option>
-          ))}
-        </select>
-      </label>
-      {!sinkSupported && <p className="caption">{tr.audio.sinkUnsupported}</p>}
-      {speakerMissing && <p className="caption">{tr.audio.speakerMissing}</p>}
+      <div className="field">
+        <label className="field-label" htmlFor="audio-output">
+          {tr.audio.speaker}
+        </label>
+        <span className="select-wrap">
+          <select
+            id="audio-output"
+            className="input"
+            disabled={!sinkSupported}
+            value={speakerMissing ? "" : (prefs.speakerDeviceId ?? "")}
+            onChange={(e) => {
+              update({ ...prefs, speakerDeviceId: e.target.value || null });
+            }}
+          >
+            <option value="">{defaultLabel(devices.outputDefault)}</option>
+            {devices.outputs
+              .filter((d) => d.id !== "")
+              .map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.label}
+                </option>
+              ))}
+          </select>
+          <ChevronDown size={16} aria-hidden="true" />
+        </span>
+        {!sinkSupported && <p className="caption">{tr.audio.sinkUnsupported}</p>}
+        {speakerMissing && <p className="caption">{tr.audio.speakerMissing}</p>}
+      </div>
 
-      <label className="row">
-        <input
-          type="checkbox"
-          checked={prefs.rawAudio}
-          onChange={(e) => {
-            update({ ...prefs, rawAudio: e.target.checked });
-          }}
-        />
-        <span>{tr.audio.rawAudio}</span>
-      </label>
-      <p className="caption">{tr.audio.rawAudioNote}</p>
+      <div className="field">
+        <label className="row">
+          <input
+            type="checkbox"
+            checked={prefs.rawAudio}
+            onChange={(e) => {
+              update({ ...prefs, rawAudio: e.target.checked });
+            }}
+          />
+          <span>{tr.audio.rawAudio}</span>
+        </label>
+        <p className="caption">{tr.audio.rawAudioNote}</p>
+      </div>
 
-      <div className="row">
+      <div className="field-section">
         <span>
           {tr.audio.permission}: {tr.audio.permissionStates[permission]}
         </span>
+        {devices.labelsHidden && devices.inputs.length > 0 && <p className="caption">{tr.audio.labelsHidden}</p>}
+        {permission === "denied" && (
+          <p className="alert-error" role="alert">
+            {errorText("MIC_DENIED")}
+          </p>
+        )}
+        {devices.inputs.length === 0 && <p className="caption">{tr.audio.noInputs}</p>}
       </div>
-      {devices.labelsHidden && devices.inputs.length > 0 && <p className="caption">{tr.audio.labelsHidden}</p>}
-      {permission === "denied" && (
-        <p className="alert-error" role="alert">
-          {errorText("MIC_DENIED")}
-        </p>
-      )}
-      {devices.inputs.length === 0 && <p className="caption">{tr.audio.noInputs}</p>}
 
       <div className="row">
         {liveMicrophone && (

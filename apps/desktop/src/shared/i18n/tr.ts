@@ -1,6 +1,7 @@
 /** Turkish UI copy. Product name is Relay only (AGENTS.md "Marka"). */
 export const tr = {
   appName: "Relay",
+  splashTagline: "Sesli asistan",
   common: {
     next: "İleri",
     back: "Geri",
@@ -136,8 +137,8 @@ export const tr = {
     micOn: "Mikrofonu aç",
     micOff: "Mikrofonu kapat",
     interrupt: "Sözünü kes",
-    testInput: "Test komutu (fake provider)",
-    testHint: "Örn: “görev ekle: Yarın sunumu hazırla”, “farları yak”",
+    testInput: "Test komutu (test sağlayıcısı)",
+    testHint: "Örn: farları yak",
     send: "Gönder",
     transcriptEmpty: "Henüz konuşma yok.",
     you: "Siz",
@@ -169,7 +170,7 @@ export const tr = {
     sessionElsewhere: "Oturum sürüyor",
     tasks: "Görevler",
     noTasks: "Görev yok.",
-    fakeBadge: "TEST SAĞLAYICISI — gerçek model değil",
+    fakeBadge: "Test sağlayıcısı — gerçek model değil",
     orb: {
       disconnected: "Bağlantı yok",
       permission: "Mikrofon izni gerekli",
@@ -282,7 +283,7 @@ export const tr = {
     headphones: "İlk gerçek test için kulaklık önerilir: hoparlörden gelen asistan sesi mikrofona geri dönüp konuşmayı keser.",
     microphone: "Mikrofon",
     speaker: "Hoparlör",
-    systemDefault: "Sistem varsayılanı",
+    systemDefault: "Windows varsayılanı",
     micMissing: "Seçili mikrofon bulunamadı; sistem varsayılanı kullanılacak. Cihazı yeniden takın veya başka bir mikrofon seçin.",
     speakerMissing: "Seçili hoparlör bulunamadı; Windows varsayılan çıkışı kullanılacak.",
     sinkUnsupported: "Bu çalışma ortamı çıkış cihazı seçmeyi desteklemiyor; ses Windows varsayılan çıkışından çalar.",
@@ -305,11 +306,11 @@ export const tr = {
     resultSilent: "Mikrofon açıldı ama sinyal yok (sessiz veya susturulmuş olabilir).",
     liveSignal: "Mikrofon: sinyal alınıyor",
     liveSilent: "Mikrofon: sessiz",
-    liveDropped: "düşen çerçeve",
+    liveDropped: "ses parçası atlandı",
     permissionPending:
       "İzin bekleniyor — Windows/WebView2 mikrofon izin penceresini kontrol edin ve 'İzin ver'e basın.",
     listening: "Dinleniyor — konuşun",
-    selfTest: "Ses hattı kendi kendine testi (mikrofonsuz)",
+    selfTest: "Ses hattı öz testi (mikrofonsuz)",
     selfTestNote:
       "Sentetik bir ton (mikrofon değil) aynı yakalama hattından geçirilir: seviye çubuğu ve çerçeve sayısı çalışıyorsa sorun mikrofonda/izinde, uygulamada değildir.",
     selfTestOk: "Ses hattı çalışıyor (sentetik ton; gerçek mikrofon denenmedi)",
@@ -381,7 +382,22 @@ export const tr = {
     privacyBody:
       "Ses OpenAI'ye canlı yanıt için iletilir. Yerel duygu analizinden çıkan etiketler 'Yalnız göster' modunda OpenAI'ye gönderilmez. Gönderilmiş veriler geri alınamaz. Ham ses ve duygu geçmişi kaydedilmez.",
     diagnostics: "Tanılama",
-    runtime: "Yerel runtime",
+    runtime: "Çalışma ortamı",
+    link: "Bağlantı",
+    restarts: "Yeniden başlatma",
+    runtimeStates: {
+      running: "çalışıyor",
+      starting: "başlatılıyor",
+      stopped: "durdu",
+      failed: "başlatılamadı",
+    } as Record<string, string>,
+    linkStates: {
+      open: "açık",
+      connecting: "bağlanıyor",
+      disconnected: "kapalı",
+      unavailable: "yok",
+      auth_failed: "doğrulanamadı",
+    } as Record<string, string>,
     restart: "Runtime'ı yeniden başlat",
     about: "Hakkında",
     aboutBody:

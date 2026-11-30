@@ -1,6 +1,6 @@
 import { Cpu, Monitor, Moon, PanelRightClose, PanelRightOpen, Sun } from "lucide-react";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { BrandMark } from "../components/brand";
+import { BrandTile } from "../components/brand";
 import { Button } from "../components/button";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "../components/resizable";
 import { Sheet, SheetContent } from "../components/sheet";
@@ -137,65 +137,86 @@ function SidebarBody(props: AppShellProps) {
   const ThemeIcon = THEME_ICON[theme];
   return (
     <>
-      <SidebarHeader className="flex-row items-center justify-between group-data-[collapsible=icon]:flex-col">
-        <span data-slot="brand" className="flex items-center gap-2.5 px-1 text-foreground">
-          <BrandMark />
-          <span data-slot="brand-word" className="text-[0.9375rem] font-semibold tracking-[0.24em] group-data-[collapsible=icon]:sr-only">
-            RELAY
+      <SidebarHeader className="h-14 flex-row items-center justify-between border-b border-transparent py-0 pr-2 pl-3.5 group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:gap-3 group-data-[collapsible=icon]:px-3 group-data-[collapsible=icon]:py-3">
+        <span data-slot="brand" className="flex items-center gap-3 text-foreground">
+          <BrandTile />
+          <span data-slot="brand-word" className="text-[1.0625rem] font-semibold tracking-[0.01em] group-data-[collapsible=icon]:sr-only">
+            Relay
           </span>
         </span>
-        <SidebarTrigger />
+        <SidebarTrigger className="text-muted-foreground" />
       </SidebarHeader>
       <SidebarContent>
         <SidebarMenu>
           <NavItems placement="main" page={props.page} onNavigate={props.onNavigate} counts={props.counts} />
         </SidebarMenu>
       </SidebarContent>
-      <SidebarFooter>
-        <SidebarMenu>
-          {model && (
-            <SidebarMenuItem>
-              <SidebarMenuButton tooltip={`Model: ${model.label}`} onClick={onModel} title={model.id} className="h-12">
-                <Cpu aria-hidden="true" />
-                <span data-slot="model-block" className="min-w-0 leading-tight group-data-[collapsible=icon]:sr-only">
-                  <span data-slot="model-caption" className="block text-xs font-normal text-subtle-foreground">
-                    Model
-                  </span>
-                  <span data-slot="model-name" className="block truncate font-semibold text-foreground">
-                    {model.label}
-                  </span>
-                </span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          )}
-        </SidebarMenu>
-        <span
-          data-slot="connection"
-          title={`Bağlantı: ${connection.label}`}
-          className="flex h-8 items-center px-3.5 text-muted-foreground group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0 group-data-[collapsible=icon]:[&_[data-slot=status]]:gap-0 group-data-[collapsible=icon]:[&_[data-slot=status-label]]:sr-only"
-        >
-          <StatusIndicator tone={connection.tone} label={connection.label} />
-        </span>
-        {collapsed ? (
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton
-                tooltip={`Tema: ${THEME_NAME[theme]}`}
-                aria-label={`Tema: ${THEME_NAME[theme]}. Değiştir`}
-                onClick={() => {
-                  onTheme(NEXT_THEME[theme]);
-                }}
-              >
-                <ThemeIcon aria-hidden="true" />
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          </SidebarMenu>
-        ) : (
-          <ThemeToggle value={theme} onChange={onTheme} />
-        )}
+      <SidebarFooter className="gap-2">
         <SidebarMenu>
           <NavItems placement="footer" page={props.page} onNavigate={props.onNavigate} counts={props.counts} />
         </SidebarMenu>
+        <div data-slot="sidebar-status" className="flex flex-col gap-2 border-t border-sidebar-border pt-2">
+          {model ? (
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  tooltip={`Model: ${model.label} · ${connection.label}`}
+                  onClick={onModel}
+                  title={model.id}
+                  className="h-[3.25rem]"
+                >
+                  <span className="relative grid place-items-center">
+                    <Cpu aria-hidden="true" />
+                    {/* The rail has no room for the words: the dot repeats the state there. */}
+                    {collapsed && (
+                      <span
+                        aria-hidden="true"
+                        data-slot="connection-dot"
+                        data-tone={connection.tone}
+                        className="absolute -top-1 -right-1 size-2 rounded-full bg-foreground ring-2 ring-sidebar data-[tone=error]:bg-destructive data-[tone=neutral]:bg-input data-[tone=warning]:bg-warning"
+                      />
+                    )}
+                  </span>
+                  <span data-slot="model-block" className="min-w-0 leading-snug group-data-[collapsible=icon]:sr-only">
+                    <span data-slot="model-name" className="block truncate font-semibold text-foreground">
+                      {model.label}
+                    </span>
+                    <span data-slot="connection" title={`Bağlantı: ${connection.label}`} className="block text-xs font-normal text-subtle-foreground [&_[data-slot=status]]:gap-1.5 [&_[data-slot=status]]:text-xs">
+                      <StatusIndicator tone={connection.tone} label={connection.label} />
+                    </span>
+                  </span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          ) : (
+            <span
+              data-slot="connection"
+              title={`Bağlantı: ${connection.label}`}
+              className="flex h-8 items-center px-3.5 text-muted-foreground group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0 group-data-[collapsible=icon]:[&_[data-slot=status]]:gap-0 group-data-[collapsible=icon]:[&_[data-slot=status-label]]:sr-only"
+            >
+              <StatusIndicator tone={connection.tone} label={connection.label} />
+            </span>
+          )}
+          {collapsed ? (
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  tooltip={`Tema: ${THEME_NAME[theme]}`}
+                  aria-label={`Tema: ${THEME_NAME[theme]}. Değiştir`}
+                  onClick={() => {
+                    onTheme(NEXT_THEME[theme]);
+                  }}
+                >
+                  <ThemeIcon aria-hidden="true" />
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          ) : (
+            <div className="px-3">
+              <ThemeToggle value={theme} onChange={onTheme} />
+            </div>
+          )}
+        </div>
       </SidebarFooter>
     </>
   );
@@ -232,6 +253,28 @@ export function AppShell(props: AppShellProps) {
     [],
   );
   const PanelIcon = shown ? PanelRightClose : PanelRightOpen;
+  const aside = useRef<HTMLElement>(null);
+  // Fade the docked panel out before it is removed. Where animation is unavailable or unwanted
+  // it closes at once; the panel's state is the app's either way.
+  const closeDocked = () => {
+    const element = aside.current;
+    const still = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!element || typeof element.animate !== "function" || still) {
+      panel.onOpenChange(false);
+      return;
+    }
+    const leaving = element.animate(
+      [
+        { opacity: 1, transform: "none" },
+        { opacity: 0, transform: "translateX(16px)" },
+      ],
+      { duration: 140, easing: "ease-in", fill: "forwards" },
+    );
+    const done = () => {
+      panel.onOpenChange(false);
+    };
+    void leaving.finished.then(done, done);
+  };
 
   return (
     <div data-slot="app-shell" className="flex h-full min-h-0 flex-col">
@@ -264,9 +307,10 @@ export function AppShell(props: AppShellProps) {
                       disabled={narrow && urgent}
                       onClick={() => {
                         if (narrow) setSheetOpen(!sheetOpen);
+                        else if (docked) closeDocked();
                         else panel.onOpenChange(!panel.open);
                       }}
-                      className="px-3"
+                      className="h-9 gap-2 px-3"
                     >
                       <PanelIcon aria-hidden="true" />
                       <span data-slot="panel-toggle-label" className="@max-[34rem]/header:sr-only">
@@ -312,7 +356,7 @@ export function AppShell(props: AppShellProps) {
                   }, 250);
                 }}
               >
-                <aside data-slot="transcript-panel" aria-label="Canlı transkript" className="flex h-full flex-col bg-card">
+                <aside ref={aside} data-slot="transcript-panel" aria-label="Canlı transkript" className="flex h-full animate-in flex-col bg-card fade-in-0 slide-in-from-right-4 duration-200 motion-reduce:animate-none">
                   {panel.content}
                 </aside>
               </ResizablePanel>

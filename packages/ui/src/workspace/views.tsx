@@ -58,16 +58,16 @@ export function ConversationView({
   const body = (
     <>
       {variant === "panel" && (
-        <h2 data-slot="panel-title" className="flex h-14 shrink-0 items-center border-b border-border px-4 text-sm font-semibold">
+        <h2 data-slot="panel-title" className="flex h-14 shrink-0 items-center border-b border-border px-5 text-sm font-semibold tracking-tight">
           Canlı transkript
         </h2>
       )}
-      <div data-slot="conversation-lines" className={variant === "panel" ? "flex min-h-0 flex-1 flex-col px-3 pt-3" : "flex min-h-0 flex-1 flex-col"}>
+      <div data-slot="conversation-lines" className={variant === "panel" ? "flex min-h-0 flex-1 flex-col pl-5 pr-2" : "flex min-h-0 flex-1 flex-col"}>
         <Transcript label={label} lines={lines} empty={empty} emptyHint={emptyHint} />
       </div>
-      <div data-slot="conversation-footer" className={variant === "panel" ? "flex shrink-0 flex-col gap-2 p-3" : "flex shrink-0 flex-col gap-2"}>
+      <div data-slot="conversation-footer" className={variant === "panel" ? "flex shrink-0 flex-col gap-2.5 border-t border-border px-4 pt-4 pb-3" : "flex shrink-0 flex-col gap-2.5"}>
         {composer}
-        <p data-slot="conversation-note" className="text-xs text-subtle-foreground">
+        <p data-slot="conversation-note" className="px-1 text-[0.6875rem] leading-4 text-subtle-foreground">
           {note}
         </p>
         {footer}

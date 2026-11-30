@@ -170,7 +170,8 @@ export function useVoiceSession(runtime: RuntimeController, model: SelectedModel
       const stats = captureRef.current?.stats();
       if (!stats) return;
       const signal = stats.silentMs < 3000 && stats.signalSeen ? tr.audio.liveSignal : tr.audio.liveSilent;
-      setMicStatus(`${signal} · ${String(stats.dropped)} ${tr.audio.liveDropped}`);
+      // A count of zero says nothing to the speaker: dropped frames are shown only when there are some.
+      setMicStatus(stats.dropped > 0 ? `${signal} · ${String(stats.dropped)} ${tr.audio.liveDropped}` : signal);
     }, 1000);
     return () => {
       window.clearInterval(timer);

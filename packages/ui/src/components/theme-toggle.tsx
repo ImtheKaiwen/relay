@@ -17,7 +17,7 @@ export function ThemeToggle({
   onChange: (value: ThemePreference) => void;
 }) {
   return (
-    <div data-slot="theme-toggle" role="group" aria-label="Tema" className="flex h-10 items-center gap-0.5 rounded-md bg-elevated p-1">
+    <div data-slot="theme-toggle" role="group" aria-label="Tema" className="inline-flex h-8 items-center gap-0.5 rounded-lg border border-sidebar-border p-0.5">
       {OPTIONS.map(({ value: option, label, Icon }) => (
         <Hint key={option} label={label}>
           <button
@@ -29,11 +29,11 @@ export function ThemeToggle({
               onChange(option);
             }}
             className={cn(
-              "grid size-8 place-items-center max-[759px]:size-7 rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
-              value === option && "bg-card text-foreground shadow-sm",
+              "grid h-[1.625rem] w-8 place-items-center rounded-md transition-colors text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+              value === option && "bg-sidebar-accent text-foreground",
             )}
           >
-            <Icon className="size-4" aria-hidden="true" />
+            <Icon className="size-3.5" aria-hidden="true" />
           </button>
         </Hint>
       ))}

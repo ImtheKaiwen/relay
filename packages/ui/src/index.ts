@@ -1,5 +1,5 @@
 export { Badge } from "./components/badge";
-export { BrandMark } from "./components/brand";
+export { BrandMark, BrandTile } from "./components/brand";
 export { MicState } from "./components/mic-state";
 export { Button } from "./components/button";
 export { Tabs, TabsContent, TabsList, TabsTrigger } from "./components/tabs";

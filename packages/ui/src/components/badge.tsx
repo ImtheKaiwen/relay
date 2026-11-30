@@ -10,11 +10,11 @@ export function Badge({
     <span
       data-slot="badge"
       className={cn(
-        "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs",
+        "inline-flex h-7 items-center gap-1.5 rounded-full border px-3 text-xs leading-none font-medium whitespace-nowrap",
         tone === "neutral" && "border-border text-muted-foreground",
         tone === "strong" && "border-primary bg-primary text-primary-foreground",
-        tone === "warning" && "border-warning text-warning",
-        tone === "error" && "border-destructive text-destructive",
+        tone === "warning" && "border-warning/40 bg-warning/10 text-warning",
+        tone === "error" && "border-destructive/40 bg-destructive/10 text-destructive",
         className,
       )}
       {...props}
